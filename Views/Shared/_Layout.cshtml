@@ -1015,7 +1015,8 @@ body:not(.modal-open) {
         </div>
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="/js/chart.min.js"></script>
+    <script>if (typeof Chart === 'undefined') { document.write('<script src="https://cdn.jsdelivr.net/npm/chart.js"><\/script>'); }</script>
     <script src="/js/site.js"></script>
     <script id="ems-layout-main-script">
         // ==========================================

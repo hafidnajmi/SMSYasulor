@@ -1074,46 +1074,24 @@
                             <div class="col-md-5">
                                 <label class="form-label small fw-bold">Sparepart (dari Catalog) <span class="text-danger">*</span></label>
                                 <div class="dropdown multiselect-dropdown" id="tplSparepartDropdown" style="position: relative;">
-                                    <button class="multiselect-button dropdown-toggle py-1 px-2 border w-100 text-start d-flex align-items-center justify-content-between" type="button" onclick="toggleMultiselectMenu(this, event)">
+                                    <button class="multiselect-button dropdown-toggle py-1 px-2 border w-100 text-start d-flex align-items-center justify-content-between" type="button" onclick="toggleMultiselectMenu(this, event); searchTplSpareparts('');">
                                         <span id="tplSparepartLabel" class="text-truncate small">-- Pilih / Cari Sparepart --</span>
                                     </button>
                                     <div class="multiselect-menu p-2" style="width: 100%; min-width: 320px; left: 0; right: 0;">
                                         <div class="mb-2 pb-1 border-bottom">
                                             <div class="input-group input-group-sm">
                                                 <span class="input-group-text bg-light py-0"><i class="bi bi-search" style="font-size: 11px;"></i></span>
-                                                <input type="text" class="form-control form-control-sm multiselect-search py-0" placeholder="Cari kode/nama/bin sparepart..." onkeyup="filterMultiSelectOptions(this)" />
+                                                <input type="text" id="tplSparepartSearchInput" class="form-control form-control-sm multiselect-search py-0" placeholder="Cari kode/nama/bin sparepart..." onkeyup="onSearchTplSparepart(this.value)" onfocus="if(!this.value) searchTplSpareparts('')" />
                                             </div>
                                         </div>
-                                         <div class="options-list" style="max-height: 220px; overflow-y: auto;">
-                                             <div class="multiselect-option option-item py-1 px-2 text-muted border-bottom" onclick="selectSingleSparepart('', '', '-- Pilih / Cari Sparepart --', 'tplFormSparepartId', 'tplFormSparepartName', 'tplSparepartLabel', this)">
-                                                 <em>-- Pilih Sparepart --</em>
-                                             </div>
-                                             @if (ViewBag.MasterSparepartList != null)
-                                             {
-                                                 foreach (dynamic sp in ViewBag.MasterSparepartList)
-                                                 {
-                                                     var binDisp = (!string.IsNullOrEmpty(sp.bin) && sp.bin != "-") ? sp.bin : "";
-                                                     var lbl = $"[{sp.id}] {sp.item}" + (binDisp.Length > 0 ? " - Bin: " + binDisp : "");
-                                                     var aId = System.Web.HttpUtility.HtmlAttributeEncode(sp.id ?? "");
-                                                     var aNm = System.Web.HttpUtility.HtmlAttributeEncode(sp.item ?? "");
-                                                     var aLbl = System.Web.HttpUtility.HtmlAttributeEncode(lbl);
-                                                     var aBn = System.Web.HttpUtility.HtmlAttributeEncode(binDisp);
-                                                     <div class="multiselect-option option-item tpl-sp-option py-1 px-2 d-flex align-items-center justify-content-between gap-2 border-bottom-subtle" 
-                                                          data-sp-id="@aId" 
-                                                          data-sp-name="@aNm"
-                                                          data-sp-display="@aLbl">
-                                                         <div class="text-truncate flex-grow-1" style="font-size: 12px;">
-                                                             <span class="fw-bold text-primary me-1">[@aId]</span>
-                                                             <span class="fw-semibold text-dark">@aNm</span>
-                                                         </div>
-                                                         @if (!string.IsNullOrEmpty(binDisp))
-                                                         {
-                                                             <span class="badge bg-light text-dark border font-monospace flex-shrink-0" style="font-size: 10px;">Bin: @aBn</span>
-                                                         }
-                                                     </div>
-                                                 }
-                                             }
-                                         </div>
+                                        <div class="options-list" id="tplSparepartOptionsList" style="max-height: 220px; overflow-y: auto;">
+                                            <div class="multiselect-option option-item py-1 px-2 text-muted border-bottom" onclick="selectSingleSparepart('', '', '-- Pilih / Cari Sparepart --', 'tplFormSparepartId', 'tplFormSparepartName', 'tplSparepartLabel', this)">
+                                                <em>-- Pilih Sparepart --</em>
+                                            </div>
+                                            <div class="py-2 text-center text-muted small" id="tplSpEmptyMsg">
+                                                Ketik kode atau nama sparepart untuk mencari...
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
                                 <input type="hidden" id="tplFormSparepartId" name="SparepartId" required />
@@ -1194,23 +1172,47 @@
 @section Scripts {
     <script>
         var activeDragData = null;
-        var masterSpOptionsDropdownHtml = ``;
-        @if (ViewBag.MasterSparepartList != null)
-        {
-            foreach (dynamic sp in ViewBag.MasterSparepartList)
-            {
-                var binDisplay = (!string.IsNullOrEmpty(sp.bin) && sp.bin != "-") ? sp.bin : "";
-                var displayLabel = $"[{sp.id}] {sp.item}" + (binDisplay.Length > 0 ? " - Bin: " + binDisplay : "");
-                var safeId = System.Web.HttpUtility.JavaScriptStringEncode(sp.id);
-                var safeName = System.Web.HttpUtility.JavaScriptStringEncode(sp.item);
-                var safeDisplay = System.Web.HttpUtility.JavaScriptStringEncode(displayLabel);
-                var attrId = System.Web.HttpUtility.HtmlAttributeEncode(sp.id);
-                var attrName = System.Web.HttpUtility.HtmlAttributeEncode(sp.item ?? "");
-                var attrDisplay = System.Web.HttpUtility.HtmlAttributeEncode(displayLabel);
-                var attrBin = System.Web.HttpUtility.HtmlAttributeEncode(binDisplay);
-                <text>masterSpOptionsDropdownHtml += `<div class="multiselect-option option-item row-sp-option py-1 px-2 border-bottom-subtle" data-sp-id="@attrId" data-sp-name="@attrName" data-sp-display="@attrDisplay"><div class="d-flex align-items-center justify-content-between"><span class="fw-bold text-primary small">[@attrId]</span><span class="text-dark small ms-1 flex-grow-1">@attrName</span>@if(!string.IsNullOrEmpty(binDisplay)){<span class="badge bg-light text-dark border font-monospace ms-1" style="font-size:10px;">Bin: @attrBin</span>}</div></div>`;
-                </text>
-            }
+        var _tplSpTimeout = null;
+        function onSearchTplSparepart(val) {
+            clearTimeout(_tplSpTimeout);
+            _tplSpTimeout = setTimeout(function() {
+                searchTplSpareparts(val);
+            }, 200);
+        }
+
+        function searchTplSpareparts(val) {
+            var container = document.getElementById('tplSparepartOptionsList');
+            if (!container) return;
+            var term = (val || '').trim();
+            container.innerHTML = '<div class="py-2 text-center text-muted small"><span class="spinner-border spinner-border-sm me-1"></span>Mencari...</div>';
+            fetch('/Maintenance/SearchSpareparts?term=' + encodeURIComponent(term))
+                .then(function(res) { return res.json(); })
+                .then(function(items) {
+                    var html = '<div class="multiselect-option option-item py-1 px-2 text-muted border-bottom" onclick="selectSingleSparepart(\'\', \'\', \'-- Pilih / Cari Sparepart --\', \'tplFormSparepartId\', \'tplFormSparepartName\', \'tplSparepartLabel\', this)"><em>-- Pilih Sparepart --</em></div>';
+                    if (!items || items.length === 0) {
+                        html += '<div class="py-2 text-center text-muted small">Tidak ada sparepart ditemukan.</div>';
+                    } else {
+                        items.forEach(function(sp) {
+                            var binDisp = (sp.bin && sp.bin !== '-') ? sp.bin : '';
+                            var aId = (sp.id || '').replace(/"/g, '&quot;');
+                            var aNm = (sp.item || '').replace(/"/g, '&quot;');
+                            var aLbl = (sp.displayText || ('[' + sp.id + '] ' + sp.item)).replace(/"/g, '&quot;');
+                            html += '<div class="multiselect-option option-item tpl-sp-option py-1 px-2 d-flex align-items-center justify-content-between gap-2 border-bottom-subtle" ' +
+                                    'data-sp-id="' + aId + '" data-sp-name="' + aNm + '" data-sp-display="' + aLbl + '">' +
+                                    '<div class="text-truncate flex-grow-1" style="font-size: 12px;">' +
+                                    '<span class="fw-bold text-primary me-1">[' + aId + ']</span>' +
+                                    '<span class="fw-semibold text-dark">' + aNm + '</span>' +
+                                    '</div>' +
+                                    (binDisp ? '<span class="badge bg-light text-dark border font-monospace flex-shrink-0" style="font-size: 10px;">Bin: ' + binDisp + '</span>' : '') +
+                                    '</div>';
+                        });
+                    }
+                    container.innerHTML = html;
+                })
+                .catch(function(err) {
+                    console.error('Error searching spareparts:', err);
+                    container.innerHTML = '<div class="py-2 text-center text-danger small">Gagal memuat sparepart.</div>';
+                });
         }
 
         function onPmDragStart(evt, id, title, origDate) {

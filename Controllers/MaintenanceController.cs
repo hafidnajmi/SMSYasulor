@@ -68,12 +68,14 @@ namespace UPMS.Web.Controllers
                 .AsNoTracking()
                 .Where(m => !m.IsDeleted && !string.IsNullOrEmpty(m.Line))
                 .Select(m => m.Line!)
+                .Distinct()
                 .ToListAsync();
 
             var rawMachineLines = await _db.MachineMasters
                 .AsNoTracking()
                 .Where(m => !string.IsNullOrEmpty(m.Line))
                 .Select(m => m.Line!)
+                .Distinct()
                 .ToListAsync();
 
             var lineSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -136,7 +138,7 @@ namespace UPMS.Web.Controllers
             var unlinkedEvents = rawYearEvents.Where(p => string.IsNullOrWhiteSpace(p.UpArea) || (!string.IsNullOrEmpty(p.MachineName) && (p.MachineId == null || string.IsNullOrEmpty(p.MachineCode)))).ToList();
             if (unlinkedEvents.Any())
             {
-                var allMasterMachines = await _db.MachineMasters.AsNoTracking().ToListAsync();
+                var allMasterMachines = machines;
                 bool dbNeedsSave = false;
                 foreach (var pm in unlinkedEvents)
                 {
@@ -254,22 +256,6 @@ namespace UPMS.Web.Controllers
                 .ToDictionaryAsync(g => g.Key, g => g.Count());
             ViewBag.SparepartItemCounts = itemCounts;
 
-            // Fetch master sparepart options for dropdown select
-            var masterSparepartOptions = await _db.MasterDatas
-                .AsNoTracking()
-                .Where(m => !m.IsDeleted)
-                .OrderBy(m => m.Item)
-                .Select(m => new
-                {
-                    id = m.Id,
-                    item = m.Item,
-                    detail = m.Detail ?? "",
-                    bin = m.Bin ?? "",
-                    displayText = $"[{m.Id}] {m.Item}" + (!string.IsNullOrEmpty(m.Detail) ? $" ({m.Detail})" : "") + (!string.IsNullOrEmpty(m.Bin) ? $" - Bin: {m.Bin}" : "")
-                })
-                .ToListAsync();
-            ViewBag.MasterSparepartList = masterSparepartOptions;
-
             // Base events for the month (matching year, upArea, line, machine, technician) BEFORE status & search filter
             var baseMonthEvents = yearEventList.Where(p => p.ScheduledDate.Month == selectedMonth).ToList();
 
@@ -282,13 +268,43 @@ namespace UPMS.Web.Controllers
             ViewBag.OverhaulCount = baseMonthEvents.Count(e => e.DisplayStatusCategory == "Overhaul");
             ViewBag.CanEditPm = await CanUserEditPmAsync();
 
-            if (string.Equals(Request.Headers["X-Requested-With"], "XMLHttpRequest", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(Request.Query["ajax"], "true", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(Request.Query["ajax"], "true", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(Request.Headers["X-PM-Partial"], "true", StringComparison.OrdinalIgnoreCase))
             {
                 return PartialView("_PmContentPartial", pmList);
             }
 
             return View(pmList);
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> SearchSpareparts(string? term)
+        {
+            var query = _db.MasterDatas.AsNoTracking().Where(m => !m.IsDeleted);
+
+            if (!string.IsNullOrWhiteSpace(term))
+            {
+                var clean = term.Trim().ToLower();
+                query = query.Where(m => m.Id.ToLower().Contains(clean) ||
+                                         m.Item.ToLower().Contains(clean) ||
+                                         (m.Detail != null && m.Detail.ToLower().Contains(clean)) ||
+                                         (m.Bin != null && m.Bin.ToLower().Contains(clean)));
+            }
+
+            var results = await query
+                .OrderBy(m => m.Item)
+                .Take(50)
+                .Select(m => new
+                {
+                    id = m.Id,
+                    item = m.Item,
+                    bin = m.Bin ?? "-",
+                    detail = m.Detail ?? "",
+                    displayText = $"[{m.Id}] {m.Item}" + (!string.IsNullOrEmpty(m.Bin) && m.Bin != "-" ? $" - Bin: {m.Bin}" : "")
+                })
+                .ToListAsync();
+
+            return Json(results);
         }
 
         private async Task<bool> CanUserEditPmAsync()
