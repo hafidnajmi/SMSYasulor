@@ -1,0 +1,1696 @@
+@page "/im-digital/dashboard/divisions/IQ"
+@model PPI.IM.WebApi.Pages.Divisions.IQModel
+@{
+    Layout = "~/Pages/ImDigital/Shared/_DashboardLayout.cshtml";
+    ViewData["Title"] = "IQ";
+    ViewData["ActiveMenu"] = "IQ";
+    ViewData["PendingCounts"] = Model.PendingCounts;
+}
+
+<style>
+    /* Print Stylesheet - Mengikuti standar A4 Landscape terpusat di site.css */
+    @@media print {
+        #iqTableView,
+        #topActionBar,
+        #bottomDocFooterBar,
+        #iqMultiFlaWarning,
+        .print-hidden,
+        .dashboard-header,
+        .sidebar-wrapper,
+        .sidebar-toggle-btn,
+        .modal,
+        .modal-backdrop,
+        .d-print-none,
+        #im-print-area button {
+            display: none !important;
+        }
+        #iqDetailView {
+            display: block !important;
+            height: auto !important;
+            overflow: visible !important;
+            background: #FFFFFF !important;
+            padding: 0 !important;
+            margin: 0 !important;
+        }
+        #iqCanvasWrapper {
+            overflow: visible !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            background: #FFFFFF !important;
+        }
+    }
+
+
+
+    .btn-iq-add {
+        background-color: #3B82F6;
+        color: #FFFFFF;
+        border: none;
+        border-radius: 0 !important;
+        font-size: 12px;
+        font-weight: 700;
+        padding: 8px 32px;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
+        cursor: pointer;
+        transition: background-color 0.15s ease;
+    }
+    .btn-iq-add:hover {
+        background-color: #2563EB;
+        color: #FFFFFF;
+    }
+
+    .qs-table th {
+        background-color: #16A34A !important;
+        color: #FFFFFF !important;
+        border: 1px solid #FFFFFF !important;
+        font-size: 11px;
+        font-weight: 700;
+        padding: 4px 6px;
+        text-align: center;
+        vertical-align: middle;
+    }
+    .qs-table td {
+        border: 1px solid #CBD5E1 !important;
+        padding: 3px 4px;
+        vertical-align: middle;
+        font-size: 11px;
+    }
+    .qs-table input,
+    .qs-table select {
+        font-size: 11px;
+        padding: 2px 6px;
+        border: 1px solid #CBD5E1;
+        border-radius: 2px;
+        outline: none;
+        width: 100%;
+    }
+    .qs-table input:focus,
+    .qs-table select:focus {
+        border-color: #3B82F6;
+        background-color: #EFF6FF;
+    }
+</style>
+
+<div class="d-flex flex-column h-100 w-100" style="background-color: #F8FAFC;">
+
+    <!-- ============================================================= -->
+    <!-- VIEW 1: DAFTAR DOKUMEN DIVISI IQ (TABEL UTAMA - SESUAI UP)   -->
+    <!-- ============================================================= -->
+    <div id="iqTableView" class="p-3 w-100">
+
+        <!-- 1. Header Banner IQ (Sesuai Foto 3 dengan Icon Flask) -->
+        <div class="banner-iq shadow-sm rounded-0">
+            <div>
+                <div class="banner-title d-flex align-items-center">
+                    <svg class="bi bi-flask me-2" width="22" height="22" fill="currentColor" viewBox="0 0 16 16">
+                        <path d="M4.5 0a.5.5 0 0 0 0 1H5v5.36L.503 13.717A1.5 1.5 0 0 0 1.783 16h12.434a1.5 1.5 0 0 0 1.28-2.282L11 6.359V1h.5a.5.5 0 0 0 0-1zM10 2H9a.5.5 0 0 0 0 1h1v1H9a.5.5 0 0 0 0 1h1v1H9a.5.5 0 0 0 0 1h1.22l.61 1H10a.5.5 0 1 0 0 1h1.442l.611 1H11a.5.5 0 1 0 0 1h1.664l.611 1H12a.5.5 0 1 0 0 1h1.886l.758 1.24a.5.5 0 0 1-.427.76H1.783a.5.5 0 0 1-.427-.76l4.57-7.48A.5.5 0 0 0 6 6.5V1h4z"/>
+                    </svg>
+                    <span>IQ</span>
+                </div>
+                <p class="banner-desc">
+                    Pilih Instruksi Mutu yang ingin Anda isi atau lihat.
+                </p>
+            </div>
+        </div>
+
+        <!-- 2. Card Container (Tabs, Search Box & Table - Sesuai UP Foto 2) -->
+        <div class="bg-white border rounded-0 p-3 shadow-sm mb-3">
+            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 border-bottom pb-2 mb-3">
+                
+                <!-- Filter Status Tabs (Sesuai UP) -->
+                <ul class="nav nav-tabs-custom mb-0 border-0" id="iqTabs" role="tablist">
+                    <li class="nav-item">
+                        <button class="nav-link active" id="tabPendingBtn" type="button" role="tab" onclick="switchTab('pending')">
+                            Belum Diisi <span class="tab-badge" id="badgePendingCount">@Model.PendingCount</span>
+                        </button>
+                    </li>
+                    <li class="nav-item">
+                        <button class="nav-link" id="tabCompletedBtn" type="button" role="tab" onclick="switchTab('completed')">
+                            Sudah Diisi <span class="tab-badge" id="badgeCompletedCount">@Model.CompletedCount</span>
+                        </button>
+                    </li>
+                    <li class="nav-item">
+                        <button class="nav-link" id="tabAllBtn" type="button" role="tab" onclick="switchTab('all')">
+                            Semua <span class="tab-badge" id="badgeAllCount">@Model.TotalCount</span>
+                        </button>
+                    </li>
+                </ul>
+
+                <!-- Instant Search Box di Kanan (Serasi dengan UP) -->
+                <div class="search-box-container" style="width: 380px; max-width: 100%;">
+                    <i class="bi bi-search search-box-icon"></i>
+                    <input type="text"
+                           class="search-box-input"
+                           id="tableSearchInput"
+                           autocomplete="off"
+                           autocorrect="off"
+                           autocapitalize="off"
+                           spellcheck="false"
+                           placeholder="Cari produk, kode FG, SF..."
+                           oninput="onSearchTable()" />
+                </div>
+            </div>
+
+            <!-- Tabel 8 Kolom Lengkap (Seragam antar tab Belum Diisi, Sudah Diisi, dan Semua) -->
+            <div class="table-responsive table-scroll-container">
+                <table class="im-table im-table-uniform table-hover mb-0" id="tableIQ">
+                    <partial name="Shared/_ImDocTableHead" />
+                    <tbody id="iqTableBody">
+                        @if (!Model.Documents.Any())
+                        {
+                            <tr id="emptyStateRow">
+                                <td colspan="8" class="text-center py-5 text-muted">
+                                    <i class="bi bi-inbox fs-2 d-block mb-2"></i>
+                                    Tidak ada dokumen Instruksi Mutu saat ini.
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            @foreach (var doc in Model.Documents)
+                            {
+                                var category = doc.IsFilled ? "completed" : "pending";
+                                var searchContent = $"{doc.Description} {doc.ImCode} {doc.KodeSf} {doc.NoFla} {doc.TglIssue}".ToLower();
+
+                                <tr class="iq-doc-row"
+                                    data-id="@doc.Id"
+                                    data-code="@doc.ImCode"
+                                    data-category="@category"
+                                    data-search="@searchContent"
+                                    style="@(doc.IsFilled ? "display: none !important;" : "")">
+                                    
+                                    <!-- 1. Nama Produk -->
+                                    <td class="fw-semibold text-dark search-field">
+                                        @doc.Description
+                                    </td>
+
+                                    <!-- 2. Kode FG (Font & Angka serasi dengan Launch CO / UP) -->
+                                    <td class="search-field text-secondary">
+                                        @doc.ImCode
+                                    </td>
+
+                                    <!-- 3. Kode SF -->
+                                    <td class="search-field text-secondary">
+                                        @(string.IsNullOrWhiteSpace(doc.KodeSf) ? "-" : doc.KodeSf)
+                                    </td>
+
+                                    <!-- 4. No. FLA -->
+                                    <td class="search-field text-secondary" title="@doc.NoFla">
+                                        @(string.IsNullOrWhiteSpace(doc.NoFla) ? "-" : doc.NoFla)
+                                    </td>
+
+                                    <!-- 5. Tanggal Issue -->
+                                    <td class="text-secondary">
+                                        @(string.IsNullOrWhiteSpace(doc.TglIssue) ? "-" : doc.TglIssue)
+                                    </td>
+
+                                    <!-- 6. Status Divisi (Badge serasi dengan UP) -->
+                                    <td class="text-center status-cell">
+                                        @if (doc.IsFilled)
+                                        {
+                                            <span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size: 11px; padding: 3px 8px; font-weight: 600;">
+                                                Filled
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-warning-subtle text-warning border border-warning-subtle" style="font-size: 11px; padding: 3px 8px; font-weight: 600;">
+                                                Not Filled
+                                            </span>
+                                        }
+                                    </td>
+
+                                    <!-- 7. Aksi (Open & PDF Diberi Jarak Bersih, Rapi & Tidak Mepet) -->
+                                    <td class="text-center" onclick="event.stopPropagation();">
+                                        <div class="d-inline-flex align-items-center justify-content-center" style="gap: 8px;">
+                                            <button type="button"
+                                                    class="btn btn-sm btn-action-open btn-action-im"
+                                                    onclick="openDocument(@doc.Id, false)"
+                                                    title="Buka Lembar IM untuk pengisian data IQ">
+                                                Open
+                                            </button>
+                                            <button type="button"
+                                                    class="btn btn-sm btn-action-pdf btn-action-im"
+                                                    onclick="openDocument(@doc.Id, true)"
+                                                    title="Pratinjau &amp; Cetak PDF">
+                                                <i class="bi bi-file-earmark-pdf" style="font-size: 12px; line-height: 1;"></i>
+                                                <span>PDF</span>
+                                            </button>
+                                        </div>
+                                    </td>
+
+                                    <!-- 8. Komentar (Input Box Merenggang Penuh + Tombol Save Rapi Tidak Terpotong) -->
+                                    <td onclick="event.stopPropagation();">
+                                        <div class="d-flex align-items-center" style="gap: 8px; width: 100%;">
+                                            <input type="text"
+                                                   id="comment-input-@doc.Id"
+                                                   class="form-control form-control-sm iq-comment-input"
+                                                   placeholder="Tambah komentar..."
+                                                   value="@doc.Comment"
+                                                   style="height: 28px; border: 1px solid #8A8886; border-radius: 0; font-size: 11.5px; padding: 2px 8px; flex: 1; min-width: 130px;" />
+                                            <button type="button"
+                                                    id="btn-comment-@doc.Id"
+                                                    class="btn btn-primary-custom"
+                                                    style="height: 28px; width: 56px; font-size: 11px; font-weight: 600; padding: 0; background-color: #0078D4; border: none; flex-shrink: 0;"
+                                                    onclick="saveComment(@doc.Id)">
+                                                Save
+                                            </button>
+                                        </div>
+                                    </td>
+
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Footer Bar di dalam Card (Persis UP Foto 2) -->
+            <div class="d-flex justify-content-between align-items-center mt-3 pt-2 border-top text-secondary small" style="font-size: 11px;">
+                <span>Menampilkan <strong id="visibleCount">@Model.PendingCount</strong> dokumen di <span id="currentStatusLabel">Belum Diisi</span></span>
+                <span>IM DIGITAL Versi 1.8</span>
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- ============================================================= -->
+    <!-- VIEW 2: LEMBAR KERJA / PREVIEW IM DIVISI IQ                   -->
+    <!-- ============================================================= -->
+    <div id="iqDetailView" class="flex-column h-100 w-100" style="display: none;">
+
+        <!-- Top Action Toolbar (Serasi dengan UP) -->
+        <div id="topActionBar" class="px-4 py-2 border-bottom bg-white d-flex align-items-center justify-content-between flex-shrink-0 shadow-sm print-hidden w-100" style="border-color: #E2E8F0 !important;">
+            <div class="d-flex align-items-center gap-2">
+                <button type="button"
+                        id="btnBackToolbar"
+                        class="btn btn-sm btn-toolbar-back px-3 py-1"
+                        onclick="closeDocumentRequest()">
+                    <i class="bi bi-arrow-left me-1"></i>Back
+                </button>
+                <button type="button"
+                        id="btnSaveIqData"
+                        class="btn btn-sm btn-toolbar-save px-3 py-1 d-inline-flex align-items-center shadow-sm"
+                        onclick="saveIqAndClose()">
+                    <i class="bi bi-save me-1"></i>Save &amp; Close
+                </button>
+                <span id="saveStatusIndicator" class="ms-2" style="font-size: 11.5px;">
+                    <span class="d-inline-flex align-items-center" style="color: #15803D; font-size: 11.5px; font-weight: 500; letter-spacing: 0.15px;"><i class="bi bi-check-all me-1" style="font-size: 14px; color: #16A34A;"></i>Data tersimpan</span>
+                </span>
+            </div>
+            <div class="d-flex align-items-center gap-2 text-truncate" style="max-width: 600px; font-size: 12px; color: #64748B;">
+                <span id="matchedSpecBadge" class="badge rounded-0 fw-semibold px-2 py-1 d-none" style="background-color: #DBEAFE; color: #1E3A8A; border: 1px solid #93C5FD; font-size: 11px;"></span>
+                <span id="topDetailProductName" class="fw-semibold text-dark text-truncate" style="font-size: 13px;">-</span>
+                <span id="topDetailFgCode" class="badge rounded-1 fw-medium px-2 py-1 text-secondary" style="background-color: #E2E8F0; font-size: 11px;">-</span>
+            </div>
+        </div>
+
+        <!-- Scrollable Paper Container (A4 Landscape 1400x1020) -->
+        <div id="iqCanvasWrapper" class="flex-grow-1 overflow-auto p-4 custom-scrollbar" style="background-color: #F8FAFC;">
+            <!-- Multi-FLA UP Prerequisite Banner -->
+            <div id="iqMultiFlaWarning" class="d-none print-hidden mx-auto mb-3 p-2 border bg-warning-subtle text-warning-emphasis fw-medium" style="width: 1400px; font-size: 12.5px; border-radius: 0;">
+                <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                <strong>Perhatian:</strong> Dokumen ini memiliki lebih dari 1 No. FLA (<span id="iqMultiFlaCount">0</span> FLA). <strong>Divisi UP harus mengisi data terlebih dahulu</strong> sebelum divisi IQ dapat melakukan pengisian data.
+            </div>
+
+            <div id="im-print-area" class="bg-white mx-auto shadow-sm" style="width: 1400px; max-width: 1400px; height: 1020px; display: flex; flex-direction: column; flex-shrink: 0; border: 1px solid #000000; padding: 30px; box-shadow: 0 10px 30px rgba(0,0,0,0.15); box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; font-size: 12px; color: #000000;">
+
+                <div class="border border-dark im-sheet-frame d-flex flex-column position-relative" style="flex: 1 1 0%; min-height: 0;">
+
+                    <!-- Header Grid Row 1 (10 Kolom) -->
+                    <div class="grid-cols-10 text-center fw-bold position-relative" style="font-size: 11px; z-index: 20;">
+                        <div class="p-1 bg-white d-flex align-items-center justify-content-center border-end border-dark" style="grid-column: span 2;">
+                            PT YASULOR INDONESIA
+                        </div>
+                        <div class="border-end border-dark d-flex flex-column align-items-center justify-content-center position-relative" style="grid-column: span 6; background-color: #CCECFF; min-height: 22px;">
+                            <div class="fw-bold">INSTRUKSI MUTU</div>
+                            <div id="hdrKategoriBadge" class="position-absolute start-50 translate-middle-x text-white fw-bold align-items-center justify-content-center shadow-sm" style="background-color: #444444; bottom: -22px; height: 22px; padding: 0 21px; font-size: 10px; z-index: 20; white-space: nowrap; display: none;"></div>
+                        </div>
+                        <div id="hdrKodeFg" class="p-1 text-uppercase d-flex align-items-center justify-content-center fw-bold" style="grid-column: span 1;">-</div>
+                        <div id="hdrLineType" class="border-start border-dark p-1 d-flex align-items-center justify-content-center text-center fw-bold text-uppercase" style="grid-column: span 1; line-height: 1.1;">BOTTLE LINE</div>
+                    </div>
+
+                    <!-- Header Grid Row 2 (Doc Info + UP Line Column) -->
+                    <div class="grid-cols-10 border-top border-bottom border-dark position-relative" style="z-index: 10;">
+                        <div class="d-flex flex-column justify-content-center" style="grid-column: span 9; min-height: 65px; padding: 6px 12px;">
+                            <div id="hdrProductName" class="fw-bold text-uppercase" style="font-size: 13px; color: #0078D4; margin-bottom: 4px;">-</div>
+                            <div class="d-flex w-100" style="font-size: 12px; font-weight: normal; color: #000000;">
+                                <div style="width: 50%; display: grid; grid-template-columns: 55px 10px 1fr; row-gap: 4px;">
+                                    <div>Kode FG</div><div>:</div><div id="hdrMetaKodeFg" class="text-uppercase">-</div>
+                                    <div>Kode SF</div><div>:</div><div id="hdrMetaKodeSf" class="text-uppercase">-</div>
+                                    <div>No. Fla</div><div>:</div><div id="hdrMetaNoFla" class="text-uppercase">-</div>
+                                </div>
+                                <div style="width: 50%; display: grid; grid-template-columns: 100px 10px 1fr; row-gap: 4px;">
+                                    <div>Tanggal Issue</div><div>:</div><div id="hdrMetaTglIssue">-</div>
+                                    <div>Alasan Revisi</div><div>:</div><div id="hdrMetaAlasanRevisi">-</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Cell under Line Type: UP Line & Nozzle (Read-Only for IQ) -->
+                        <div class="p-0 d-flex flex-column align-items-center justify-content-center border-start border-dark position-relative" style="grid-column: span 1; min-height: 65px;">
+                            <div id="upLineUnconfirmed" class="w-100 h-100 d-flex align-items-center justify-content-center p-2 bg-white text-muted text-center" style="font-size: 9px; font-style: italic;">
+                                Belum diisi UP
+                            </div>
+                            <div id="upLineConfirmed" class="w-100 h-100 flex-column align-items-center justify-content-center position-relative p-1" style="background-color: #FDE047; display: none !important;">
+                                <div id="upLineDisplayText" class="fw-bold text-center" style="color: #1E3A8A; font-size: 15px; line-height: 1.1;">-</div>
+                                <div id="upNozzleDisplayText" class="fw-bold text-center mt-1" style="color: #1E3A8A; font-size: 9.5px;">JUMLAH NOZZLE -</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Two-Column Sheet Body (50% Left / 50% Right) -->
+                    <div class="d-flex w-100 position-relative im-two-col-body" style="flex: 1 1 0%; min-height: 0;">
+
+                        <!-- LEFT COLUMN (50%): A.1, A.2, A.3, Volume FG, A.4/A.5 QC -->
+                        <div class="d-flex flex-column border-end border-dark" style="width: 50%; flex-shrink: 0; min-height: 0;">
+                            <div class="fw-bold text-center border-bottom border-dark d-flex align-items-center justify-content-center" style="background-color: #FFB300; height: 20px; font-size: 11px; flex-shrink: 0; line-height: 1; overflow: hidden;">
+                                A. Spesifikasi FG
+                            </div>
+
+                            <!-- Appearance Sections (Dynamic Normal vs LipEye) -->
+                            <div id="secAppearanceContainer" class="d-flex flex-column" style="flex: 1 1 0%; min-height: 0;"></div>
+
+                            <!-- Volume FG Row (Hidden on Duo/Biphase/LipEye) -->
+                            <div id="secVolumeFgBar" class="border-top border-dark px-2 d-flex align-items-center justify-content-between" style="background-color: #EAEFE3; height: 22px; font-size: 9px; font-style: italic; color: #555555; flex-shrink: 0;">
+                                <div class="d-flex align-items-center">
+                                    <span>Volume FG</span>
+                                    <span id="viewVolumeFgText" class="fst-normal fw-bold text-dark ms-4" style="font-size: 10px;"></span>
+                                </div>
+                            </div>
+
+                            <!-- A.4 Header Bar + Rincian Perhitungan Button -->
+                            <div id="secA4HeaderBar" class="px-2 text-white fw-bold d-flex align-items-center justify-content-between border-top border-dark" style="background-color: #C0504D; height: 18px; font-size: 10px; flex-shrink: 0; line-height: 1; overflow: hidden;">
+                                <span id="a4HeaderTitle">A.4. Berat</span>
+                                <div class="d-flex align-items-center gap-1 print-hidden">
+                                    <button type="button"
+                                            class="btn btn-sm d-flex align-items-center text-dark fw-bold border-0 shadow-sm"
+                                            style="background-color: #FFE082; color: #3E2723; font-size: 8px; padding: 1px 6px; border-radius: 2px; height: 16px;"
+                                            onclick="openCalculationModal()"
+                                            title="Klik untuk melihat rumus &amp; rincian perhitungan A.4">
+                                        <i class="bi bi-info-circle me-1" aria-hidden="true"></i>Rincian Perhitungan
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- A.4 / A.5 Readonly QC Table -->
+                            <div id="secA4Content" class="d-flex flex-column w-100 text-dark" style="flex-shrink: 0;"></div>
+                        </div>
+
+                        <!-- RIGHT COLUMN (50%): A.6, A.7, Batch Number, Quality Surveillance, Validation -->
+                        <div class="d-flex flex-column justify-content-between" style="width: 50%; flex-shrink: 0; min-height: 0;">
+                            <div class="flex-grow-1 d-flex flex-column" style="min-height: 0;">
+                                <div class="d-flex align-items-center px-1 border-bottom border-dark fw-bold" style="background-color: #FFB300; color: #1E3A8A; height: 14px; font-size: 9px; flex-shrink: 0; line-height: 1; overflow: hidden;">
+                                    <span>A.6. Paletisasi</span>
+                                </div>
+                                <div id="viewA6Content" style="background-color: #EAEFE3; height: 190px; font-size: 11px; flex-shrink: 0;"></div>
+
+                                <div class="d-flex align-items-center px-1 border-top border-bottom border-dark fw-bold text-uppercase" style="background-color: #FFB300; color: #1E3A8A; height: 14px; font-size: 9px; flex-shrink: 0; line-height: 1; overflow: hidden;">
+                                    <span>A.7. VACCUM / JACOMEX / TORSI</span>
+                                </div>
+                                <div id="viewA7Content" style="background-color: #EAEFE3; height: 60px; font-size: 11px; flex-shrink: 0;"></div>
+
+                                <!-- BATCH NUMBER FORMAT (Interactive for IQ) -->
+                                <div class="border-top border-dark d-flex align-items-start bg-white position-relative" style="height: 80px; flex-shrink: 0;">
+                                    <div class="flex-grow-1 px-2 pt-1 position-relative d-flex flex-column h-100" style="min-width: 0;">
+                                        <div class="d-flex justify-content-between align-items-start pr-2">
+                                            <span class="fw-bold text-dark text-decoration-underline" style="font-size: 10px;">BATCH NUMBER FORMAT</span>
+                                            <div id="batchActionButtons" class="d-flex align-items-center gap-1 print-hidden" style="display: none;">
+                                                <button type="button" class="btn btn-sm bg-white border shadow-sm d-inline-flex align-items-center px-1.5 py-0.5" style="border-color: #CBD5E1 !important; color: #1E3A8A; font-size: 9px; font-weight: 700; border-radius: 0; line-height: 1;" onclick="openIqBatchModal()" title="Edit Batch Format">
+                                                    <i class="bi bi-pencil-square me-1" style="font-size: 9.5px; color: #0078D4;"></i>EDIT
+                                                </button>
+                                                <button type="button" class="btn btn-sm bg-white border shadow-sm d-inline-flex align-items-center px-1.5 py-0.5 ms-1" style="border-color: #FCA5A5 !important; color: #DC2626; font-size: 9px; font-weight: 700; border-radius: 0; line-height: 1;" onclick="deleteIqBatch()" title="Hapus Batch Format">
+                                                    <i class="bi bi-trash3 me-1" style="font-size: 9.5px; color: #DC2626;"></i>DELETE
+                                                </button>
+                                            </div>
+                                        </div>
+                                        <div id="viewBatchFormatContent" class="text-dark mt-1 flex-grow-1 overflow-auto" style="font-size: 10px; line-height: 1.3;"></div>
+                                        <div id="btnBatchAddContainer" class="position-absolute top-50 start-50 translate-middle print-hidden" style="display: none;">
+                                            <button type="button" class="btn-iq-add rounded-0 d-inline-flex align-items-center gap-1 shadow-sm" onclick="openIqBatchModal()">
+                                                <i class="bi bi-plus-lg me-1" style="font-size: 11px;"></i> ADD DATA BY IQ
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="fw-bold text-center d-flex align-items-center justify-content-center p-2 border-start border-bottom border-dark text-uppercase flex-shrink-0" style="background-color: #85D3F2; color: #1E3A8A; width: 180px; height: 60px; font-size: 14px; line-height: 1.2;">
+                                        PASTIKAN BATCH NO.<br />ADA DAN BENAR
+                                    </div>
+                                </div>
+
+                                <!-- Quality Surveillance Area (Interactive for IQ) -->
+                                <div id="viewQualitySurveillanceArea" class="flex-grow-1 d-flex flex-column bg-white text-secondary fw-bold border-top border-dark position-relative" style="min-height: 100px; font-size: 12px; color: #64748B;">
+                                    <!-- dynamically rendered -->
+                                </div>
+                            </div>
+
+                            <!-- VALIDATION Block (4 Signatures) -->
+                            <div class="w-100 flex-shrink-0">
+                                <div class="text-white text-center fw-bold border-top border-bottom border-dark text-uppercase" style="background-color: #000000; font-size: 10px; padding: 1px 6px;">
+                                    VALIDATION
+                                </div>
+                                <div class="bg-white text-center py-1 px-2 grid-cols-4" style="font-size: 9px; min-height: 80px;">
+                                    <div id="sigSlotUpSpv" class="d-flex flex-column justify-content-between align-items-center"></div>
+                                    <div id="sigSlotUpMgr" class="d-flex flex-column justify-content-between align-items-center"></div>
+                                    <div id="sigSlotPkgPole" class="d-flex flex-column justify-content-between align-items-center"></div>
+                                    <div id="sigSlotHeadLab" class="d-flex flex-column justify-content-between align-items-center"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Center Vertical Divider -->
+                        <div class="position-absolute top-0 bottom-0" style="left: 50%; width: 1px; background-color: #000000; z-index: 30; pointer-events: none;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom Status Bar -->
+        <div id="bottomDocFooterBar" class="d-flex justify-content-between align-items-center px-4 py-2 text-secondary bg-white border-top flex-shrink-0 print-hidden" style="font-size: 11px;">
+            <span id="bottomDocFooter">Dokumen - (IQ)</span>
+            <span>IM DIGITAL Versi 1.8</span>
+        </div>
+    </div>
+</div>
+
+<!-- ========================================================================= -->
+<!-- MODAL 1: BATCH NUMBER FORMAT INPUT (IQ)                                   -->
+<!-- ========================================================================= -->
+<div class="modal fade" id="modalIqBatch" tabindex="-1" aria-labelledby="modalIqBatchTitle" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 520px; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;">
+        <div class="modal-content shadow-lg border rounded-2 overflow-hidden">
+            <div class="modal-header py-2 px-3 bg-light border-bottom d-flex justify-content-between align-items-center">
+                <div class="d-flex align-items-center gap-2">
+                    <div style="width: 14px; height: 14px; border: 1px solid #64748B; padding: 1px; display: flex; flex-direction: column; gap: 2px; background: white;">
+                        <div style="height: 2px; background: #0078D4; width: 100%;"></div>
+                        <div style="height: 2px; background: #22C55E; width: 100%;"></div>
+                    </div>
+                    <span class="fw-semibold text-dark" id="modalIqBatchTitle" style="font-size: 12px;">Input Batch Number Format</span>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" style="font-size: 11px;"></button>
+            </div>
+            <div class="modal-body p-4">
+                <h6 class="fw-bold text-uppercase mb-3" style="color: #1E3A8A; font-size: 13.5px; letter-spacing: 0.5px;">
+                    BATCH NUMBER FORMAT INPUT
+                </h6>
+                <div class="mb-4">
+                    <label class="form-label text-dark fw-semibold small mb-1">Batch Format:</label>
+                    <textarea id="iqBatchTextarea"
+                              class="form-control"
+                              rows="6"
+                              style="font-size: 12px; border-color: #3B82F6; resize: none;"></textarea>
+                </div>
+                <div class="d-flex justify-content-between gap-2 mt-4">
+                    <button type="button" class="btn btn-outline-secondary px-4 fw-semibold" style="width: 160px; font-size: 12px; border-radius: 4px;" data-bs-dismiss="modal">
+                        CANCEL
+                    </button>
+                    <button type="button" class="btn btn-primary px-4 fw-bold" style="width: 160px; font-size: 12px; background-color: #1E3A8A; border-radius: 4px;" onclick="saveIqBatchModal()">
+                        SAVE DATA
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ========================================================================= -->
+<!-- MODAL 2: QUALITY SURVEILLANCE INPUT (IQ)                                  -->
+<!-- ========================================================================= -->
+<div class="modal fade" id="modalIqQs" tabindex="-1" aria-labelledby="modalIqQsTitle" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered modal-xl" style="max-width: 980px; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;">
+        <div class="modal-content shadow-lg border rounded-2 overflow-hidden">
+            <div class="modal-header py-2 px-3 bg-light border-bottom d-flex justify-content-between align-items-center">
+                <div class="d-flex align-items-center gap-2">
+                    <div style="width: 14px; height: 14px; border: 1px solid #64748B; padding: 1px; display: flex; flex-direction: column; gap: 2px; background: white;">
+                        <div style="height: 2px; background: #0078D4; width: 100%;"></div>
+                        <div style="height: 2px; background: #22C55E; width: 100%;"></div>
+                    </div>
+                    <span class="fw-semibold text-dark" id="modalIqQsTitle" style="font-size: 12px;">Input Quality Surveillance</span>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" style="font-size: 11px;"></button>
+            </div>
+            <div class="modal-body p-4" style="max-height: 80vh; overflow-y: auto;">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h6 class="fw-bold text-uppercase mb-0" style="color: #1E3A8A; font-size: 13.5px; letter-spacing: 0.5px;">
+                        INPUT QUALITY SURVEILLANCE
+                    </h6>
+                    <button type="button" class="btn btn-sm btn-outline-success px-2 py-0 fw-semibold" style="font-size: 11px;" onclick="syncQsFrequencyFromUp()" title="Sinkronkan frekuensi otomatis dari data nozzle UP">
+                        <i class="bi bi-arrow-repeat me-1"></i>Sync Frekuensi UP
+                    </button>
+                </div>
+
+                <!-- 1. Pemeriksaan Awal Table -->
+                <div class="table-responsive mb-3">
+                    <table class="table table-bordered mb-0 qs-table" id="tableQsAwal">
+                        <thead>
+                            <tr>
+                                <th style="width: 40px;">No</th>
+                                <th style="width: 170px;">Pemeriksaan Awal</th>
+                                <th>Deskripsi Kerja</th>
+                                <th style="width: 160px;">Spesifikasi</th>
+                                <th style="width: 180px;">Frekuensi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbodyQsAwal">
+                            <!-- Populated dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- 2. Pemeriksaan Periodik Table -->
+                <div class="table-responsive mb-4">
+                    <table class="table table-bordered mb-0 qs-table" id="tableQsPeriodik">
+                        <thead>
+                            <tr>
+                                <th style="width: 40px;">No</th>
+                                <th style="width: 170px;">Pemeriksaan Periodik</th>
+                                <th>Deskripsi Kerja</th>
+                                <th style="width: 160px;">Spesifikasi</th>
+                                <th style="width: 180px;">Frekuensi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbodyQsPeriodik">
+                            <!-- Populated dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="d-flex justify-content-between gap-2 mt-3 pt-2 border-top">
+                    <button type="button" class="btn btn-outline-secondary px-4 fw-semibold" style="width: 160px; font-size: 12px; border-radius: 4px;" data-bs-dismiss="modal">
+                        CANCEL
+                    </button>
+                    <button type="button" class="btn btn-primary px-4 fw-bold" style="width: 160px; font-size: 12px; background-color: #1E3A8A; border-radius: 4px;" onclick="saveIqQsModal()">
+                        SAVE DATA
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ========================================================================= -->
+<!-- MODAL CONCURRENT LOCK ALERT (Force Unlock untuk Admin)                     -->
+<!-- ========================================================================= -->
+<div class="modal fade" id="modalLockAlert" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 420px; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;">
+        <div class="modal-content shadow border-0" style="border-radius: 0;">
+            <div class="modal-header py-2 px-3 bg-light border-bottom">
+                <h6 class="modal-title fw-bold text-dark" style="font-size: 13px;">Peringatan Lock Dokumen</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" style="font-size: 10px;"></button>
+            </div>
+            <div class="modal-body p-4 text-center">
+                <i class="bi bi-lock-fill text-warning fs-1 d-block mb-2"></i>
+                <p id="lockAlertMessage" class="fw-semibold text-dark mb-2" style="font-size: 12.5px;"></p>
+                <p class="text-secondary small mb-0">Dokumen sedang dibuka/diedit oleh user lain pada divisi IQ.</p>
+            </div>
+            <div class="modal-footer py-2 px-3 bg-light border-top d-flex justify-content-center gap-2">
+                <button type="button" class="btn btn-sm btn-secondary px-3" style="border-radius: 0; font-size: 11px;" data-bs-dismiss="modal">Tutup</button>
+                @if (Model.IsAdmin)
+                {
+                    <button type="button" class="btn btn-sm btn-danger px-3" style="border-radius: 0; font-size: 11px;" onclick="executeForceUnlock()">
+                        <i class="bi bi-unlock-fill me-1"></i>Buka Paksa (Admin)
+                    </button>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@await Html.PartialAsync("Shared/_QcCalculationModal")
+@await Html.PartialAsync("Shared/_BackConfirmModal")
+@await Html.PartialAsync("Shared/_AlertModal")
+
+<form id="antiCsrfForm" style="display: none;">
+    @Html.AntiForgeryToken()
+</form>
+
+<script src="/im-digital/js/im-sheet-shared.js" asp-append-version="true"></script>
+<script>
+    // =========================================================================
+    // IQ DIVISION CLIENT LOGIC
+    // =========================================================================
+    const IQ_BASE_URL = window.location.pathname;
+    const isAdminUser = @(Model.IsAdmin ? "true" : "false");
+    const DEFAULT_IQ_BATCH_TEXT = '1ST LINE: 80Axxx - MFGMMYY EXPMMYY (example: 80A600 MFG1225 EXP0626)\n(80 = Yasulor Ind Factory; A = Year 2026; 6 = Jun (Bulan),00 = Squence batch, 2026 = Year 2026 EXP0629 --> 3 Years after Manufacturing)\nUntuk bulan, Januari - September > gunakan angka 1-9, October = O, November = N. December = D)';
+
+    let currentCategory = 'pending';
+    let currentLockedCode = null;
+    let hasUnsavedChanges = false;
+    let openedPurelyForPdf = false;
+    let sheetState = null;
+
+    // Working IQ State
+    let currentIqBatchText = null;
+    let currentHasQsData = false;
+    let currentQsAwalRows = [];
+    let currentQsPeriodikRows = [];
+    let currentQsTaraType = 'Individual Tara';
+    let isCustomTara = false;
+
+    function getCsrfToken() {
+        const input = document.querySelector('#antiCsrfForm input[name="__RequestVerificationToken"]');
+        return input ? input.value : '';
+    }
+
+    function markDirty() {
+        hasUnsavedChanges = true;
+        updateSaveStatusIndicator();
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const backConfirmEl = document.getElementById('modalBackConfirm');
+        if (backConfirmEl) {
+            backConfirmEl.addEventListener('shown.bs.modal', () => {
+                document.getElementById('btnStayOnPage')?.focus();
+            });
+        }
+    });
+
+    // =========================================================================
+    // TAB FILTER & INSTANT SEARCH (Identik dengan UP)
+    // =========================================================================
+    function switchTab(tab) {
+        currentCategory = tab;
+        document.getElementById('tabPendingBtn')?.classList.toggle('active', tab === 'pending');
+        document.getElementById('tabCompletedBtn')?.classList.toggle('active', tab === 'completed');
+        document.getElementById('tabAllBtn')?.classList.toggle('active', tab === 'all');
+        const labelEl = document.getElementById('currentStatusLabel');
+        if (labelEl) {
+            labelEl.innerText = tab === 'pending' ? 'Belum Diisi' : (tab === 'completed' ? 'Sudah Diisi' : 'Semua');
+        }
+        onSearchTable();
+    }
+
+    function onSearchTable() {
+        const query = (document.getElementById('tableSearchInput')?.value || '').trim().toLowerCase();
+        const rows = document.querySelectorAll('.iq-doc-row');
+        let visibleCount = 0;
+
+        rows.forEach(row => {
+            const category = row.getAttribute('data-category');
+            const searchData = (row.getAttribute('data-search') || '').toLowerCase();
+
+            let matchesTab = (currentCategory === 'all') || (category === currentCategory);
+            let matchesQuery = !query || searchData.includes(query);
+
+            if (matchesTab && matchesQuery) {
+                row.style.setProperty('display', '', 'important');
+                visibleCount++;
+            } else {
+                row.style.setProperty('display', 'none', 'important');
+            }
+        });
+
+        const countEl = document.getElementById('visibleCount');
+        if (countEl) countEl.innerText = visibleCount;
+        const emptyRow = document.getElementById('emptyStateRow');
+        if (emptyRow) {
+            emptyRow.style.display = visibleCount === 0 ? '' : 'none';
+        }
+    }
+
+    function filterDocs() {
+        onSearchTable();
+    }
+
+    // =========================================================================
+    // ROW COMMENT SAVE (Identik dengan UP: Rapi & Cepat)
+    // =========================================================================
+    async function saveComment(imId) {
+        const input = document.getElementById(`comment-input-${imId}`) || document.querySelector(`.iq-doc-row[data-id="${imId}"] .iq-comment-input`);
+        const btn = document.getElementById(`btn-comment-${imId}`) || document.querySelector(`.iq-doc-row[data-id="${imId}"] button[onclick*="save"]`);
+        const comment = input ? input.value.trim() : '';
+
+        const origHtml = btn ? btn.innerHTML : 'Save';
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm" style="width: 12px; height: 12px;"></span>';
+        }
+
+        try {
+            const res = await fetch(`${IQ_BASE_URL}?handler=SaveComment`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'RequestVerificationToken': getCsrfToken()
+                },
+                body: JSON.stringify({ imId, comment })
+            });
+            const data = await res.json();
+            if (res.ok && data.success) {
+                showAlert('Informasi', 'Komentar berhasil disimpan.', true);
+            } else {
+                showAlert('Peringatan', data.message || 'Gagal menyimpan komentar.');
+            }
+        } catch {
+            showAlert('Peringatan', 'Terjadi kesalahan jaringan.');
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = origHtml;
+            }
+        }
+    }
+
+    function saveRowComment(imId, btn) {
+        saveComment(imId);
+    }
+
+    // =========================================================================
+    // OPEN DOCUMENT & RECONSTRUCT SHEET
+    // =========================================================================
+    async function openDocument(id, isPdfOrCode, isPdfExport) {
+        if (typeof isPdfOrCode === 'boolean') {
+            isPdfExport = isPdfOrCode;
+        }
+        try {
+            const res = await fetch(`${IQ_BASE_URL}?handler=DocumentDetails&id=${id}`);
+            if (!res.ok) {
+                showAlert('Peringatan', 'Gagal memuat rincian dokumen.');
+                return;
+            }
+            const payload = await res.json();
+            if (!payload || !payload.document) {
+                showAlert('Peringatan', 'Data dokumen kosong.');
+                return;
+            }
+
+            const doc = payload.document;
+            if (!isPdfExport) {
+                const lockRes = await fetch(`${IQ_BASE_URL}?handler=AcquireLock`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'RequestVerificationToken': getCsrfToken()
+                    },
+                    body: JSON.stringify({ documentCode: doc.imCode })
+                });
+                const lockData = await lockRes.json();
+                if (!lockData.canEdit) {
+                    currentLockedCode = doc.imCode;
+                    document.getElementById('lockAlertMessage').textContent = lockData.message || 'Dokumen sedang terkunci.';
+                    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalLockAlert')).show();
+                    return;
+                }
+                currentLockedCode = doc.imCode;
+            }
+
+            openedPurelyForPdf = !!isPdfExport;
+            sheetState = ImSheetShared.reconstructSheetState(payload);
+
+            // Extract IQ specific state
+            const iqDiv = (payload.divisions || []).find(d => (d.division || '').toUpperCase() === 'IQ');
+            let iqJson = {};
+            if (iqDiv && iqDiv.dataJson) {
+                try { iqJson = JSON.parse(iqDiv.dataJson); } catch { }
+            }
+
+            currentIqBatchText = iqJson.iqBatchText || null;
+            currentHasQsData = !!iqJson.hasQsData;
+            currentQsTaraType = iqJson.qsTaraType || 'Individual Tara';
+            isCustomTara = false;
+
+            const defAwal = getDefaultQsAwalRows();
+            if (iqJson.qsAwalRows && Array.isArray(iqJson.qsAwalRows) && iqJson.qsAwalRows.length > 0) {
+                currentQsAwalRows = iqJson.qsAwalRows.map((r, i) => normalizeQsRow(r, defAwal[i], i));
+            } else {
+                currentQsAwalRows = defAwal;
+            }
+
+            const defPeriodik = getDefaultQsPeriodikRows();
+            if (iqJson.qsPeriodikRows && Array.isArray(iqJson.qsPeriodikRows) && iqJson.qsPeriodikRows.length > 0) {
+                currentQsPeriodikRows = iqJson.qsPeriodikRows.map((r, i) => normalizeQsRow(r, defPeriodik[i], i));
+            } else {
+                currentQsPeriodikRows = defPeriodik;
+            }
+
+            hasUnsavedChanges = false;
+            updateSaveStatusIndicator();
+
+            renderDocumentSheet();
+
+            document.getElementById('iqTableView').style.display = 'none';
+            document.getElementById('iqDetailView').style.display = 'flex';
+
+            if (isPdfExport) {
+                setTimeout(() => exportPdf(true), 350);
+            }
+        } catch (err) {
+            console.error(err);
+            showAlert('Peringatan', 'Terjadi kesalahan saat membuka dokumen.');
+        }
+    }
+
+    function normalizeQsRow(r, defRow, idx) {
+        const defaultNo = String(idx + 1);
+        if (!r) return { ...(defRow || { no: defaultNo, pemeriksaan: '', deskripsi: '', spesifikasi: '', frekuensi: '' }) };
+        const no = String(r.no ?? r.No ?? defaultNo);
+        let pemeriksaan = String(r.pemeriksaan ?? r.Pemeriksaan ?? '').trim();
+        let deskripsi = String(r.deskripsi ?? r.Deskripsi ?? '').trim();
+        let spesifikasi = String(r.spesifikasi ?? r.Spesifikasi ?? '').trim();
+        let frekuensi = String(r.frekuensi ?? r.Frekuensi ?? '').trim();
+
+        if (!pemeriksaan && !deskripsi && !spesifikasi && defRow) {
+            pemeriksaan = defRow.pemeriksaan || '';
+            deskripsi = defRow.deskripsi || '';
+            spesifikasi = defRow.spesifikasi || '';
+            frekuensi = frekuensi || defRow.frekuensi || '';
+        }
+
+        return { no, pemeriksaan, deskripsi, spesifikasi, frekuensi };
+    }
+
+    function getDefaultQsAwalRows() {
+        return [
+            { no: '1', pemeriksaan: 'Berat Tara Kemasan', deskripsi: 'Individual Tara', spesifikasi: 'Individual Tara', frekuensi: 'Awal Produksi' },
+            { no: '2', pemeriksaan: 'Daftar Material (BOM)', deskripsi: 'Pastikan bulk dan item sesuai OC', spesifikasi: 'Lihat OC', frekuensi: 'Setiap Supply baru tangki bulk' },
+            { no: '3', pemeriksaan: 'Posisi Label FG', deskripsi: 'Ukur dengan Caliper/Penggaris', spesifikasi: 'Lihat A.1', frekuensi: 'Awal dan setiap setelah breakdown stop' },
+            { no: '4', pemeriksaan: 'Dimensi Produk', deskripsi: 'Ukur dengan Caliper/Penggaris', spesifikasi: 'Lihat A.1', frekuensi: 'Awal dan setiap setelah breakdown stop' }
+        ];
+    }
+
+    function getDefaultQsPeriodikRows() {
+        const freq = computeDefaultFrequencyText();
+        return [
+            { no: '1', pemeriksaan: 'Berat', deskripsi: 'Timbang dengan Timbangan', spesifikasi: 'Lihat A.4', frekuensi: freq },
+            { no: '2', pemeriksaan: 'Tampilan Fisik (Appearance)', deskripsi: 'Pemeriksaan Visual', spesifikasi: 'Lihat A.1-A.3', frekuensi: freq },
+            { no: '3', pemeriksaan: 'Tes Kebocoran FG', deskripsi: 'Lihat A.7', spesifikasi: 'Tidak Bocor', frekuensi: freq },
+            { no: '4', pemeriksaan: 'Isi Label Shipper', deskripsi: 'Cek kode FG, lot bulk, dan lot FG', spesifikasi: 'Kode FG, Lot Bulk, dan Lot FG di label Shipper', frekuensi: freq },
+            { no: '5', pemeriksaan: 'Barcode Label Shipper', deskripsi: 'Verifikasi barcode dengan verifikator barcode', spesifikasi: 'Minimal grade C', frekuensi: 'Setiap awal shift 3 pcs' },
+            { no: '6', pemeriksaan: 'Barcode FG', deskripsi: 'Pemeriksaan Visual', spesifikasi: 'Barcode label belakang = barcode label shipper', frekuensi: 'Setiap awal OC' }
+        ];
+    }
+
+    function computeDefaultFrequencyText() {
+        if (!sheetState || !sheetState.upFormData) return '5 pcs/30 mnt';
+        const nozClean = sheetState.upFormData.nozzles || '';
+        if (!nozClean) return '5 pcs/30 mnt';
+
+        const map = { 1: 5, 2: 6, 3: 6, 4: 8, 5: 5, 6: 6, 7: 7, 8: 8, 9: 9, 10: 10 };
+        const parts = String(nozClean).split(',')
+            .map(x => parseInt(x.trim(), 10))
+            .filter(x => !isNaN(x));
+
+        const uniqueParts = Array.from(new Set(parts));
+        if (uniqueParts.length > 1) {
+            return uniqueParts.map(p => {
+                const sample = map[p] !== undefined ? map[p] : p;
+                return `${p} Nozzle : ${sample} pcs/30 mnt`;
+            }).join(', \n');
+        } else if (uniqueParts.length === 1) {
+            const p = uniqueParts[0];
+            const sample = map[p] !== undefined ? map[p] : p;
+            return `${sample} pcs/30 mnt`;
+        }
+        return '5 pcs/30 mnt';
+    }
+
+    // =========================================================================
+    // RENDER SHEET
+    // =========================================================================
+    function setText(id, val) {
+        const el = document.getElementById(id);
+        if (el) el.textContent = (val !== null && val !== undefined && String(val).trim() !== '') ? String(val) : '-';
+    }
+
+    function renderDocumentSheet() {
+        if (!sheetState || !sheetState.doc) return;
+        const { doc, matchedSpec, upFormData, isUpConfirmed, isUpPrerequisiteMet, flaCount, qcResult, qcFillingData, divisionsList, poleData, a7List, isLipEye } = sheetState;
+
+        const multiFlaWarnEl = document.getElementById('iqMultiFlaWarning');
+        if (multiFlaWarnEl) {
+            if (!isUpPrerequisiteMet) {
+                const cntEl = document.getElementById('iqMultiFlaCount');
+                if (cntEl) cntEl.textContent = String(flaCount || 0);
+                multiFlaWarnEl.classList.remove('d-none');
+            } else {
+                multiFlaWarnEl.classList.add('d-none');
+            }
+        }
+
+        setText('topDetailProductName', doc.description);
+        setText('topDetailFgCode', doc.imCode);
+        setText('hdrKodeFg', doc.imCode);
+        setText('hdrLineType', upFormData.lineType || doc.jenisLine || 'BOTTLE LINE');
+        setText('hdrProductName', doc.description);
+        setText('hdrMetaKodeFg', doc.imCode);
+        setText('hdrMetaKodeSf', doc.kodeSf || '-');
+        setText('hdrMetaTglIssue', doc.tglIssue || '-');
+        setText('hdrMetaAlasanRevisi', doc.alasanRevisi || '-');
+
+        const specBadge = document.getElementById('matchedSpecBadge');
+        if (specBadge) {
+            if (matchedSpec) {
+                specBadge.textContent = `Spec: ${matchedSpec.specCode}${matchedSpec.specName ? ' - ' + matchedSpec.specName : ''}`;
+                specBadge.classList.remove('d-none');
+            } else {
+                specBadge.textContent = '';
+                specBadge.classList.add('d-none');
+            }
+        }
+
+        const flaEl = document.getElementById('hdrMetaNoFla');
+        if (flaEl) {
+            ImSheetShared.renderMultilineFla(flaEl, doc.noFla);
+        }
+
+        const katBadge = document.getElementById('hdrKategoriBadge');
+        if (katBadge) {
+            if (upFormData.kategori && upFormData.kategori !== 'Non Kategori') {
+                katBadge.textContent = upFormData.kategori;
+                katBadge.style.setProperty('display', 'flex', 'important');
+            } else {
+                katBadge.style.setProperty('display', 'none', 'important');
+            }
+        }
+
+        const unconfEl = document.getElementById('upLineUnconfirmed');
+        const confEl = document.getElementById('upLineConfirmed');
+        if (isUpConfirmed) {
+            if (unconfEl) unconfEl.style.setProperty('display', 'none', 'important');
+            if (confEl) {
+                confEl.style.setProperty('display', 'flex', 'important');
+                setText('upLineDisplayText', (upFormData.lines || []).join(', ') || '-');
+                setText('upNozzleDisplayText', `JUMLAH NOZZLE ${upFormData.nozzles || '-'}`);
+            }
+        } else {
+            if (unconfEl) unconfEl.style.setProperty('display', 'flex', 'important');
+            if (confEl) confEl.style.setProperty('display', 'none', 'important');
+        }
+
+        const footerEl = document.getElementById('bottomDocFooter');
+        if (footerEl) {
+            footerEl.textContent = `Dokumen ${doc.imCode || '-'} (IQ)`;
+        }
+
+        // Appearance sections (Readonly)
+        const appContainer = document.getElementById('secAppearanceContainer');
+        if (appContainer) {
+            appContainer.innerHTML = ImSheetShared.renderAppearanceSectionsHtml({
+                poleData,
+                isLipEye,
+                editableKey: null
+            });
+        }
+
+        // Readonly QC Weight Section
+        ImSheetShared.renderReadonlyQcSection({
+            qcResult,
+            qcFillingData,
+            doc,
+            lineType: upFormData.lineType,
+            secA4Container: document.getElementById('secA4Content'),
+            secA4Header: document.getElementById('secA4HeaderBar'),
+            secA4Title: document.getElementById('a4HeaderTitle'),
+            volumeFgRow: document.getElementById('secVolumeFgBar'),
+            volumeFgValueEl: document.getElementById('viewVolumeFgText'),
+            onCalcClickName: 'openCalculationModal'
+        });
+
+        // A.6 & A.7 (Readonly)
+        const a6El = document.getElementById('viewA6Content');
+        if (a6El) {
+            a6El.innerHTML = ImSheetShared.renderAppearanceBoxHtml({
+                sectionKey: 'A.6',
+                sectionTitle: 'A.6. Paletisasi',
+                secData: poleData['A.6'],
+                isPaletload: true,
+                isEditable: false
+            });
+        }
+
+        const a7El = document.getElementById('viewA7Content');
+        if (a7El) {
+            a7El.style.backgroundColor = '#EAEFE3';
+            a7El.innerHTML = ImSheetShared.renderReadonlyA7BoxHtml(a7List);
+        }
+
+        // Interactive Batch Number Format & Quality Surveillance
+        renderIqBatchBox();
+        renderIqQsArea();
+
+        // Validation Signatures
+        ImSheetShared.renderOtherDivisions(divisionsList, {
+            batchEl: null, // handled by renderIqBatchBox
+            qsEl: null,    // handled by renderIqQsArea
+            sigMap: {
+                'UP FILLING SPV': { elementId: 'sigSlotUpSpv', topLabel: 'Prepared by', defaultName: 'UP Filling Spv', bottomTitle: 'UP Filling Spv' },
+                'UP FILLING MANAGER': { elementId: 'sigSlotUpMgr', topLabel: 'Prepared by', defaultName: 'Ari Nugroho', bottomTitle: 'UP Filling manager' },
+                'PACKAGING & POLE': { elementId: 'sigSlotPkgPole', topLabel: 'Reviewed by', defaultName: 'Daniel A', bottomTitle: 'PACKAGING & POLE' },
+                'HEAD LAB': { elementId: 'sigSlotHeadLab', topLabel: 'Approved by', defaultName: 'Nia Indriyani', bottomTitle: 'Quality Lab Manager' }
+            }
+        });
+    }
+
+    function renderIqBatchBox() {
+        const batchEl = document.getElementById('viewBatchFormatContent');
+        const btnAdd = document.getElementById('btnBatchAddContainer');
+        const actBtns = document.getElementById('batchActionButtons');
+        if (!batchEl) return;
+
+        if (currentIqBatchText) {
+            const formatted = ImSheetShared.escapeHtml(currentIqBatchText).replace(/--&gt;/g, '\u2011\u2011&gt;');
+            batchEl.innerHTML = `<div style="font-size: 9.5px; color: #000000; white-space: pre-wrap; line-height: 1.3; margin-top: 2px;">${formatted}</div>`;
+            if (btnAdd) btnAdd.style.display = 'none';
+            if (actBtns) actBtns.style.display = 'flex';
+        } else {
+            batchEl.innerHTML = '';
+            if (actBtns) actBtns.style.display = 'none';
+            if (btnAdd) {
+                // If blocked by multi-FLA, do not show button
+                if (sheetState && !sheetState.isUpPrerequisiteMet) {
+                    btnAdd.style.display = 'none';
+                } else {
+                    btnAdd.style.display = 'block';
+                }
+            }
+        }
+    }
+
+    function renderIqQsArea() {
+        const qsEl = document.getElementById('viewQualitySurveillanceArea');
+        if (!qsEl) return;
+
+        if (currentHasQsData) {
+            const defAwal = getDefaultQsAwalRows();
+            const defPeriodik = getDefaultQsPeriodikRows();
+            currentQsAwalRows = (currentQsAwalRows && currentQsAwalRows.length > 0)
+                ? currentQsAwalRows.map((r, i) => normalizeQsRow(r, defAwal[i], i))
+                : defAwal;
+            currentQsPeriodikRows = (currentQsPeriodikRows && currentQsPeriodikRows.length > 0)
+                ? currentQsPeriodikRows.map((r, i) => normalizeQsRow(r, defPeriodik[i], i))
+                : defPeriodik;
+
+            const awalRows = currentQsAwalRows.map((r, i) => `
+                <tr${i < (currentQsAwalRows.length - 1) ? ' style="border-bottom: 1px solid #000;"' : ''}>
+                    <td class="border-end border-dark fw-bold" style="padding: 1px 3px; font-size: 8.5px;">${ImSheetShared.escapeHtml(r.no || i + 1)}</td>
+                    <td class="border-end border-dark" style="padding: 1px 3px; font-size: 8.5px; line-height: 1.15;">${ImSheetShared.escapeHtml(r.pemeriksaan || '')}</td>
+                    <td class="border-end border-dark" style="padding: 1px 3px; font-size: 8.5px; line-height: 1.15;">${ImSheetShared.escapeHtml(r.deskripsi || '')}</td>
+                    <td class="border-end border-dark" style="padding: 1px 3px; font-size: 8px; line-height: 1.15;">${ImSheetShared.escapeHtml(r.spesifikasi || '')}</td>
+                    <td style="padding: 1px 3px; font-size: 8px; line-height: 1.15;">${ImSheetShared.escapeHtml(r.frekuensi || '')}</td>
+                </tr>`).join('');
+
+            const periodikRows = currentQsPeriodikRows.map((r, i) => `
+                <tr${i < (currentQsPeriodikRows.length - 1) ? ' style="border-bottom: 1px solid #000;"' : ''}>
+                    <td class="border-end border-dark fw-bold" style="padding: 1px 3px; font-size: 8.5px;">${ImSheetShared.escapeHtml(r.no || i + 1)}</td>
+                    <td class="border-end border-dark" style="padding: 1px 3px; font-size: 8.5px; line-height: 1.15;">${ImSheetShared.escapeHtml(r.pemeriksaan || '')}</td>
+                    <td class="border-end border-dark" style="padding: 1px 3px; font-size: 8.5px; line-height: 1.15;">${ImSheetShared.escapeHtml(r.deskripsi || '')}</td>
+                    <td class="border-end border-dark" style="padding: 1px 3px; font-size: 8px; line-height: 1.15;">${ImSheetShared.escapeHtml(r.spesifikasi || '')}</td>
+                    <td style="padding: 1px 3px; font-size: 8px; line-height: 1.15; white-space: pre-wrap;">${ImSheetShared.escapeHtml(r.frekuensi || '')}</td>
+                </tr>`).join('');
+
+            qsEl.innerHTML = `
+                <div class="w-100 h-100 d-flex flex-column text-dark bg-white" style="font-size: 8.5px; overflow: hidden;">
+                    <div class="text-black fw-bold text-center border-bottom border-dark position-relative" style="background-color: #00B050; font-size: 10.5px; padding: 2px 0; height: 18px; line-height: 14px; flex-shrink: 0;">
+                        Jenis Pemeriksaan Quality Surveillance
+                        <div class="position-absolute end-0 top-50 translate-middle-y me-2 d-flex align-items-center gap-1 print-hidden">
+                            <button type="button" class="btn btn-sm bg-white text-dark shadow-sm px-1.5 py-0 d-inline-flex align-items-center" style="font-size: 9px; font-weight: 700; height: 16px; border-radius: 0; border: 1px solid rgba(0,0,0,0.2); line-height: 1;" onclick="openIqQsModal()" title="Edit Quality Surveillance">
+                                <i class="bi bi-pencil-square me-1" style="font-size: 8.5px; color: #0078D4;"></i>EDIT
+                            </button>
+                            <button type="button" class="btn btn-sm bg-white text-danger shadow-sm px-1.5 py-0 d-inline-flex align-items-center" style="font-size: 9px; font-weight: 700; height: 16px; border-radius: 0; border: 1px solid rgba(220,53,69,0.3); line-height: 1;" onclick="deleteIqQs()" title="Hapus Quality Surveillance">
+                                <i class="bi bi-trash3 me-1" style="font-size: 8.5px; color: #DC2626;"></i>DELETE
+                            </button>
+                        </div>
+                    </div>
+                    <div class="flex-grow-1 d-flex flex-column" style="min-height: 0;">
+                        <table class="w-100 border-bottom border-dark text-center" style="border-collapse: collapse; font-size: 8.5px; flex: 4;">
+                            <thead>
+                                <tr style="background-color: #E2EFDA; border-bottom: 1px solid #000; font-weight: bold; font-size: 9px;">
+                                    <th class="border-end border-dark" style="width: 25px; padding: 2px 2px;">No</th>
+                                    <th class="border-end border-dark" style="width: 140px; padding: 2px 2px;">Pemeriksaan Awal</th>
+                                    <th class="border-end border-dark" style="padding: 2px 2px;">Deskripsi Kerja</th>
+                                    <th class="border-end border-dark" style="width: 105px; padding: 2px 2px;">Spesifikasi</th>
+                                    <th style="width: 180px; padding: 2px 2px;">Frekuensi</th>
+                                </tr>
+                            </thead>
+                            <tbody>${awalRows}</tbody>
+                        </table>
+                        <table class="w-100 text-center" style="border-collapse: collapse; font-size: 8.5px; flex: 6;">
+                            <thead>
+                                <tr style="background-color: #E2EFDA; border-bottom: 1px solid #000; font-weight: bold; font-size: 9px;">
+                                    <th class="border-end border-dark" style="width: 25px; padding: 2px 2px;">No</th>
+                                    <th class="border-end border-dark" style="width: 140px; padding: 2px 2px;">Pemeriksaan Periodik</th>
+                                    <th class="border-end border-dark" style="padding: 2px 2px;">Deskripsi Kerja</th>
+                                    <th class="border-end border-dark" style="width: 105px; padding: 2px 2px;">Spesifikasi</th>
+                                    <th style="width: 180px; padding: 2px 2px;">Frekuensi</th>
+                                </tr>
+                            </thead>
+                            <tbody>${periodikRows}</tbody>
+                        </table>
+                    </div>
+                </div>`;
+        } else {
+            // Empty state
+            let buttonHtml = '';
+            if (sheetState && !sheetState.isUpPrerequisiteMet) {
+                buttonHtml = `
+                    <div class="d-flex flex-column align-items-center justify-content-center p-2 text-center">
+                        <span class="px-2 py-1 border fw-semibold" style="font-size: 11px; background-color: #FEF3C7; color: #92400E; border-color: #FCD34D !important;">
+                            <i class="bi bi-hourglass-split me-1"></i>Menunggu UP mengisi data
+                        </span>
+                    </div>`;
+            } else {
+                buttonHtml = `
+                    <button type="button" class="btn-iq-add rounded-0 d-inline-flex align-items-center gap-1 shadow-sm" onclick="openIqQsModal()">
+                        <i class="bi bi-plus-lg me-1" style="font-size: 11px;"></i> ADD DATA BY IQ
+                    </button>`;
+            }
+
+            qsEl.innerHTML = `
+                <div class="d-flex align-items-center justify-content-center w-100 h-100 fw-bold text-secondary" style="font-size: 12px; min-height: 100px;">
+                    ${buttonHtml}
+                </div>`;
+        }
+    }
+
+    // =========================================================================
+    // IQ BATCH MODAL ACTIONS
+    // =========================================================================
+    function openIqBatchModal() {
+        if (!sheetState) return;
+        if (!sheetState.isUpPrerequisiteMet) {
+            showAlert('Peringatan', 'Dokumen ini memiliki lebih dari 1 No. FLA. Divisi UP harus mengisi data terlebih dahulu sebelum IQ dapat melakukan pengisian data.');
+            return;
+        }
+
+        const ta = document.getElementById('iqBatchTextarea');
+        if (ta) {
+            ta.value = currentIqBatchText || DEFAULT_IQ_BATCH_TEXT;
+        }
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('modalIqBatch')).show();
+    }
+
+    function saveIqBatchModal() {
+        if (!sheetState || !sheetState.doc) return;
+        const ta = document.getElementById('iqBatchTextarea');
+        const text = ta ? ta.value.trim() : '';
+        if (!text) {
+            showAlert('Peringatan', 'Format batch tidak boleh kosong.');
+            return;
+        }
+
+        currentIqBatchText = text;
+        markDirty();
+        renderIqBatchBox();
+        bootstrap.Modal.getInstance(document.getElementById('modalIqBatch')).hide();
+    }
+
+    function deleteIqBatch() {
+        if (!sheetState || !sheetState.doc) return;
+
+        currentIqBatchText = null;
+        markDirty();
+        renderIqBatchBox();
+    }
+
+    // =========================================================================
+    // IQ QS MODAL ACTIONS
+    // =========================================================================
+    function openIqQsModal() {
+        if (!sheetState) return;
+        if (!sheetState.isUpPrerequisiteMet) {
+            showAlert('Peringatan', 'Dokumen ini memiliki lebih dari 1 No. FLA. Divisi UP harus mengisi data terlebih dahulu sebelum IQ dapat melakukan pengisian data.');
+            return;
+        }
+
+        const hasLine = sheetState.upFormData && sheetState.upFormData.lines && sheetState.upFormData.lines.length > 0;
+        if (!hasLine) {
+            showAlert('Peringatan', 'Mohon tunggu UP mengisi data Line/Nozzle terlebih dahulu sebelum mengisi Quality Surveillance.');
+            return;
+        }
+
+        const hasA7 = sheetState.a7List && sheetState.a7List.length > 0;
+        if (!hasA7) {
+            showAlert('Peringatan', 'Mohon tunggu POLE mengisi parameter A.7 (Vaccum/Jacomex/Torsi) terlebih dahulu sebelum mengisi Quality Surveillance.');
+            return;
+        }
+
+        const defAwal = getDefaultQsAwalRows();
+        const defPeriodik = getDefaultQsPeriodikRows();
+        currentQsAwalRows = (currentQsAwalRows && currentQsAwalRows.length > 0)
+            ? currentQsAwalRows.map((r, i) => normalizeQsRow(r, defAwal[i], i))
+            : defAwal;
+        currentQsPeriodikRows = (currentQsPeriodikRows && currentQsPeriodikRows.length > 0)
+            ? currentQsPeriodikRows.map((r, i) => normalizeQsRow(r, defPeriodik[i], i))
+            : defPeriodik;
+
+        // Auto-sync frequency for first 4 periodik rows if default or empty
+        const freq = computeDefaultFrequencyText();
+        currentQsPeriodikRows.forEach((r, idx) => {
+            if (idx < 4 && (!r.frekuensi || r.frekuensi === '5 pcs/30 mnt')) {
+                r.frekuensi = freq;
+            }
+        });
+
+        populateQsModalTables();
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('modalIqQs')).show();
+    }
+
+    function collectQsModalData() {
+        const awalRows = [];
+        const tbodyAwal = document.getElementById('tbodyQsAwal');
+        if (tbodyAwal) {
+            tbodyAwal.querySelectorAll('tr').forEach((tr, idx) => {
+                const no = tr.cells[0]?.textContent?.trim() || String(idx + 1);
+                const pemeriksaan = tr.cells[1]?.querySelector('input, select')?.value?.trim() || '';
+                const deskripsi = tr.cells[2]?.querySelector('input, select')?.value?.trim() || '';
+                const spesifikasi = tr.cells[3]?.querySelector('input, select')?.value?.trim() || '';
+                const frekuensi = tr.cells[4]?.querySelector('input, select')?.value?.trim() || '';
+                awalRows.push({ no, pemeriksaan, deskripsi, spesifikasi, frekuensi });
+            });
+        }
+
+        const periodikRows = [];
+        const tbodyPeriodik = document.getElementById('tbodyQsPeriodik');
+        if (tbodyPeriodik) {
+            tbodyPeriodik.querySelectorAll('tr').forEach((tr, idx) => {
+                const no = tr.cells[0]?.textContent?.trim() || String(idx + 1);
+                const pemeriksaan = tr.cells[1]?.querySelector('input, select')?.value?.trim() || '';
+                const deskripsi = tr.cells[2]?.querySelector('input, select')?.value?.trim() || '';
+                const spesifikasi = tr.cells[3]?.querySelector('input, select')?.value?.trim() || '';
+                const frekuensi = tr.cells[4]?.querySelector('input, select')?.value?.trim() || '';
+                periodikRows.push({ no, pemeriksaan, deskripsi, spesifikasi, frekuensi });
+            });
+        }
+
+        const defAwal = getDefaultQsAwalRows();
+        const defPeriodik = getDefaultQsPeriodikRows();
+
+        return {
+            awalRows: (awalRows.length > 0 ? awalRows : currentQsAwalRows).map((r, i) => normalizeQsRow(r, defAwal[i], i)),
+            periodikRows: (periodikRows.length > 0 ? periodikRows : currentQsPeriodikRows).map((r, i) => normalizeQsRow(r, defPeriodik[i], i))
+        };
+    }
+
+    function populateQsModalTables() {
+        // Tbody Awal
+        const tbodyAwal = document.getElementById('tbodyQsAwal');
+        if (tbodyAwal) {
+            tbodyAwal.innerHTML = currentQsAwalRows.map((row, idx) => {
+                let deskripsiHtml = '';
+                if (idx === 0) {
+                    if (isCustomTara) {
+                        deskripsiHtml = `
+                            <div class="d-flex align-items-center gap-1">
+                                <input type="text" class="form-control form-control-sm" value="${ImSheetShared.escapeHtml(row.deskripsi || '')}" oninput="onTaraCustomInput(this.value)" placeholder="Ketik deskripsi..." autofocus />
+                                <button type="button" class="btn btn-sm btn-outline-secondary px-2 py-0" style="font-size: 10px;" onclick="cancelCustomTara()">↩ Opsi</button>
+                            </div>`;
+                    } else {
+                        deskripsiHtml = `
+                            <select class="form-select form-select-sm" onchange="onTaraSelectChange(this.value)">
+                                <option value="Individual Tara"${row.deskripsi === 'Individual Tara' ? ' selected' : ''}>Individual Tara</option>
+                                <option value="Timbang 30 PM Berturut-turut"${row.deskripsi === 'Timbang 30 PM Berturut-turut' ? ' selected' : ''}>Timbang 30 PM Berturut-turut</option>
+                                <option value="__custom__">+ Ketik manual...</option>
+                            </select>`;
+                    }
+                } else {
+                    deskripsiHtml = `<input type="text" class="form-control form-control-sm" value="${ImSheetShared.escapeHtml(row.deskripsi || '')}" oninput="currentQsAwalRows[${idx}].deskripsi = this.value" />`;
+                }
+
+                return `
+                    <tr>
+                        <td class="text-center fw-bold text-secondary">${ImSheetShared.escapeHtml(row.no || idx + 1)}</td>
+                        <td><input type="text" class="form-control form-control-sm" value="${ImSheetShared.escapeHtml(row.pemeriksaan || '')}" oninput="currentQsAwalRows[${idx}].pemeriksaan = this.value" /></td>
+                        <td>${deskripsiHtml}</td>
+                        <td><input type="text" class="form-control form-control-sm" value="${ImSheetShared.escapeHtml(row.spesifikasi || '')}" oninput="currentQsAwalRows[${idx}].spesifikasi = this.value" /></td>
+                        <td><input type="text" class="form-control form-control-sm" value="${ImSheetShared.escapeHtml(row.frekuensi || '')}" oninput="currentQsAwalRows[${idx}].frekuensi = this.value" /></td>
+                    </tr>`;
+            }).join('');
+        }
+
+        // Tbody Periodik
+        const tbodyPeriodik = document.getElementById('tbodyQsPeriodik');
+        if (tbodyPeriodik) {
+            tbodyPeriodik.innerHTML = currentQsPeriodikRows.map((row, idx) => `
+                <tr>
+                    <td class="text-center fw-bold text-secondary">${ImSheetShared.escapeHtml(row.no || idx + 1)}</td>
+                    <td><input type="text" class="form-control form-control-sm" value="${ImSheetShared.escapeHtml(row.pemeriksaan || '')}" oninput="currentQsPeriodikRows[${idx}].pemeriksaan = this.value" /></td>
+                    <td><input type="text" class="form-control form-control-sm" value="${ImSheetShared.escapeHtml(row.deskripsi || '')}" oninput="currentQsPeriodikRows[${idx}].deskripsi = this.value" /></td>
+                    <td><input type="text" class="form-control form-control-sm" value="${ImSheetShared.escapeHtml(row.spesifikasi || '')}" oninput="currentQsPeriodikRows[${idx}].spesifikasi = this.value" /></td>
+                    <td><input type="text" class="form-control form-control-sm" value="${ImSheetShared.escapeHtml(row.frekuensi || '')}" oninput="currentQsPeriodikRows[${idx}].frekuensi = this.value" /></td>
+                </tr>`
+            ).join('');
+        }
+    }
+
+    function onTaraSelectChange(val) {
+        if (val === '__custom__') {
+            isCustomTara = true;
+            populateQsModalTables();
+            return;
+        }
+        currentQsTaraType = val;
+        currentQsAwalRows[0].deskripsi = val;
+        currentQsAwalRows[0].spesifikasi = val === 'Individual Tara' ? 'Individual Tara' : 'Nilai rata-rata';
+        populateQsModalTables();
+    }
+
+    function onTaraCustomInput(val) {
+        currentQsTaraType = val;
+        currentQsAwalRows[0].deskripsi = val;
+    }
+
+    function cancelCustomTara() {
+        isCustomTara = false;
+        currentQsTaraType = 'Individual Tara';
+        currentQsAwalRows[0].deskripsi = 'Individual Tara';
+        currentQsAwalRows[0].spesifikasi = 'Individual Tara';
+        populateQsModalTables();
+    }
+
+    function syncQsFrequencyFromUp() {
+        const freq = computeDefaultFrequencyText();
+        currentQsPeriodikRows.forEach((r, idx) => {
+            if (idx < 4) r.frekuensi = freq;
+        });
+        populateQsModalTables();
+        showAlert('Informasi', `Frekuensi berhasil disinkronkan:\n${freq}`, true);
+    }
+
+    function saveIqQsModal() {
+        if (!sheetState || !sheetState.doc) return;
+
+        const collected = collectQsModalData();
+        currentQsAwalRows = collected.awalRows;
+        currentQsPeriodikRows = collected.periodikRows;
+        currentHasQsData = true;
+        markDirty();
+        renderIqQsArea();
+        const m = bootstrap.Modal.getInstance(document.getElementById('modalIqQs'));
+        if (m) m.hide();
+    }
+
+    function deleteIqQs() {
+        if (!sheetState || !sheetState.doc) return;
+
+        currentHasQsData = false;
+        markDirty();
+        renderIqQsArea();
+    }
+
+    // =========================================================================
+    // PERSIST IQ DATA TO SERVER
+    // =========================================================================
+    async function persistIqData(opts = {}) {
+        if (!sheetState || !sheetState.doc) return false;
+
+        const payload = {
+            imId: sheetState.doc.id,
+            iqBatchText: currentIqBatchText,
+            hasQsData: currentHasQsData,
+            qsAwalRows: currentQsAwalRows,
+            qsPeriodikRows: currentQsPeriodikRows,
+            qsTaraType: currentQsTaraType,
+            qsAwalSpecs: {
+                bom: currentQsAwalRows[1]?.spesifikasi || '',
+                posisiLabel: currentQsAwalRows[2]?.spesifikasi || '',
+                dimensi: currentQsAwalRows[3]?.spesifikasi || ''
+            },
+            qsPeriodikSpecs: {
+                berat: currentQsPeriodikRows[0]?.spesifikasi || '',
+                appearance: currentQsPeriodikRows[1]?.spesifikasi || '',
+                kebocoranDeskripsi: currentQsPeriodikRows[2]?.deskripsi || '',
+                kebocoran: currentQsPeriodikRows[2]?.spesifikasi || '',
+                labelShipper: currentQsPeriodikRows[3]?.spesifikasi || '',
+                barcodeShipper: currentQsPeriodikRows[4]?.spesifikasi || '',
+                barcodeFg: currentQsPeriodikRows[5]?.spesifikasi || ''
+            },
+            deleteBatch: !currentIqBatchText || !!opts.deleteBatch,
+            deleteQs: !currentHasQsData || !!opts.deleteQs
+        };
+
+        try {
+            const res = await fetch(`${IQ_BASE_URL}?handler=SaveIqData`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'RequestVerificationToken': getCsrfToken()
+                },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            if (res.ok && data.success) {
+                hasUnsavedChanges = false;
+                updateSaveStatusIndicator();
+                updateTableAndSidebarCounts(sheetState.doc.id, data.isFilled, data.pendingCounts);
+                return true;
+            } else {
+                showAlert('Peringatan', data.message || 'Gagal menyimpan data IQ.');
+                return false;
+            }
+        } catch (err) {
+            console.error(err);
+            showAlert('Peringatan', 'Terjadi kesalahan saat menyimpan data IQ.');
+            return false;
+        }
+    }
+
+    function updateSaveStatusIndicator() {
+        const ind = document.getElementById('saveStatusIndicator');
+        if (!ind) return;
+        if (hasUnsavedChanges) {
+            ind.innerHTML = '<span class="d-inline-flex align-items-center" style="color: #D97706; font-size: 11.5px; font-weight: 500; letter-spacing: 0.15px;"><i class="bi bi-circle-fill me-1.5" style="font-size: 7px; color: #F59E0B;"></i>Ada perubahan belum disimpan</span>';
+        } else {
+            ind.innerHTML = '<span class="d-inline-flex align-items-center" style="color: #15803D; font-size: 11.5px; font-weight: 500; letter-spacing: 0.15px;"><i class="bi bi-check-all me-1" style="font-size: 14px; color: #16A34A;"></i>Data tersimpan</span>';
+        }
+    }
+
+    function updateTableAndSidebarCounts(imId, isFilled, pendingCounts) {
+        const row = document.querySelector(`.iq-doc-row[data-id="${imId}"]`);
+        if (row) {
+            row.setAttribute('data-category', isFilled ? 'completed' : 'pending');
+            const stCell = row.querySelector('.status-cell') || row.querySelector('td:nth-child(6)');
+            if (stCell) {
+                stCell.innerHTML = isFilled
+                    ? '<span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size: 11px; padding: 3px 8px; font-weight: 600;">Filled</span>'
+                    : '<span class="badge bg-warning-subtle text-warning border border-warning-subtle" style="font-size: 11px; padding: 3px 8px; font-weight: 600;">Not Filled</span>';
+            }
+        }
+
+        let p = 0, c = 0, a = 0;
+        document.querySelectorAll('.iq-doc-row').forEach(r => {
+            a++;
+            if (r.getAttribute('data-category') === 'completed') c++;
+            else p++;
+        });
+
+        const bp = document.getElementById('badgePendingCount') || document.getElementById('badgePending');
+        const bc = document.getElementById('badgeCompletedCount') || document.getElementById('badgeCompleted');
+        const ba = document.getElementById('badgeAllCount') || document.getElementById('badgeAll');
+        if (bp) bp.textContent = String(p);
+        if (bc) bc.textContent = String(c);
+        if (ba) ba.textContent = String(a);
+
+        filterDocs();
+
+        if (pendingCounts) {
+            const normalizedCounts = {};
+            Object.entries(pendingCounts).forEach(([k, v]) => {
+                normalizedCounts[k.toUpperCase()] = Number(v) || 0;
+            });
+
+            document.querySelectorAll('.sidebar-link').forEach(link => {
+                const href = link.getAttribute('href') || '';
+                const divKey = (link.getAttribute('data-division') || decodeURIComponent(href.split('/').pop() || '')).trim().toUpperCase();
+                if (!(divKey in normalizedCounts)) return;
+                const val = normalizedCounts[divKey];
+                let badge = link.querySelector('.badge-pending');
+                if (val > 0) {
+                    if (!badge) {
+                        badge = document.createElement('span');
+                        badge.className = 'badge-pending';
+                        link.appendChild(badge);
+                    }
+                    badge.textContent = String(val);
+                    badge.style.display = '';
+                } else if (badge) {
+                    badge.remove();
+                }
+            });
+        }
+
+        // Pastikan badge pending IQ di sidebar ter-update sesuai jumlah antrean riil
+        const iqSidebarLink = document.querySelector('.sidebar-link[href*="/divisions/IQ"]');
+        if (iqSidebarLink) {
+            const iqCount = (pendingCounts && (typeof pendingCounts.IQ === 'number' || typeof pendingCounts.iq === 'number'))
+                ? (pendingCounts.IQ ?? pendingCounts.iq)
+                : p;
+            let badge = iqSidebarLink.querySelector('.badge-pending');
+            if (iqCount > 0) {
+                if (!badge) {
+                    badge = document.createElement('span');
+                    badge.className = 'badge-pending';
+                    iqSidebarLink.appendChild(badge);
+                }
+                badge.textContent = String(iqCount);
+                badge.style.display = '';
+            } else if (badge) {
+                badge.remove();
+            }
+        }
+    }
+
+    // =========================================================================
+    // SAVE & CLOSE / BACK
+    // =========================================================================
+    async function saveIqAndClose() {
+        if (!sheetState || !sheetState.doc) return;
+
+        // If the QS modal is currently open, collect inputs from it first
+        const qsModalEl = document.getElementById('modalIqQs');
+        if (qsModalEl && qsModalEl.classList.contains('show')) {
+            const collected = collectQsModalData();
+            currentQsAwalRows = collected.awalRows;
+            currentQsPeriodikRows = collected.periodikRows;
+            currentHasQsData = true;
+            renderIqQsArea();
+            const m = bootstrap.Modal.getInstance(qsModalEl);
+            if (m) m.hide();
+        }
+
+        // If the Batch modal is currently open, collect inputs from it first
+        const batchModalEl = document.getElementById('modalIqBatch');
+        if (batchModalEl && batchModalEl.classList.contains('show')) {
+            const ta = document.getElementById('iqBatchTextarea');
+            const text = ta ? ta.value.trim() : '';
+            if (text) {
+                currentIqBatchText = text;
+                renderIqBatchBox();
+            }
+            const mb = bootstrap.Modal.getInstance(batchModalEl);
+            if (mb) mb.hide();
+        }
+
+        const btn = document.getElementById('btnSaveIqData');
+        const origHtml = btn ? btn.innerHTML : '';
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Menyimpan...';
+        }
+
+        try {
+            const success = await persistIqData();
+            if (success) {
+                await closeDocumentImmediate();
+                showAlert('Informasi', 'Data IQ berhasil disimpan.', true);
+            }
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = origHtml;
+            }
+        }
+    }
+
+    function closeDocumentRequest() {
+        if (hasUnsavedChanges) {
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('modalBackConfirm')).show();
+            return;
+        }
+        closeDocumentImmediate();
+    }
+    window.confirmCloseDocument = closeDocumentRequest;
+
+    async function discardChangesAndClose() {
+        const btn = document.getElementById('btnConfirmDiscardBack');
+        if (btn) btn.disabled = true;
+        try {
+            hasUnsavedChanges = false;
+            const m = bootstrap.Modal.getInstance(document.getElementById('modalBackConfirm'));
+            if (m) m.hide();
+            await closeDocumentImmediate();
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    }
+
+    async function closeDocumentImmediate() {
+        await releaseLock();
+        sheetState = null;
+        currentIqBatchText = null;
+        currentHasQsData = false;
+        hasUnsavedChanges = false;
+        document.getElementById('iqDetailView').style.display = 'none';
+        document.getElementById('iqTableView').style.display = 'block';
+        filterDocs();
+    }
+
+    function openCalculationModal() {
+        if (!sheetState || !window.openQcDetailModal) return;
+        const { doc, qcFillingData, qcResult } = sheetState;
+        const tmpl = (qcResult && qcResult.type) || qcFillingData.templateIm || 'Normal';
+        window.openQcDetailModal({
+            qcFillingData,
+            qcResult,
+            productName: doc ? doc.description : '',
+            imCode: doc ? doc.imCode : '',
+            templateType: tmpl
+        });
+    }
+
+    // =========================================================================
+    // LOCK & UNLOCK
+    // =========================================================================
+    async function releaseLock() {
+        if (!currentLockedCode) return;
+        const code = currentLockedCode;
+        currentLockedCode = null;
+        try {
+            await fetch(`${IQ_BASE_URL}?handler=ReleaseLock`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'RequestVerificationToken': getCsrfToken()
+                },
+                body: JSON.stringify({ documentCode: code })
+            });
+        } catch { }
+    }
+
+    async function executeForceUnlock() {
+        if (!isAdminUser || !currentLockedCode) return;
+        try {
+            const res = await fetch(`${IQ_BASE_URL}?handler=ForceUnlock`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'RequestVerificationToken': getCsrfToken()
+                },
+                body: JSON.stringify({ documentCode: currentLockedCode })
+            });
+            const data = await res.json();
+            const m = bootstrap.Modal.getInstance(document.getElementById('modalLockAlert'));
+            if (m) m.hide();
+            if (data.success) {
+                showAlert('Informasi', 'Lock berhasil dibuka paksa. Silakan buka kembali dokumen.', true);
+                currentLockedCode = null;
+            } else {
+                showAlert('Peringatan', data.message || 'Gagal membuka lock.');
+            }
+        } catch {
+            showAlert('Peringatan', 'Gagal menghubungi server.');
+        }
+    }
+
+    // =========================================================================
+    // PRINT & PDF EXPORT
+    // =========================================================================
+    function exportPdf(closeAfter) {
+        if (!sheetState || !sheetState.doc) return;
+        const originalTitle = document.title;
+        document.title = ImSheetShared.getDocumentPdfFileName(sheetState.doc);
+        window.print();
+        setTimeout(() => {
+            document.title = originalTitle;
+            if (closeAfter && openedPurelyForPdf) {
+                closeDocumentImmediate();
+            }
+        }, 500);
+    }
+
+    window.addEventListener('beforeunload', () => {
+        if (currentLockedCode) {
+            navigator.sendBeacon(`${IQ_BASE_URL}?handler=ReleaseLock`, JSON.stringify({ documentCode: currentLockedCode }));
+        }
+    });
+</script>
+

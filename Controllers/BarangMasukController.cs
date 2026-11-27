@@ -101,6 +101,11 @@ namespace UPMS.Web.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> SubmitDirect(BarangMasuk model)
         {
+            if (!await UPMS.Web.Helpers.RbacHelper.HasPermissionAsync(_db, User.Identity?.Name, u => u.CanBarangMasuk))
+            {
+                return Forbid();
+            }
+
             if (!ModelState.IsValid || model.Qty <= 0)
             {
                 TempData["Error"] = "Please enter valid item details and quantity greater than 0.";
@@ -140,6 +145,11 @@ namespace UPMS.Web.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> SubmitBatch([FromBody] List<BarangMasuk> items)
         {
+            if (!await UPMS.Web.Helpers.RbacHelper.HasPermissionAsync(_db, User.Identity?.Name, u => u.CanBarangMasuk))
+            {
+                return Json(new { success = false, message = "Akses ditolak: Izin CanBarangMasuk diperlukan." });
+            }
+
             if (items == null || items.Count == 0)
             {
                 return Json(new { success = false, message = "No pending items to save." });
@@ -170,6 +180,11 @@ namespace UPMS.Web.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Delete(int id)
         {
+            if (!await UPMS.Web.Helpers.RbacHelper.HasPermissionAsync(_db, User.Identity?.Name, u => u.CanBarangMasuk))
+            {
+                return Forbid();
+            }
+
             bool success = await _inventoryService.DeleteBarangMasukAsync(id, User.Identity?.Name ?? "system");
             if (success)
             {
@@ -186,6 +201,11 @@ namespace UPMS.Web.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> ReturnItem(int id, string? reason, string? returnUrl)
         {
+            if (!await UPMS.Web.Helpers.RbacHelper.HasPermissionAsync(_db, User.Identity?.Name, u => u.CanBarangMasuk))
+            {
+                return Forbid();
+            }
+
             string username = User.Identity?.Name ?? "system";
             bool success = await _inventoryService.ReturnBarangMasukAsync(id, username, reason ?? "");
             if (success)
@@ -208,6 +228,11 @@ namespace UPMS.Web.Controllers
         [HttpPost]
         public async Task<IActionResult> ReturnItemJson([FromBody] ReturnMasukRequestModel model)
         {
+            if (!await UPMS.Web.Helpers.RbacHelper.HasPermissionAsync(_db, User.Identity?.Name, u => u.CanBarangMasuk))
+            {
+                return Json(new { success = false, message = "Akses ditolak: Izin CanBarangMasuk diperlukan." });
+            }
+
             if (model == null || model.Id <= 0)
             {
                 return Json(new { success = false, message = "ID transaksi tidak valid." });

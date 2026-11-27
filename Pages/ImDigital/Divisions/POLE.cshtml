@@ -1,0 +1,1490 @@
+ @page "/im-digital/dashboard/divisions/POLE"
+@model PPI.IM.WebApi.Pages.Divisions.POLEModel
+@{
+    Layout = "~/Pages/ImDigital/Shared/_DashboardLayout.cshtml";
+    ViewData["Title"] = "POLE";
+}
+
+<style>
+    body, button, input, select, textarea, table {
+        font-family: var(--im-font-family, 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif) !important;
+    }
+
+    .im-sheet-grid-7,
+    .grid-cols-7-sachet {
+        display: grid !important;
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+    }
+
+    /* Print Stylesheet - Mengikuti standar A4 Landscape terpusat di site.css */
+    @@media print {
+        #poleTableView,
+        #topActionBar,
+        #bottomDocFooterBar,
+        #poleMultiFlaWarning,
+        .pole-section-actions,
+        .pole-a7-del-btn,
+        .dashboard-header,
+        .sidebar-wrapper,
+        .sidebar-toggle-btn,
+        .modal,
+        .modal-backdrop,
+        .d-print-none,
+        #im-print-area button {
+            display: none !important;
+        }
+        #poleDetailView {
+            display: block !important;
+            height: auto !important;
+            overflow: visible !important;
+            background: #FFFFFF !important;
+            padding: 0 !important;
+            margin: 0 !important;
+        }
+        #poleCanvasWrapper {
+            overflow: visible !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            background: #FFFFFF !important;
+        }
+    }
+</style>
+
+@Html.AntiForgeryToken()
+
+<!-- ============================================================= -->
+<!-- TAMPILAN 1: DAFTAR DOKUMEN DIVISI POLE (SERASI DENGAN UP)     -->
+<!-- ============================================================= -->
+<div id="poleTableView" class="p-3 w-100" style="background-color: #F8FAFC;">
+    <!-- Banner Header (POLE Accent #C2410C, Layout & Font Serasi dengan UP) -->
+    <div class="banner-pole shadow-sm rounded-0">
+        <div>
+            <div class="banner-title d-flex align-items-center">
+                <i class="bi bi-clipboard-check me-2"></i>
+                <span>POLE</span>
+            </div>
+            <p class="banner-desc">
+                Pilih Instruksi Mutu yang ingin Anda isi atau lihat.
+            </p>
+        </div>
+    </div>
+
+    <!-- Card Utama Tabel Dokumen -->
+    <div class="bg-white border rounded-0 p-3 shadow-sm">
+        <!-- Tabs + Pencarian (Exact UP Header Bar) -->
+        <div class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-3 flex-wrap gap-2">
+            <ul class="nav nav-tabs-custom mb-0 border-0">
+                <li class="nav-item">
+                    <button type="button" class="nav-link active" id="tabPending" onclick="switchTab('pending', 'Belum Diisi', this)">
+                        Belum Diisi <span class="tab-badge" id="badgePendingCount">@Model.PendingDocs.Count</span>
+                    </button>
+                </li>
+                <li class="nav-item">
+                    <button type="button" class="nav-link" id="tabCompleted" onclick="switchTab('completed', 'Sudah Diisi', this)">
+                        Sudah Diisi <span class="tab-badge" id="badgeCompletedCount">@Model.CompletedDocs.Count</span>
+                    </button>
+                </li>
+                <li class="nav-item">
+                    <button type="button" class="nav-link" id="tabAll" onclick="switchTab('all', 'Semua', this)">
+                        Semua <span class="tab-badge" id="badgeAllCount">@Model.AllDocs.Count</span>
+                    </button>
+                </li>
+            </ul>
+
+            <div class="search-box-container" style="width: 380px; max-width: 100%;">
+                <i class="bi bi-search search-box-icon"></i>
+                <input type="text"
+                       id="searchInput"
+                       class="search-box-input"
+                       autocomplete="off"
+                       autocorrect="off"
+                       autocapitalize="off"
+                       spellcheck="false"
+                       placeholder="Cari produk, kode FG, SF..."
+                       oninput="filterDocs()" />
+            </div>
+        </div>
+
+        <!-- Tabel Daftar IM (8 Kolom Seragam dengan UP antar semua tab) -->
+        <div class="table-responsive table-scroll-container">
+            <table class="im-table im-table-uniform table-hover mb-0" id="poleDocsTable">
+                @await Html.PartialAsync("Shared/_ImDocTableHead")
+                <tbody id="poleTableBody">
+                    @if (!Model.AllDocs.Any())
+                    {
+                        <tr id="emptyStateRow">
+                            <td colspan="8" class="text-center py-5 text-secondary">
+                                <i class="bi bi-inbox fs-3 d-block mb-2 opacity-50"></i>
+                                Tidak ada dokumen Instruksi Mutu yang ditemukan.
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var doc in Model.AllDocs)
+                        {
+                            var cat = doc.IsFilled ? "completed" : "pending";
+                            var searchKey = $"{doc.Description} {doc.ImCode} {doc.KodeSf} {doc.NoFla} {doc.TglIssue}".ToLowerInvariant();
+                            <tr class="pole-doc-row"
+                                data-id="@doc.Id"
+                                data-category="@cat"
+                                data-search="@searchKey"
+                                style="@(cat == "pending" ? "" : "display: none;")">
+                                <td class="fw-semibold text-dark">@doc.Description</td>
+                                <td class="text-secondary">@doc.ImCode</td>
+                                <td class="text-secondary">@(string.IsNullOrWhiteSpace(doc.KodeSf) ? "-" : doc.KodeSf)</td>
+                                <td class="text-secondary">@(string.IsNullOrWhiteSpace(doc.NoFla) ? "-" : doc.NoFla)</td>
+                                <td class="text-secondary">@(string.IsNullOrWhiteSpace(doc.TglIssue) ? "-" : doc.TglIssue)</td>
+                                <td class="text-center status-cell">
+                                    @if (doc.IsFilled)
+                                    {
+                                        <span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size: 11px; padding: 3px 8px; font-weight: 600;">Filled</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-warning-subtle text-warning border border-warning-subtle" style="font-size: 11px; padding: 3px 8px; font-weight: 600;">Not Filled</span>
+                                    }
+                                </td>
+                                <td class="text-center">
+                                    <div class="d-inline-flex align-items-center justify-content-center" style="gap: 8px;">
+                                        <button type="button" class="btn btn-sm btn-action-open btn-action-im" onclick="openDocument(@doc.Id, false)" title="Buka Lembar IM untuk pengisian data POLE">
+                                            Open
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-action-pdf btn-action-im" onclick="openDocument(@doc.Id, true)" title="Pratinjau &amp; Cetak PDF">
+                                            <i class="bi bi-file-earmark-pdf" style="font-size: 12px; line-height: 1;"></i>
+                                            <span>PDF</span>
+                                        </button>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="d-flex align-items-center" style="gap: 8px; width: 100%;">
+                                        <input type="text"
+                                               id="commentInput_@doc.Id"
+                                               class="form-control form-control-sm"
+                                               style="height: 28px; border: 1px solid #8A8886; border-radius: 0; font-size: 11.5px; padding: 2px 8px; flex: 1; min-width: 130px;"
+                                               value="@doc.Comment"
+                                               placeholder="Tambah komentar..." />
+                                        <button type="button"
+                                                class="btn btn-primary-custom"
+                                                style="height: 28px; width: 56px; font-size: 11px; font-weight: 600; padding: 0; background-color: #0078D4; border: none; flex-shrink: 0;"
+                                                onclick="saveComment(@doc.Id, this)">
+                                            Save
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                        <tr id="emptyStateRow" style="@(Model.PendingDocs.Count > 0 ? "display: none;" : "")">
+                            <td colspan="8" class="text-center py-5 text-secondary">
+                                <i class="bi bi-inbox fs-3 d-block mb-2 opacity-50"></i>
+                                Tidak ada dokumen Instruksi Mutu yang ditemukan.
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Footer Informasi Tabel (Serasi dengan UP) -->
+        <div class="d-flex justify-content-between align-items-center mt-3 pt-2 border-top text-secondary small" style="font-size: 11px;">
+            <span>
+                Menampilkan <strong id="visibleCount">@Model.PendingDocs.Count</strong> dokumen di <span id="activeTabLabel">Belum Diisi</span>
+            </span>
+            <span>IM DIGITAL Versi 1.8</span>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================================= -->
+<!-- TAMPILAN 2: LEMBAR KERJA / PREVIEW IM DIVISI POLE              -->
+<!-- ============================================================= -->
+<div id="poleDetailView" style="display: none; height: 100%; width: 100%; flex-direction: column; background-color: #F8FAFC;">
+    <!-- Top Fixed Toolbar (Serasi dengan UP) -->
+    <div id="topActionBar" class="d-flex justify-content-between align-items-center bg-white border-bottom px-4 py-2 flex-shrink-0 shadow-sm d-print-none w-100" style="z-index: 40; border-color: #E2E8F0 !important;">
+        <div class="d-flex align-items-center gap-2">
+            <button type="button" id="btnBackToolbar" class="btn btn-sm btn-toolbar-back px-3 py-1" onclick="closeDocumentView()">
+                <i class="bi bi-arrow-left me-1"></i>Back
+            </button>
+            <button type="button" id="btnSaveAndClose" class="btn btn-sm btn-toolbar-save px-3 py-1 d-inline-flex align-items-center shadow-sm" onclick="savePoleData()">
+                <i class="bi bi-save me-1"></i>Save &amp; Close
+            </button>
+            <span id="saveStatusIndicator" class="ms-2" style="font-size: 11.5px;">
+                <span class="d-inline-flex align-items-center" style="color: #15803D; font-size: 11.5px; font-weight: 500; letter-spacing: 0.15px;"><i class="bi bi-check-all me-1" style="font-size: 14px; color: #16A34A;"></i>Data tersimpan</span>
+            </span>
+        </div>
+
+        <div class="d-flex align-items-center gap-2 text-truncate" style="max-width: 600px; font-size: 12px; color: #64748B;">
+            <span id="matchedSpecBadge" class="badge rounded-0 fw-semibold px-2 py-1 d-none" style="background-color: #DBEAFE; color: #1E3A8A; border: 1px solid #93C5FD; font-size: 11px;"></span>
+            <span id="toolbarProductTitle" class="fw-semibold text-dark text-truncate" style="font-size: 13px;"></span>
+            <span id="toolbarFgCode" class="badge rounded-1 fw-medium px-2 py-1 text-secondary" style="background-color: #E2E8F0; font-size: 11px;"></span>
+        </div>
+    </div>
+
+    <!-- Scrollable Canvas Area -->
+    <div id="poleCanvasWrapper" class="flex-grow-1 overflow-auto p-4 custom-scrollbar" style="background-color: #F8FAFC;">
+        <!-- Multi-FLA Warning Banner -->
+        <div id="poleMultiFlaWarning" class="d-none d-print-none mx-auto mb-3 p-2 border bg-warning-subtle text-warning-emphasis fw-medium" style="width: 1400px; font-size: 12.5px; border-radius: 0;">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i>
+            <strong>Perhatian:</strong> Dokumen ini memiliki lebih dari 1 No. FLA (<span id="multiFlaCount">0</span> FLA). <strong>Divisi UP harus mengisi data terlebih dahulu</strong> sebelum divisi POLE dapat melakukan pengisian data seksi A.1, A.2, A.3, A.6, dan A.7.
+        </div>
+
+        <!-- Lembar IM 1400 x 1020 px -->
+        <div id="im-print-area" class="bg-white mx-auto d-flex flex-column shadow-sm border border-dark text-dark" style="width: 1400px; max-width: 1400px; height: 1020px; padding: 30px; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; font-size: 12px;">
+            <div class="im-sheet-frame border border-dark d-flex flex-column position-relative" style="flex: 1 1 0%; min-height: 0;">
+
+                <!-- Header Grid (10 Columns) -->
+                <div class="text-center fw-bold position-relative" style="display: grid; grid-template-columns: repeat(10, 1fr); font-size: 11px; z-index: 20;">
+                    <div class="border-end border-dark bg-white d-flex align-items-center justify-content-center p-1" style="grid-column: span 2;">PT YASULOR INDONESIA</div>
+                    <div class="border-end border-dark d-flex flex-column align-items-center justify-content-center position-relative" style="grid-column: span 6; background-color: #CCECFF; min-height: 22px;">
+                        <div class="fw-bold" style="font-size: 11px;">INSTRUKSI MUTU</div>
+                        <div id="sheetKategoriBadge" class="text-white fw-bold d-none align-items-center justify-content-center position-absolute shadow-sm" style="background-color: #444444; padding: 0 21px; height: 22px; font-size: 10px; bottom: -22px; left: 50%; transform: translateX(-50%); white-space: nowrap; z-index: 10;"></div>
+                    </div>
+                    <div id="sheetHeaderImCode" class="d-flex align-items-center justify-content-center text-uppercase p-1" style="grid-column: span 1;"></div>
+                    <div id="sheetHeaderLineType" class="border-start border-dark d-flex align-items-center justify-content-center text-center lh-1 p-1" style="grid-column: span 1;">TUBE LINE</div>
+                </div>
+
+                <!-- Doc Info Grid (10 Columns) -->
+                <div class="border-top border-bottom border-dark position-relative" style="display: grid; grid-template-columns: repeat(10, 1fr); z-index: 10;">
+                    <div class="d-flex flex-column justify-content-center" style="grid-column: span 9; padding: 6px 12px; min-height: 65px;">
+                        <div id="sheetProductTitle" class="fw-bold text-uppercase mb-1" style="font-size: 13px; color: #0078D4;"></div>
+                        <div class="d-flex w-100">
+                            <div class="w-50" style="display: grid; grid-template-columns: 55px 10px 1fr; row-gap: 2px; font-size: 12px;">
+                                <div>Kode FG</div><div>:</div><div id="sheetKodeFg" class="text-uppercase">-</div>
+                                <div>Kode SF</div><div>:</div><div id="sheetKodeSf" class="text-uppercase">-</div>
+                                <div>No. Fla</div><div>:</div><div id="sheetNoFla" class="text-uppercase">-</div>
+                            </div>
+                            <div class="w-50" style="display: grid; grid-template-columns: 100px 10px 1fr; row-gap: 2px; font-size: 12px;">
+                                <div>Tanggal Issue</div><div>:</div><div id="sheetTglIssue">-</div>
+                                <div>Alasan Revisi</div><div>:</div><div id="sheetAlasanRevisi">-</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Cell under Line Type (UP Line & Nozzle Readonly) -->
+                    <div id="sheetUpLineBox" class="p-0 d-flex flex-column align-items-center justify-content-center border-start border-dark" style="grid-column: span 1; min-height: 65px; background-color: #FFFFFF;">
+                        <div id="sheetUpLinesDisplay" class="fw-bold text-center lh-1" style="color: #1E3A8A; font-size: 15px;"></div>
+                        <div id="sheetUpNozzlesDisplay" class="fw-bold text-center" style="color: #1E3A8A; font-size: 9.5px;"></div>
+                    </div>
+                </div>
+
+                <!-- Main Body: Left 50% (A.1 - A.5) + Right 50% (A.6, A.7, Batch, QS, Validation) -->
+                <div class="im-two-col-body d-flex w-100 position-relative" style="flex: 1 1 0%; min-height: 0; overflow: hidden;">
+
+                    <!-- LEFT COLUMN (50%) -->
+                    <div class="w-50 d-flex flex-column flex-shrink-0 border-end border-dark" style="min-height: 0;">
+                        <div class="fw-bold text-center border-bottom border-dark d-flex align-items-center justify-content-center flex-shrink-0" style="height: 20px; font-size: 11px; background-color: #FFB300;">
+                            A. Spesifikasi FG
+                        </div>
+
+                        <!-- A.1 / A.2 / A.3 Appearance Container -->
+                        <div id="poleAppearanceContainer" class="d-flex flex-column" style="flex: 1 1 0%; min-height: 0; overflow: hidden;"></div>
+
+                        <!-- Volume FG Row (hidden for Duo / Biphase / LipEye) -->
+                        <div id="poleVolumeFgRow" class="border-top border-dark px-1 fst-italic d-flex align-items-center justify-content-between flex-shrink-0" style="background-color: #EAEFE3; height: 22px; font-size: 9px; color: #555555;">
+                            <div class="d-flex align-items-center gap-4">
+                                <span>Volume FG</span>
+                                <span id="poleVolumeFgValue" class="fst-normal fw-bold text-dark" style="font-size: 10px;"></span>
+                            </div>
+                        </div>
+
+                        <!-- A.4 Header -->
+                        <div id="poleA4Header" class="text-white px-2 fw-bold d-flex align-items-center justify-content-between border-top border-dark flex-shrink-0" style="background-color: #C0504D; height: 18px; font-size: 10px;">
+                            <span id="poleA4HeaderTitle">A.4. Berat</span>
+                            <div class="d-flex align-items-center gap-1 d-print-none">
+                                <button type="button" class="btn btn-sm d-flex align-items-center fw-bold border-0 shadow-sm" style="background-color: #FFE082; color: #3E2723; font-size: 8px; padding: 1px 6px; border-radius: 0; height: 15px;" onclick="openCalculationModal()" title="Klik untuk melihat rumus & rincian perhitungan A.4">
+                                    <i class="bi bi-info-circle me-1"></i>Rincian Perhitungan
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- A.4 / A.5 Content -->
+                        <div id="poleA4Content" class="flex-shrink-0"></div>
+                    </div>
+
+                    <!-- RIGHT COLUMN (50%) -->
+                    <div class="w-50 d-flex flex-column justify-content-between flex-shrink-0" style="min-height: 0;">
+                        <div class="d-flex flex-column flex-grow-1" style="min-height: 0;">
+                            <!-- A.6. Paletisasi -->
+                            <div class="fw-bold px-1 border-bottom border-dark d-flex align-items-center justify-content-between flex-shrink-0" style="background-color: #FFB300; color: #1E3A8A; height: 14px; font-size: 9px;">
+                                <span>A.6. Paletisasi</span>
+                                <button type="button" id="btnResetA6Spec" class="btn btn-link p-0 text-decoration-none fw-bold d-none d-print-none" style="font-size: 8.5px; color: #1E3A8A;" onclick="resetA6ToSpecTemplate()" title="Reset A.6 ke template Spec Code semula">
+                                    <i class="bi bi-arrow-counterclockwise"></i> Reset ke Spec Code
+                                </button>
+                            </div>
+                            <div id="poleSectionA6" class="flex-shrink-0" style="height: 190px;"></div>
+
+                            <!-- A.7. VACCUM / JACOMEX / TORSI -->
+                            <div class="fw-bold px-1 border-top border-bottom border-dark d-flex align-items-center justify-content-between text-uppercase flex-shrink-0" style="background-color: #FFB300; color: #1E3A8A; height: 14px; font-size: 9px;">
+                                <span>A.7. VACCUM / JACOMEX / TORSI</span>
+                                <button type="button" id="btnResetA7Spec" class="btn btn-link p-0 text-decoration-none fw-bold d-none d-print-none" style="font-size: 8.5px; color: #1E3A8A;" onclick="resetA7ToSpecTemplate()" title="Reset A.7 ke template Spec Code semula">
+                                    <i class="bi bi-arrow-counterclockwise"></i> Reset ke Spec Code
+                                </button>
+                            </div>
+                            <div id="poleSectionA7" class="flex-shrink-0" style="height: 60px;"></div>
+
+                            <!-- BATCH NUMBER FORMAT (Readonly IQ) -->
+                            <div class="border-top border-bottom border-dark d-flex align-items-start bg-white flex-shrink-0" style="height: 80px;">
+                                <div class="flex-grow-1 px-2 pt-1">
+                                    <div class="fw-bold text-decoration-underline" style="font-size: 10px;">BATCH NUMBER FORMAT</div>
+                                    <div id="viewBatchFormatContent"></div>
+                                </div>
+                                <div class="fw-bold d-flex align-items-center justify-content-center text-center p-2 border-start border-bottom border-dark flex-shrink-0 lh-sm" style="background-color: #85D3F2; color: #1E3A8A; font-size: 14px; width: 180px; height: 60px;">
+                                    PASTIKAN BATCH NO.<br />ADA DAN BENAR
+                                </div>
+                            </div>
+
+                            <!-- Quality Surveillance (Readonly IQ) -->
+                            <div id="viewQualitySurveillanceArea" class="d-flex flex-column bg-white flex-grow-1 border-bottom border-dark" style="min-height: 100px;">
+                                <div class="d-flex align-items-center justify-content-center w-100 h-100 fw-bold text-secondary" style="font-size: 12px;">
+                                    No Quality Surveillance data available yet
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- VALIDATION BLOCK (Readonly Signatures) -->
+                        <div class="w-100 flex-shrink-0">
+                            <div class="bg-black text-white text-center fw-bold border-top border-bottom border-dark" style="font-size: 10px; padding: 1px 6px;">
+                                VALIDATION
+                            </div>
+                            <div class="bg-white text-center px-2 py-1" style="display: grid; grid-template-columns: repeat(4, 1fr); font-size: 9px; min-height: 80px;">
+                                <div id="sigSlotUpSpv" class="d-flex flex-column align-items-center justify-content-between"></div>
+                                <div id="sigSlotUpMgr" class="d-flex flex-column align-items-center justify-content-between"></div>
+                                <div id="sigSlotPkgPole" class="d-flex flex-column align-items-center justify-content-between"></div>
+                                <div id="sigSlotHeadLab" class="d-flex flex-column align-items-center justify-content-between"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Center Vertical Divider -->
+                    <div class="position-absolute top-0 bottom-0" style="left: 50%; width: 1px; background-color: #000000; z-index: 30; pointer-events: none;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom Status Bar -->
+    <div id="bottomDocFooterBar" class="d-flex justify-content-between align-items-center bg-light border-top px-3 py-2 text-muted d-print-none" style="font-size: 11.5px;">
+        <div>Divisi Aktif: <strong class="text-dark">POLE</strong></div>
+        <div>IM DIGITAL Versi 1.8</div>
+    </div>
+</div>
+
+<!-- MODALS -->
+@await Html.PartialAsync("Shared/_PoleCanvasModal")
+@await Html.PartialAsync("Shared/_A7TestModal")
+@await Html.PartialAsync("Shared/_QcCalculationModal")
+@await Html.PartialAsync("Shared/_BackConfirmModal")
+@await Html.PartialAsync("Shared/_AlertModal")
+
+<!-- Lock Alert Modal -->
+<div class="modal fade" id="modalLockAlert" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 440px;">
+        <div class="modal-content shadow-lg border border-secondary" style="border-radius: 0; font-family: 'Segoe UI', sans-serif;">
+            <div class="modal-header bg-light border-bottom py-2 px-3">
+                <h6 class="modal-title fw-bold text-dark d-flex align-items-center" style="font-size: 13px;">
+                    <i class="bi bi-lock-fill text-warning me-2"></i>Dokumen Sedang Digunakan
+                </h6>
+                <button type="button" class="btn-close" style="font-size: 10px;" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4">
+                <p id="lockAlertMessage" class="mb-3 text-dark" style="font-size: 13px;"></p>
+                <div class="d-flex justify-content-end gap-2">
+                    <button type="button" class="btn btn-sm bg-white border fw-semibold px-3" style="border-radius: 0;" data-bs-dismiss="modal">Tutup</button>
+                    @if (Model.IsAdmin)
+                    {
+                        <button type="button" class="btn btn-sm btn-danger fw-bold px-3" style="border-radius: 0;" onclick="executeForceUnlock()">
+                            <i class="bi bi-unlock me-1"></i>Force Unlock
+                        </button>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script src="/im-digital/js/im-sheet-shared.js" asp-append-version="true"></script>
+<script src="/im-digital/js/pole-canvas-editor.js" asp-append-version="true"></script>
+<script>
+    'use strict';
+
+    let currentTab = 'pending';
+    let currentTabLabel = 'Belum Diisi';
+    let currentDoc = null;
+    let currentLockedCode = null;
+    let currentUpFormData = { lineType: 'BOTTLE LINE', kategori: '', lines: [], nozzles: '' };
+    let currentIsUpConfirmed = false;
+    let currentQcFillingData = { templateIm: 'Normal', volumeFg: '', density: '', volPhase1: '', denPhase1: '', volPhase2: '', denPhase2: '' };
+    let currentQcResult = null;
+    let currentMatchedSpec = null;
+    let currentSpecA6Obj = null;
+    let currentPoleData = {};
+    let currentA7List = [];
+    let currentDivisionsList = [];
+    let isPoleAllowedToFill = true;
+    let currentFlaCount = 0;
+    let hasUnsavedChanges = false;
+    let openedPurelyForPdf = false;
+    const isAdminUser = @(Model.IsAdmin ? "true" : "false");
+    const POLE_BASE_URL = window.location.pathname;
+
+    document.addEventListener('DOMContentLoaded', () => {
+        window.PoleCanvasEditor.init({
+            onAlert: showAlert,
+            onSave: (res) => {
+                currentPoleData[res.sectionKey] = res.sectionData;
+                markDirty();
+                renderPoleSections();
+            }
+        });
+    });
+
+    function getCsrfToken() {
+        const el = document.querySelector('input[name="__RequestVerificationToken"]');
+        return el ? el.value : '';
+    }
+
+    function markDirty() {
+        hasUnsavedChanges = true;
+        updateSaveStatusIndicator();
+    }
+
+    function updateSaveStatusIndicator() {
+        const ind = document.getElementById('saveStatusIndicator');
+        if (!ind) return;
+        if (hasUnsavedChanges) {
+            ind.innerHTML = '<span class="d-inline-flex align-items-center" style="color: #D97706; font-size: 11.5px; font-weight: 500; letter-spacing: 0.15px;"><i class="bi bi-circle-fill me-1.5" style="font-size: 7px; color: #F59E0B;"></i>Ada perubahan belum disimpan</span>';
+        } else {
+            ind.innerHTML = '<span class="d-inline-flex align-items-center" style="color: #15803D; font-size: 11.5px; font-weight: 500; letter-spacing: 0.15px;"><i class="bi bi-check-all me-1" style="font-size: 14px; color: #16A34A;"></i>Data tersimpan</span>';
+        }
+    }
+
+    // =========================================================================
+    // TAB, SEARCH & KOMENTAR (IDENTIK DENGAN UP)
+    // =========================================================================
+    function switchTab(tab, label, btnEl) {
+        currentTab = tab;
+        currentTabLabel = label;
+        document.querySelectorAll('.nav-tabs-custom .nav-link').forEach(btn => btn.classList.remove('active'));
+        if (btnEl) btnEl.classList.add('active');
+        const lbl = document.getElementById('activeTabLabel');
+        if (lbl) lbl.textContent = label;
+        filterDocs();
+    }
+
+    function filterDocs() {
+        const query = (document.getElementById('searchInput')?.value || '').trim().toLowerCase();
+        const rows = document.querySelectorAll('.pole-doc-row');
+        let visible = 0;
+
+        rows.forEach(row => {
+            const cat = row.getAttribute('data-category');
+            const text = row.getAttribute('data-search') || '';
+            const matchesTab = currentTab === 'all' || cat === currentTab;
+            const matchesSearch = !query || text.includes(query);
+            if (matchesTab && matchesSearch) {
+                row.style.display = '';
+                visible++;
+            } else {
+                row.style.display = 'none';
+            }
+        });
+
+        const visEl = document.getElementById('visibleCount');
+        if (visEl) visEl.textContent = String(visible);
+        const emptyRow = document.getElementById('emptyStateRow');
+        if (emptyRow) emptyRow.style.display = visible === 0 ? '' : 'none';
+    }
+
+    async function saveComment(imId, btnEl) {
+        const inp = document.getElementById(`commentInput_${imId}`);
+        if (!inp) return;
+        const origHtml = btnEl.innerHTML;
+        btnEl.disabled = true;
+        btnEl.textContent = '...';
+
+        try {
+            const res = await fetch(`${POLE_BASE_URL}?handler=SaveComment`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'RequestVerificationToken': getCsrfToken()
+                },
+                body: JSON.stringify({ imId, comment: inp.value || '' })
+            });
+            const data = await res.json();
+            if (data.success) {
+                showAlert('Informasi', 'Komentar berhasil disimpan.', true);
+            } else {
+                showAlert('Peringatan', data.message || 'Gagal menyimpan komentar.');
+            }
+        } catch {
+            showAlert('Peringatan', 'Terjadi kesalahan saat menyimpan komentar.');
+        } finally {
+            btnEl.innerHTML = origHtml;
+            btnEl.disabled = false;
+        }
+    }
+
+    // =========================================================================
+    // LOCK MANAGEMENT & OPEN DOKUMEN
+    // =========================================================================
+    async function openDocument(imId, isPdfExport) {
+        try {
+            const res = await fetch(`${POLE_BASE_URL}?handler=DocumentDetails&id=${imId}`);
+            if (!res.ok) {
+                showAlert('Peringatan', 'Gagal memuat detail dokumen.');
+                return;
+            }
+            const payload = await res.json();
+            if (!payload.success || !payload.document) {
+                showAlert('Peringatan', payload.message || 'Dokumen tidak ditemukan.');
+                return;
+            }
+
+            if (!isPdfExport && payload.document.imCode) {
+                const lockRes = await fetch(`${POLE_BASE_URL}?handler=AcquireLock`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'RequestVerificationToken': getCsrfToken()
+                    },
+                    body: JSON.stringify({ documentCode: payload.document.imCode })
+                });
+                const lockData = await lockRes.json();
+                if (!lockData.canEdit) {
+                    currentLockedCode = payload.document.imCode;
+                    document.getElementById('lockAlertMessage').textContent = lockData.message || 'Dokumen sedang digunakan user lain.';
+                    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalLockAlert')).show();
+                    return;
+                }
+                currentLockedCode = payload.document.imCode;
+            }
+
+            openedPurelyForPdf = !!isPdfExport;
+            loadDocumentState(payload);
+
+            document.getElementById('poleTableView').style.display = 'none';
+            document.getElementById('poleDetailView').style.display = 'flex';
+            hasUnsavedChanges = false;
+            updateSaveStatusIndicator();
+
+            if (isPdfExport) {
+                setTimeout(() => printDocument(true), 350);
+            }
+        } catch (err) {
+            console.error(err);
+            showAlert('Peringatan', 'Terjadi kesalahan saat membuka dokumen.');
+        }
+    }
+
+    async function releaseLock() {
+        if (!currentLockedCode) return;
+        try {
+            await fetch(`${POLE_BASE_URL}?handler=ReleaseLock`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'RequestVerificationToken': getCsrfToken()
+                },
+                body: JSON.stringify({ documentCode: currentLockedCode })
+            });
+        } catch { }
+        currentLockedCode = null;
+    }
+
+    async function executeForceUnlock() {
+        if (!currentLockedCode) return;
+        try {
+            const res = await fetch(`${POLE_BASE_URL}?handler=ForceUnlock`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'RequestVerificationToken': getCsrfToken()
+                },
+                body: JSON.stringify({ documentCode: currentLockedCode })
+            });
+            const data = await res.json();
+            const m = bootstrap.Modal.getInstance(document.getElementById('modalLockAlert'));
+            if (m) m.hide();
+            if (data.success) {
+                showAlert('Informasi', 'Dokumen berhasil dibuka paksa. Silakan klik Open kembali.', true);
+            } else {
+                showAlert('Peringatan', data.message || 'Gagal membuka paksa dokumen.');
+            }
+        } catch {
+            showAlert('Peringatan', 'Terjadi kesalahan saat Force Unlock.');
+        }
+    }
+
+    function loadDocumentState(payload) {
+        currentDoc = payload.document;
+        currentDivisionsList = payload.divisions || [];
+        currentMatchedSpec = payload.matchedSpec || null;
+        currentSpecA6Obj = null;
+
+        const findDiv = name => currentDivisionsList.find(d => (d.division || '').toUpperCase() === name.toUpperCase());
+
+        // 1. Reconstruct UP State (Read-only di POLE)
+        currentUpFormData = { lineType: currentDoc.jenisLine || 'TUBE LINE', kategori: '', lines: [], nozzles: '' };
+        currentIsUpConfirmed = false;
+        currentQcFillingData = { templateIm: 'Normal', volumeFg: '', density: '', volPhase1: '', denPhase1: '', volPhase2: '', denPhase2: '' };
+        currentQcResult = null;
+
+        const upDiv = findDiv('UP');
+        if (upDiv && upDiv.dataJson) {
+            try {
+                const u = JSON.parse(upDiv.dataJson);
+                if (u.savedUpFormData) {
+                    currentUpFormData = {
+                        lineType: u.savedUpFormData.lineType || currentDoc.jenisLine || 'TUBE LINE',
+                        kategori: u.savedUpFormData.kategori || '',
+                        lines: Array.isArray(u.savedUpFormData.lines) ? u.savedUpFormData.lines : [],
+                        nozzles: u.savedUpFormData.nozzles || ''
+                    };
+                    currentIsUpConfirmed = currentUpFormData.lines.length > 0;
+                } else if (u.Line || u.JenisLine) {
+                    const lines = u.Line ? String(u.Line).split(',').map(x => x.trim()).filter(Boolean) : [];
+                    currentUpFormData = {
+                        lineType: u.JenisLine || currentDoc.jenisLine || 'TUBE LINE',
+                        kategori: u.Kategori || '',
+                        lines,
+                        nozzles: u.JumlahNozzel || ''
+                    };
+                    currentIsUpConfirmed = lines.length > 0;
+                }
+
+                if (u.savedQcFillingData) {
+                    currentQcFillingData = { ...currentQcFillingData, ...u.savedQcFillingData };
+                } else if (u.up_qc_data || u.Volume || u.VolPhase1) {
+                    const q = u.up_qc_data || {};
+                    currentQcFillingData = {
+                        templateIm: u.TemplateIm || q.template_im || 'Normal',
+                        volumeFg: String(u.Volume || q.vol_fg || ''),
+                        density: String(u.Density || q.density || ''),
+                        volPhase1: String(u.VolPhase1 || q.vol_phase1 || ''),
+                        denPhase1: String(u.DenPhase1 || q.density_phase1 || ''),
+                        volPhase2: String(u.VolPhase2 || q.vol_phase2 || ''),
+                        denPhase2: String(u.DenPhase2 || q.density_phase2 || '')
+                    };
+                }
+
+                if (u.savedQcResult) {
+                    currentQcResult = u.savedQcResult;
+                } else {
+                    currentQcResult = ImSheetShared.computeQcResult(currentQcFillingData, currentUpFormData.lineType);
+                }
+            } catch { }
+        }
+
+        // 2. Check Multi-FLA Rule (Sesuai Versi Asli page.tsx:64-68)
+        currentFlaCount = ImSheetShared.getFlaCount(currentDoc.noFla);
+        const hasMultipleFla = currentFlaCount > 1;
+        const hasUpData = currentIsUpConfirmed && currentUpFormData.lines.length > 0;
+        isPoleAllowedToFill = !hasMultipleFla || hasUpData;
+
+        // 3. Reconstruct POLE Sections & A.7
+        currentPoleData = {};
+        currentA7List = [];
+
+        const poleDiv = findDiv('POLE');
+        if (poleDiv && poleDiv.dataJson) {
+            try {
+                const p = JSON.parse(poleDiv.dataJson);
+                if (p.poleData && typeof p.poleData === 'object') {
+                    currentPoleData = { ...p.poleData };
+                }
+                const mergeImg = (secKey, rawVal) => {
+                    if (rawVal && (!currentPoleData[secKey] || !currentPoleData[secKey].imageDataUrl)) {
+                        currentPoleData[secKey] = {
+                            ...(currentPoleData[secKey] || {}),
+                            imageDataUrl: rawVal.startsWith('data:') ? rawVal : `data:image/jpeg;base64,${rawVal}`
+                        };
+                    }
+                };
+                mergeImg('A.1', p.A1ImageData);
+                mergeImg('A.2', p.A2ImageData);
+                mergeImg('A.3', p.A3PoleImageData);
+                mergeImg('A.6', p.PaletloadImageData);
+                if (p.PaletloadOuterBox || p.PaletloadLayers || p.PaletloadFg) {
+                    currentPoleData['A.6'] = {
+                        ...(currentPoleData['A.6'] || {}),
+                        outerBox: currentPoleData['A.6']?.outerBox || p.PaletloadOuterBox || '',
+                        layers: currentPoleData['A.6']?.layers || p.PaletloadLayers || '',
+                        fg: currentPoleData['A.6']?.fg || p.PaletloadFg || ''
+                    };
+                }
+
+                const rawA7 = p.a7List || p.JacomexList || (p.a7Data ? [p.a7Data] : (p.A7Data ? [p.A7Data] : []));
+                if (Array.isArray(rawA7)) {
+                    currentA7List = rawA7.map(ImSheetShared.normalizeA7Item).filter(Boolean);
+                }
+            } catch { }
+        }
+
+        // Recover MSC ADM A.3_MSC & LipEye A.2
+        const mscDiv = findDiv('MSC ADM');
+        if (mscDiv && mscDiv.dataJson) {
+            try {
+                const m = JSON.parse(mscDiv.dataJson);
+                if (m.poleData && m.poleData['A.3_MSC']) {
+                    currentPoleData['A.3_MSC'] = m.poleData['A.3_MSC'];
+                }
+                if (m.poleData && m.poleData['A.2'] && currentQcResult?.type === 'LipEye') {
+                    currentPoleData['A.2'] = m.poleData['A.2'];
+                }
+            } catch { }
+        }
+
+        // Recover binary images from specific sub-divisions (Matching page.tsx:2797-2845)
+        const secMap = [
+            { key: 'A.1', div: 'A.1. Appearance Filling' },
+            { key: 'A.2', div: currentQcResult?.type === 'LipEye' ? 'A.2. Appearance Packing' : 'A.2. Appearance Assembly' },
+            { key: 'A.3', div: 'A.3. Appearance Packing (POLE)' },
+            { key: 'A.3_MSC', div: 'A.3. Appearance Packing (MSC)' },
+            { key: 'A.6', div: 'A.6. Paletisasi' }
+        ];
+        secMap.forEach(cfg => {
+            const sd = findDiv(cfg.div);
+            if (!sd) return;
+            let sceneState = {};
+            let note = '';
+            try {
+                if (sd.dataJson) {
+                    sceneState = JSON.parse(sd.dataJson);
+                    note = sceneState.note || '';
+                }
+            } catch { }
+            if (sd.imageData) {
+                const prev = currentPoleData[cfg.key] || {};
+                currentPoleData[cfg.key] = {
+                    ...prev,
+                    imageDataUrl: prev.imageDataUrl || sd.imageData,
+                    sceneState: (prev.sceneState && Object.keys(prev.sceneState).length > 0) ? prev.sceneState : sceneState,
+                    note: prev.note || note,
+                    outerBox: prev.outerBox || sceneState.outerBox || '',
+                    layers: prev.layers || sceneState.layers || '',
+                    fg: prev.fg || sceneState.fg || ''
+                };
+            }
+        });
+
+        if (currentA7List.length === 0) {
+            const a7Div = findDiv('A.7. VACCUM / JACOMEX');
+            if (a7Div && a7Div.dataJson) {
+                try {
+                    const a7Parsed = JSON.parse(a7Div.dataJson);
+                    const arr = Array.isArray(a7Parsed) ? a7Parsed : (a7Parsed.data || []);
+                    currentA7List = arr.map(ImSheetShared.normalizeA7Item).filter(Boolean);
+                } catch { }
+            }
+        }
+
+        // 4. Auto-Sync A.6 & A.7 from Master Spec Code DB (Default prefill if not yet customized for this IM)
+        const specBadge = document.getElementById('matchedSpecBadge');
+        if (currentMatchedSpec) {
+            if (specBadge) {
+                specBadge.textContent = `Spec: ${currentMatchedSpec.specCode}${currentMatchedSpec.specName ? ' - ' + currentMatchedSpec.specName : ''}`;
+                specBadge.classList.remove('d-none');
+            }
+
+            // Check if this IM document already has saved/customized A.6 or A.7 data
+            const hasCustomA6 = Boolean(
+                (currentPoleData['A.6'] && (
+                    currentPoleData['A.6'].imageDataUrl ||
+                    currentPoleData['A.6'].outerBox ||
+                    currentPoleData['A.6'].layers ||
+                    currentPoleData['A.6'].fg ||
+                    (currentPoleData['A.6'].sceneState && (
+                        (currentPoleData['A.6'].sceneState.images && currentPoleData['A.6'].sceneState.images.length > 0) ||
+                        (currentPoleData['A.6'].sceneState.annotations && currentPoleData['A.6'].sceneState.annotations.length > 0)
+                    ))
+                ))
+            );
+            const hasCustomA7 = Boolean(currentA7List && currentA7List.length > 0);
+
+            if (currentMatchedSpec.a6DataJson) {
+                try {
+                    const a6 = typeof currentMatchedSpec.a6DataJson === 'string' ? JSON.parse(currentMatchedSpec.a6DataJson) : currentMatchedSpec.a6DataJson;
+                    currentSpecA6Obj = a6;
+                    // Only prefill from Master Spec Code if A.6 has not yet been saved/edited for this IM
+                    if (!hasCustomA6) {
+                        const outer = a6.outerBox || a6.paletloadOuterBox || '';
+                        const layers = a6.layers || a6.paletloadLayers || '';
+                        const fg = a6.fg || a6.paletloadFg || '';
+                        const imgUrl = a6.imageDataUrl || a6.paletloadImageData || '';
+                        if (outer || layers || fg || imgUrl) {
+                            currentPoleData['A.6'] = {
+                                imageDataUrl: imgUrl || null,
+                                outerBox: outer,
+                                layers: layers,
+                                fg: fg,
+                                sceneState: a6.sceneState || { images: [], annotations: [], outerBox: outer, layers: layers, fg: fg }
+                            };
+                        }
+                    }
+                } catch { }
+            }
+
+            if (currentMatchedSpec.a7DataJson) {
+                try {
+                    const a7p = JSON.parse(currentMatchedSpec.a7DataJson);
+                    const items = Array.isArray(a7p) ? a7p : (a7p.data || []);
+                    // Only prefill from Master Spec Code if A.7 has not yet been saved/edited for this IM
+                    if (!hasCustomA7 && items.length > 0) {
+                        currentA7List = items.map(ImSheetShared.normalizeA7Item).filter(Boolean);
+                    }
+                } catch { }
+            }
+        } else if (specBadge) {
+            specBadge.classList.add('d-none');
+        }
+
+        renderSheetHeader();
+        renderPoleSections();
+        renderReadonlyRightAndQc();
+    }
+
+    function renderSheetHeader() {
+        document.getElementById('toolbarProductTitle').textContent = currentDoc.description || '';
+        document.getElementById('toolbarFgCode').textContent = currentDoc.imCode || '';
+
+        const warnEl = document.getElementById('poleMultiFlaWarning');
+        if (warnEl) {
+            if (!isPoleAllowedToFill) {
+                document.getElementById('multiFlaCount').textContent = String(currentFlaCount);
+                warnEl.classList.remove('d-none');
+            } else {
+                warnEl.classList.add('d-none');
+            }
+        }
+
+        document.getElementById('sheetHeaderImCode').textContent = currentDoc.imCode || '';
+        document.getElementById('sheetHeaderLineType').textContent = (currentIsUpConfirmed && currentUpFormData.lineType)
+            ? currentUpFormData.lineType
+            : (currentDoc.jenisLine || 'TUBE LINE');
+
+        const katBadge = document.getElementById('sheetKategoriBadge');
+        if (currentIsUpConfirmed && currentUpFormData.kategori && currentUpFormData.kategori !== 'Non Kategori') {
+            katBadge.textContent = currentUpFormData.kategori;
+            katBadge.classList.remove('d-none');
+            katBadge.classList.add('d-flex');
+        } else {
+            katBadge.classList.add('d-none');
+            katBadge.classList.remove('d-flex');
+        }
+
+        document.getElementById('sheetProductTitle').textContent = currentDoc.description || 'N/A';
+        document.getElementById('sheetKodeFg').textContent = currentDoc.imCode || '-';
+        document.getElementById('sheetKodeSf').textContent = currentDoc.kodeSf || '-';
+        ImSheetShared.renderMultilineFla(document.getElementById('sheetNoFla'), currentDoc.noFla || '-');
+        document.getElementById('sheetTglIssue').textContent = currentDoc.tglIssue || '-';
+        document.getElementById('sheetAlasanRevisi').textContent = currentDoc.alasanRevisi || '-';
+
+        const lineBox = document.getElementById('sheetUpLineBox');
+        const linesEl = document.getElementById('sheetUpLinesDisplay');
+        const nozEl = document.getElementById('sheetUpNozzlesDisplay');
+        if (currentIsUpConfirmed && currentUpFormData.lines.length > 0) {
+            lineBox.style.backgroundColor = '#FDE047';
+            linesEl.textContent = currentUpFormData.lines.join(', ');
+            nozEl.textContent = `JUMLAH NOZZLE ${currentUpFormData.nozzles || '-'}`;
+        } else {
+            lineBox.style.backgroundColor = '#FFFFFF';
+            linesEl.textContent = '';
+            nozEl.textContent = '';
+        }
+
+        const btnResetA6 = document.getElementById('btnResetA6Spec');
+        if (btnResetA6) {
+            if (isPoleAllowedToFill && currentMatchedSpec && currentMatchedSpec.a6DataJson) {
+                btnResetA6.classList.remove('d-none');
+            } else {
+                btnResetA6.classList.add('d-none');
+            }
+        }
+        const btnResetA7 = document.getElementById('btnResetA7Spec');
+        if (btnResetA7) {
+            if (isPoleAllowedToFill && currentMatchedSpec && currentMatchedSpec.a7DataJson) {
+                btnResetA7.classList.remove('d-none');
+            } else {
+                btnResetA7.classList.add('d-none');
+            }
+        }
+    }
+
+    function renderReadonlyRightAndQc() {
+        ImSheetShared.renderReadonlyQcSection({
+            qcResult: currentQcResult,
+            qcFillingData: currentQcFillingData,
+            doc: currentDoc,
+            lineType: currentUpFormData.lineType,
+            secA4Container: document.getElementById('poleA4Content'),
+            secA4Header: document.getElementById('poleA4Header'),
+            secA4Title: document.getElementById('poleA4HeaderTitle'),
+            volumeFgRow: document.getElementById('poleVolumeFgRow'),
+            volumeFgValueEl: document.getElementById('poleVolumeFgValue'),
+            onCalcClickName: 'openCalculationModal'
+        });
+
+        ImSheetShared.renderOtherDivisions(currentDivisionsList, {
+            batchEl: document.getElementById('viewBatchFormatContent'),
+            qsEl: document.getElementById('viewQualitySurveillanceArea'),
+            sigMap: {
+                'UP FILLING SPV': { elementId: 'sigSlotUpSpv', topLabel: 'Prepared by', defaultName: 'UP Filling Spv', bottomTitle: 'UP Filling Spv' },
+                'UP FILLING MANAGER': { elementId: 'sigSlotUpMgr', topLabel: 'Prepared by', defaultName: 'Ari Nugroho', bottomTitle: 'UP Filling manager' },
+                'PACKAGING & POLE': { elementId: 'sigSlotPkgPole', topLabel: 'Reviewed by', defaultName: 'Daniel A', bottomTitle: 'PACKAGING & POLE' },
+                'HEAD LAB': { elementId: 'sigSlotHeadLab', topLabel: 'Approved by', defaultName: 'Nia Indriyani', bottomTitle: 'Quality Lab Manager' }
+            }
+        });
+    }
+
+    // =========================================================================
+    // RENDER SEKSI A.1, A.2, A.3, A.6 & A.7 (SESUAI VERSI ASLI)
+    // =========================================================================
+    function createWaitingUpBadgeHtml() {
+        return `<div class="d-flex flex-column align-items-center justify-content-center w-100 h-100 p-2 text-center" style="background-color: #EAEFE3;">
+                    <span class="px-2 py-1 border fw-semibold" style="font-size: 11px; background-color: #FEF3C7; color: #92400E; border-color: #FCD34D !important;">
+                        <i class="bi bi-hourglass-split me-1"></i>Menunggu UP mengisi data
+                    </span>
+                </div>`;
+    }
+
+    function createSectionHtml(secKey, secTitle, isPaletload) {
+        const item = currentPoleData[secKey];
+        const isMscKey = secKey === 'A.3_MSC' || (currentQcResult?.type === 'LipEye' && secKey === 'A.2');
+        const canEdit = !isMscKey && isPoleAllowedToFill;
+
+        if (item && item.imageDataUrl) {
+            const safeSrc = ImSheetShared.escapeHtml(item.imageDataUrl);
+            const safeKey = ImSheetShared.escapeHtml(secKey);
+            const safeTitle = ImSheetShared.escapeHtml(secTitle);
+            return `
+            <div class="pole-section-box">
+                <img src="${safeSrc}" alt="${safeTitle}" style="width: 100%; height: 100%; object-fit: contain; display: block; margin: 0 auto;" />
+                ${canEdit ? `
+                <div class="pole-section-actions d-print-none">
+                    <button type="button" class="btn btn-sm text-white fw-bold px-2 py-0" style="background-color: #1E3A8A; font-size: 10px; border-radius: 0;" onclick="openPoleModal('${safeKey}', '${safeTitle}', ${isPaletload ? 'true' : 'false'})">
+                        <i class="bi bi-pencil me-1"></i>EDIT
+                    </button>
+                    <button type="button" class="btn btn-sm text-white fw-bold px-2 py-0" style="background-color: #DC2626; font-size: 10px; border-radius: 0;" onclick="deletePoleSection('${safeKey}')">
+                        <i class="bi bi-trash me-1"></i>DELETE
+                    </button>
+                </div>` : ''}
+            </div>`;
+        }
+
+        if (!isMscKey && !isPoleAllowedToFill) {
+            return createWaitingUpBadgeHtml();
+        }
+
+        if (!canEdit) {
+            return `<div style="background-color: #EAEFE3; width: 100%; height: 100%;"></div>`;
+        }
+
+        const safeKey = ImSheetShared.escapeHtml(secKey);
+        const safeTitle = ImSheetShared.escapeHtml(secTitle);
+        return `
+        <div class="d-flex align-items-center justify-content-center w-100 h-100" style="background-color: #EAEFE3;">
+            <button type="button" class="btn-pole-add d-print-none" onclick="openPoleModal('${safeKey}', '${safeTitle}', ${isPaletload ? 'true' : 'false'})">
+                <i class="bi bi-plus-lg me-1"></i>ADD DATA BY POLE
+            </button>
+        </div>`;
+    }
+
+    function renderPoleSections() {
+        const container = document.getElementById('poleAppearanceContainer');
+        if (!container) return;
+
+        const isLipEye = currentQcResult && currentQcResult.type === 'LipEye';
+
+        if (isLipEye) {
+            container.innerHTML = `
+                <div class="d-flex flex-column" style="flex: 1 1 0%; min-height: 0; overflow: hidden;">
+                    <div class="fw-bold px-1 border-bottom border-dark d-flex align-items-center flex-shrink-0" style="background-color: #FFB300; color: #1E3A8A; height: 14px; font-size: 9px;">
+                        A.1. Appearance Filling
+                    </div>
+                    <div style="flex: 1 1 0%; min-height: 0; overflow: hidden;">
+                        ${createSectionHtml('A.1', 'A.1. Appearance Filling', false)}
+                    </div>
+                </div>
+                <div class="d-flex flex-row border-top border-dark" style="flex: 1 1 0%; min-height: 0; overflow: hidden;">
+                    <div class="d-flex flex-column border-end border-dark" style="flex: 1 1 0%; min-width: 0; min-height: 0; overflow: hidden;">
+                        <div class="fw-bold px-1 border-bottom border-dark d-flex align-items-center justify-content-center flex-shrink-0" style="background-color: #FFB300; color: #1E3A8A; height: 14px; font-size: 9px;">
+                            A.2. Appearance Packing
+                        </div>
+                        <div style="flex: 1 1 0%; min-height: 0; overflow: hidden;">
+                            ${createSectionHtml('A.2', 'A.2. Appearance Packing', false)}
+                        </div>
+                    </div>
+                    <div class="d-flex flex-column" style="flex: 1 1 0%; min-width: 0; min-height: 0; overflow: hidden;">
+                        <div class="fw-bold px-1 border-bottom border-dark d-flex align-items-center justify-content-center flex-shrink-0" style="background-color: #FFB300; color: #1E3A8A; height: 14px; font-size: 9px;">
+                            A.3 Appearance Assembly
+                        </div>
+                        <div style="flex: 1 1 0%; min-height: 0; overflow: hidden;">
+                            ${createSectionHtml('A.3', 'A.3 Appearance Assembly', false)}
+                        </div>
+                    </div>
+                </div>`;
+        } else {
+            const hasA3Msc = !!(currentPoleData['A.3_MSC'] && currentPoleData['A.3_MSC'].imageDataUrl);
+            const hasA3Pole = !!(currentPoleData['A.3'] && currentPoleData['A.3'].imageDataUrl);
+            let a3BodyHtml = '';
+
+            if (!hasA3Msc && !hasA3Pole && !isPoleAllowedToFill) {
+                a3BodyHtml = createWaitingUpBadgeHtml();
+            } else if (!hasA3Msc && !hasA3Pole) {
+                a3BodyHtml = `
+                <div class="d-flex align-items-center justify-content-center w-100 h-100" style="background-color: #EAEFE3;">
+                    <button type="button" class="btn-pole-add d-print-none" onclick="openPoleModal('A.3', 'A.3. Appearance Packing (POLE)', false)">
+                        <i class="bi bi-plus-lg me-1"></i>ADD DATA BY POLE
+                    </button>
+                </div>`;
+            } else {
+                a3BodyHtml = `
+                <div class="d-flex flex-row w-100 h-100">
+                    <div style="flex: 1 1 0%; min-width: 0; min-height: 0; overflow: hidden;">
+                        ${createSectionHtml('A.3_MSC', 'A.3. Appearance Packing (MSC)', false)}
+                    </div>
+                    <div style="flex: 1 1 0%; min-width: 0; min-height: 0; overflow: hidden;">
+                        ${createSectionHtml('A.3', 'A.3. Appearance Packing (POLE)', false)}
+                    </div>
+                </div>`;
+            }
+
+            container.innerHTML = `
+                <div class="d-flex flex-column" style="flex: 1 1 0%; min-height: 0; overflow: hidden;">
+                    <div class="fw-bold px-1 border-bottom border-dark d-flex align-items-center flex-shrink-0" style="background-color: #FFB300; color: #1E3A8A; height: 14px; font-size: 9px;">
+                        A.1. Appearance Filling
+                    </div>
+                    <div style="flex: 1 1 0%; min-height: 0; overflow: hidden;">
+                        ${createSectionHtml('A.1', 'A.1. Appearance Filling', false)}
+                    </div>
+                </div>
+                <div class="d-flex flex-column border-top border-dark" style="flex: 1 1 0%; min-height: 0; overflow: hidden;">
+                    <div class="fw-bold px-1 border-bottom border-dark d-flex align-items-center flex-shrink-0" style="background-color: #FFB300; color: #1E3A8A; height: 14px; font-size: 9px;">
+                        A.2. Appearance Assembly
+                    </div>
+                    <div style="flex: 1 1 0%; min-height: 0; overflow: hidden;">
+                        ${createSectionHtml('A.2', 'A.2. Appearance Assembly', false)}
+                    </div>
+                </div>
+                <div class="d-flex flex-column border-top border-dark" style="flex: 1 1 0%; min-height: 0; overflow: hidden;">
+                    <div class="fw-bold px-1 border-bottom border-dark d-flex align-items-center flex-shrink-0" style="background-color: #FFB300; color: #1E3A8A; height: 14px; font-size: 9px;">
+                        A.3. Appearance Packing
+                    </div>
+                    <div style="flex: 1 1 0%; min-height: 0; overflow: hidden;">
+                        ${a3BodyHtml}
+                    </div>
+                </div>`;
+        }
+
+        // A.6 Paletisasi
+        const a6El = document.getElementById('poleSectionA6');
+        if (a6El) a6El.innerHTML = createSectionHtml('A.6', 'A.6. Paletisasi', true);
+
+        // A.7 VACCUM / JACOMEX / TORSI
+        renderA7Section();
+    }
+
+    function renderA7Section() {
+        const a7El = document.getElementById('poleSectionA7');
+        if (!a7El) return;
+
+        if (!isPoleAllowedToFill && currentA7List.length === 0) {
+            a7El.innerHTML = createWaitingUpBadgeHtml();
+            return;
+        }
+
+        if (currentA7List.length > 0) {
+            const rowsHtml = currentA7List.map((item, idx) => {
+                const txt = ImSheetShared.escapeHtml(ImSheetShared.getA7DisplayText(item)).replace(/\n/g, '<br/>');
+                return `
+                <div class="d-flex align-items-center gap-2">
+                    <span class="fw-bold text-black lh-1" style="font-size: 11px;">${txt}</span>
+                    ${isPoleAllowedToFill ? `
+                    <button type="button" class="pole-a7-del-btn d-print-none" onclick="deleteA7Item(${idx})" title="Hapus test ${ImSheetShared.escapeHtml(item.type)}">
+                        <i class="bi bi-x-lg" style="font-size: 8px;"></i>
+                    </button>` : ''}
+                </div>`;
+            }).join('');
+
+            a7El.innerHTML = `
+            <div class="pole-section-box d-flex flex-column justify-content-center px-3 py-1" style="overflow-y: auto;">
+                <div class="d-flex flex-column gap-1">${rowsHtml}</div>
+                ${isPoleAllowedToFill ? `
+                <div class="pole-section-actions d-print-none">
+                    <button type="button" class="btn btn-sm text-white fw-bold px-2 py-0" style="background-color: #1E3A8A; font-size: 10px; border-radius: 0;" onclick="openA7ModalDefault()">
+                        <i class="bi bi-plus-lg me-1"></i>ADD / EDIT TEST
+                    </button>
+                </div>` : ''}
+            </div>`;
+            return;
+        }
+
+        a7El.innerHTML = `
+        <div class="d-flex align-items-center justify-content-center w-100 h-100" style="background-color: #EAEFE3;">
+            ${isPoleAllowedToFill ? `
+            <button type="button" class="btn-pole-add d-print-none" onclick="openA7FormWithType('JACOMEX', true)">
+                <i class="bi bi-plus-lg me-1"></i>ADD DATA BY POLE
+            </button>` : ''}
+        </div>`;
+    }
+
+    function getPoleCanvasDimensions(sectionKey) {
+        const type = (currentQcResult && currentQcResult.type) || '';
+        const isLipEye = type === 'LipEye';
+        const isBiphase = type === 'Biphase';
+        const isDuo = type === 'Duo';
+        const boxH = isLipEye ? 154 : (isBiphase ? 115 : (isDuo ? 162 : 175));
+        if (sectionKey === 'A.6') return { width: 640, height: 175 };
+        if (sectionKey === 'A.3' || sectionKey === 'A.3_MSC' || (isLipEye && (sectionKey === 'A.2' || sectionKey === 'A.3'))) {
+            return { width: 302, height: boxH };
+        }
+        return { width: 640, height: boxH };
+    }
+
+    function openPoleModal(sectionKey, sectionTitle, isPaletload) {
+        const isMscKey = sectionKey === 'A.3_MSC' || (currentQcResult?.type === 'LipEye' && sectionKey === 'A.2');
+        if (isMscKey) return;
+        if (!isPoleAllowedToFill) {
+            showAlert('Peringatan', 'Dokumen ini memiliki lebih dari 1 No. FLA. Divisi UP harus mengisi data terlebih dahulu sebelum POLE dapat melakukan pengisian.');
+            return;
+        }
+
+        const isBiphaseDoc = (currentQcResult && currentQcResult.type === 'Biphase') ||
+            (currentQcFillingData.templateIm || '').toLowerCase() === 'biphase';
+
+        window.PoleCanvasEditor.open({
+            sectionKey,
+            sectionTitle,
+            isPaletload: !!isPaletload,
+            dims: getPoleCanvasDimensions(sectionKey),
+            existingData: currentPoleData[sectionKey] || {},
+            specA6Data: currentSpecA6Obj,
+            isBiphaseDoc
+        });
+    }
+
+    function deletePoleSection(secKey) {
+        if (!isPoleAllowedToFill) return;
+        currentPoleData[secKey] = { imageDataUrl: '' };
+        markDirty();
+        renderPoleSections();
+    }
+
+    // =========================================================================
+    // A.7 TEST MODAL HANDLERS (JACOMEX / VACCUM / TORSI)
+    // =========================================================================
+    function openA7ModalDefault() {
+        const existingTypes = currentA7List.map(x => (x.type || '').toUpperCase());
+        let defType = 'JACOMEX';
+        if (!existingTypes.includes('JACOMEX')) defType = 'JACOMEX';
+        else if (!existingTypes.includes('VACCUM')) defType = 'VACCUM';
+        else if (!existingTypes.includes('TORSI')) defType = 'TORSI';
+        openA7FormWithType(defType, true);
+    }
+
+    function openA7FormWithType(targetType, showModal) {
+        if (!isPoleAllowedToFill) {
+            showAlert('Peringatan', 'Dokumen ini memiliki lebih dari 1 No. FLA. Divisi UP harus mengisi data terlebih dahulu.');
+            return;
+        }
+        document.getElementById('selA7Type').value = targetType;
+        onA7TypeChange(targetType);
+        if (showModal) {
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('modalA7Test')).show();
+        }
+    }
+
+    function onA7TypeChange(targetType) {
+        const upper = String(targetType || 'JACOMEX').toUpperCase();
+        document.getElementById('grpA7Jacomex').style.display = upper === 'JACOMEX' ? 'block' : 'none';
+        document.getElementById('grpA7Vaccum').style.display = upper === 'VACCUM' ? 'block' : 'none';
+        document.getElementById('grpA7Torsi').style.display = upper === 'TORSI' ? 'block' : 'none';
+
+        const existing = currentA7List.find(x => (x.type || '').toUpperCase() === upper);
+        document.getElementById('inpA7Pressure').value = existing?.pressure || '1.5';
+        document.getElementById('inpA7Duration').value = existing?.duration || '10';
+        document.getElementById('inpA7MinCond').value = existing?.minCondition || '-0.75';
+        document.getElementById('inpA7MaxCond').value = existing?.maxCondition || '-0.8';
+        document.getElementById('inpA7MinDur').value = existing?.minDuration || '10';
+        document.getElementById('inpA7MaxDur').value = existing?.maxDuration || '15';
+        document.getElementById('inpA7MinTorsi').value = existing?.minTorsi || '9';
+        document.getElementById('inpA7MaxTorsi').value = existing?.maxTorsi || '15';
+        document.getElementById('txtA7Description').value = existing?.description || '';
+    }
+
+    function submitA7TestModal() {
+        const t = document.getElementById('selA7Type').value.toUpperCase();
+        const item = {
+            type: t,
+            pressure: document.getElementById('inpA7Pressure').value.trim(),
+            duration: document.getElementById('inpA7Duration').value.trim(),
+            minCondition: document.getElementById('inpA7MinCond').value.trim(),
+            maxCondition: document.getElementById('inpA7MaxCond').value.trim(),
+            minDuration: document.getElementById('inpA7MinDur').value.trim(),
+            maxDuration: document.getElementById('inpA7MaxDur').value.trim(),
+            minTorsi: document.getElementById('inpA7MinTorsi').value.trim(),
+            maxTorsi: document.getElementById('inpA7MaxTorsi').value.trim(),
+            description: document.getElementById('txtA7Description').value.trim()
+        };
+
+        const idx = currentA7List.findIndex(x => (x.type || '').toUpperCase() === t);
+        if (idx >= 0) currentA7List[idx] = item;
+        else currentA7List.push(item);
+
+        markDirty();
+        renderA7Section();
+
+        const inst = bootstrap.Modal.getInstance(document.getElementById('modalA7Test'));
+        if (inst) inst.hide();
+    }
+
+    function deleteA7Item(idx) {
+        if (!isPoleAllowedToFill) return;
+        currentA7List.splice(idx, 1);
+        markDirty();
+        renderA7Section();
+    }
+
+    function resetA6ToSpecTemplate() {
+        if (!isPoleAllowedToFill) return;
+        if (!currentMatchedSpec || !currentMatchedSpec.a6DataJson) {
+            showAlert('Informasi', 'Tidak ada data template Spec Code untuk seksi A.6.');
+            return;
+        }
+        showConfirmModal(
+            'Konfirmasi',
+            'Apakah Anda yakin ingin mengembalikan seksi A.6 ke template Master Spec Code semula?',
+            function () {
+                try {
+                    const a6 = typeof currentMatchedSpec.a6DataJson === 'string' ? JSON.parse(currentMatchedSpec.a6DataJson) : currentMatchedSpec.a6DataJson;
+                    currentSpecA6Obj = a6;
+                    const outer = a6.outerBox || a6.paletloadOuterBox || '';
+                    const layers = a6.layers || a6.paletloadLayers || '';
+                    const fg = a6.fg || a6.paletloadFg || '';
+                    const imgUrl = a6.imageDataUrl || a6.paletloadImageData || '';
+                    currentPoleData['A.6'] = {
+                        imageDataUrl: imgUrl || null,
+                        outerBox: outer,
+                        layers: layers,
+                        fg: fg,
+                        sceneState: a6.sceneState || { images: [], annotations: [], outerBox: outer, layers: layers, fg: fg }
+                    };
+                    markDirty();
+                    renderPoleSections();
+                    showAlert('Informasi', 'Seksi A.6 berhasil di-reset ke template Spec Code.', true);
+                } catch (e) {
+                    console.error(e);
+                    showAlert('Peringatan', 'Gagal memproses data template Spec Code A.6.');
+                }
+            }
+        );
+    }
+
+    function resetA7ToSpecTemplate() {
+        if (!isPoleAllowedToFill) return;
+        if (!currentMatchedSpec || !currentMatchedSpec.a7DataJson) {
+            showAlert('Informasi', 'Tidak ada data template Spec Code untuk seksi A.7.');
+            return;
+        }
+        showConfirmModal(
+            'Konfirmasi',
+            'Apakah Anda yakin ingin mengembalikan seksi A.7 ke template Master Spec Code semula?',
+            function () {
+                try {
+                    const a7p = JSON.parse(currentMatchedSpec.a7DataJson);
+                    const items = Array.isArray(a7p) ? a7p : (a7p.data || []);
+                    currentA7List = items.map(ImSheetShared.normalizeA7Item).filter(Boolean);
+                    markDirty();
+                    renderA7Section();
+                    showAlert('Informasi', 'Seksi A.7 berhasil di-reset ke template Spec Code.', true);
+                } catch (e) {
+                    console.error(e);
+                    showAlert('Peringatan', 'Gagal memproses data template Spec Code A.7.');
+                }
+            }
+        );
+    }
+
+    // =========================================================================
+    // QC CALCULATION DETAIL MODAL (READ-ONLY INSPEKSI OLEH POLE)
+    // =========================================================================
+    function openCalculationModal() {
+        const isSachet = (currentUpFormData.lineType || '').trim().toUpperCase() === 'SACHET LINE';
+        const flaCount = ImSheetShared.getFlaCount(currentDoc ? currentDoc.noFla : '');
+        const curTemplate = currentQcFillingData.templateIm || (currentQcResult ? currentQcResult.type : (flaCount > 1 ? 'Duo' : 'Normal'));
+        const isMultiPhase = ['Duo', 'Biphase', 'LipEye', 'LIP EYE MAKE UP REMOVER'].includes(curTemplate) || flaCount > 1;
+        const modalTemplate = (isSachet && !isMultiPhase) ? 'Sachet' : curTemplate;
+
+        if (typeof window.openQcDetailModal === 'function') {
+            window.openQcDetailModal({
+                qcFillingData: currentQcFillingData,
+                qcResult: currentQcResult,
+                productName: currentDoc ? (currentDoc.description || '') : '',
+                imCode: currentDoc ? (currentDoc.imCode || '') : '',
+                templateType: modalTemplate
+            });
+        }
+    }
+
+    // =========================================================================
+    // SAVE & CLOSE + CENTERED BACK CONFIRMATION MODAL
+    // =========================================================================
+    function closeDocumentView() {
+        if (hasUnsavedChanges) {
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('modalBackConfirm')).show();
+            return;
+        }
+        confirmCloseDocument();
+    }
+
+    function discardChangesAndClose() {
+        hasUnsavedChanges = false;
+        const inst = bootstrap.Modal.getInstance(document.getElementById('modalBackConfirm'));
+        if (inst) inst.hide();
+        confirmCloseDocument();
+    }
+
+    async function confirmCloseDocument() {
+        await releaseLock();
+        currentDoc = null;
+        openedPurelyForPdf = false;
+        hasUnsavedChanges = false;
+        const specBadge = document.getElementById('matchedSpecBadge');
+        if (specBadge) {
+            specBadge.textContent = '';
+            specBadge.classList.add('d-none');
+        }
+        document.getElementById('poleDetailView').style.display = 'none';
+        document.getElementById('poleTableView').style.display = 'block';
+    }
+
+    function updateTableAndSidebarCounts(imId, isFilled, pendingCounts) {
+        const row = document.querySelector(`.pole-doc-row[data-id="${imId}"]`);
+        if (row) {
+            row.setAttribute('data-category', isFilled ? 'completed' : 'pending');
+            const stCell = row.querySelector('.status-cell');
+            if (stCell) {
+                stCell.innerHTML = isFilled
+                    ? '<span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size: 11px; padding: 3px 8px; font-weight: 600;">Filled</span>'
+                    : '<span class="badge bg-warning-subtle text-warning border border-warning-subtle" style="font-size: 11px; padding: 3px 8px; font-weight: 600;">Not Filled</span>';
+            }
+        }
+
+        let p = 0, c = 0, a = 0;
+        document.querySelectorAll('.pole-doc-row').forEach(r => {
+            a++;
+            if (r.getAttribute('data-category') === 'completed') c++;
+            else p++;
+        });
+        document.getElementById('badgePendingCount').textContent = String(p);
+        document.getElementById('badgeCompletedCount').textContent = String(c);
+        document.getElementById('badgeAllCount').textContent = String(a);
+        filterDocs();
+
+        if (pendingCounts) {
+            const normalizedCounts = {};
+            Object.entries(pendingCounts).forEach(([k, v]) => {
+                normalizedCounts[k.toUpperCase()] = Number(v) || 0;
+            });
+
+            document.querySelectorAll('.sidebar-link').forEach(link => {
+                const href = link.getAttribute('href') || '';
+                const divKey = (link.getAttribute('data-division') || decodeURIComponent(href.split('/').pop() || '')).trim().toUpperCase();
+                if (!(divKey in normalizedCounts)) return;
+                const val = normalizedCounts[divKey];
+                let badge = link.querySelector('.badge-pending');
+                if (val > 0) {
+                    if (!badge) {
+                        badge = document.createElement('span');
+                        badge.className = 'badge-pending';
+                        link.appendChild(badge);
+                    }
+                    badge.textContent = String(val);
+                    badge.style.display = '';
+                } else if (badge) {
+                    badge.remove();
+                }
+            });
+        }
+    }
+
+    async function savePoleData() {
+        if (!currentDoc) return;
+        const btn = document.getElementById('btnSaveAndClose');
+        const origHtml = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Menyimpan...';
+
+        try {
+            const res = await fetch(`${POLE_BASE_URL}?handler=SavePoleData`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'RequestVerificationToken': getCsrfToken()
+                },
+                body: JSON.stringify({
+                    imId: currentDoc.id,
+                    poleData: currentPoleData,
+                    a7List: currentA7List
+                })
+            });
+            const data = await res.json();
+            if (res.ok && data.success) {
+                hasUnsavedChanges = false;
+                updateSaveStatusIndicator();
+                updateTableAndSidebarCounts(currentDoc.id, data.isFilled, data.pendingCounts);
+                currentLockedCode = null;
+                await confirmCloseDocument();
+                showAlert('Informasi', 'Data POLE berhasil disimpan.', true);
+            } else {
+                showAlert('Peringatan', data.message || 'Gagal menyimpan data POLE.');
+            }
+        } catch (err) {
+            console.error(err);
+            showAlert('Peringatan', 'Terjadi kesalahan jaringan saat menyimpan data.');
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = origHtml;
+        }
+    }
+
+    // =========================================================================
+    // PRINT / SAVE AS PDF
+    // =========================================================================
+    async function printDocument(closeAfter) {
+        if (!currentDoc) return;
+        const imgs = Array.from(document.querySelectorAll('#im-print-area img'));
+        await Promise.all(imgs.map(img => img.complete ? Promise.resolve() : new Promise(r => {
+            img.onload = r;
+            img.onerror = r;
+            setTimeout(r, 1500);
+        })));
+
+        const originalTitle = document.title;
+        document.title = ImSheetShared.getDocumentPdfFileName(currentDoc);
+        window.print();
+        setTimeout(() => {
+            document.title = originalTitle;
+            if (closeAfter && openedPurelyForPdf) {
+                confirmCloseDocument();
+            }
+        }, 500);
+    }
+
+    window.addEventListener('beforeunload', () => {
+        if (currentLockedCode) {
+            fetch(`${POLE_BASE_URL}?handler=ReleaseLock`, {
+                method: 'POST',
+                keepalive: true,
+                headers: {
+                    'Content-Type': 'application/json',
+                    'RequestVerificationToken': getCsrfToken()
+                },
+                body: JSON.stringify({ documentCode: currentLockedCode })
+            });
+        }
+    });
+</script>
+}

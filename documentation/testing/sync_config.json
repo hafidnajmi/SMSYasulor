@@ -1,0 +1,40 @@
+{
+  "project_name": "IM DIGITAL",
+  "version": "1.0.0-ENTERPRISE",
+  "base_dir": "C:\\Users\\Local User\\Downloads\\SMS-Website",
+  "doc_dir": "C:\\Users\\Local User\\Downloads\\SMS-Website\\documentation\\testing",
+  "backup_dir": "C:\\Users\\Local User\\Downloads\\SMS-Website\\documentation\\testing\\backups",
+  "history_log": "C:\\Users\\Local User\\Downloads\\SMS-Website\\documentation\\testing\\sync-history.json",
+  "audit_md": "C:\\Users\\Local User\\Downloads\\SMS-Website\\documentation\\testing\\SYNC-AUDIT-LOG.md",
+  "workbooks": {
+    "functional": "Functional-Testing.xlsx",
+    "security": "Security-Testing.xlsx",
+    "uat": "UAT-Documentation.xlsx",
+    "master": "Master-Test-Management.xlsx"
+  },
+  "source_paths": {
+    "im_pages": "Pages/ImDigital",
+    "im_controllers": "Controllers/ImController.cs",
+    "users_controllers": "Controllers/UsersController.cs",
+    "findings_json": "C:\\Users\\Local User\\security-audit-skill\\SMS-Website\\run-1\\findings.json",
+    "remediation_verification": "C:\\Users\\Local User\\security-audit-skill\\SMS-Website\\run-2\\REMEDIATION-VERIFICATION.md"
+  },
+  "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "IM-Digital",
+    "user": "postgres"
+  },
+  "security_scope": {
+    "remediated_severities": ["critical"],
+    "outstanding_severities": ["high", "medium", "low"]
+  },
+  "styling": {
+    "font_name": "Arial",
+    "title_color": "0F2537",
+    "header_color": "1F4E79",
+    "section_color": "D9E1F2",
+    "zebra_color": "F9FAFC",
+    "border_color": "D3D3D3"
+  }
+}

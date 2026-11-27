@@ -1,0 +1,2633 @@
+@page "/im-digital/dashboard/divisions/UP"
+@model PPI.IM.WebApi.Pages.Divisions.UPModel
+@{
+    Layout = "~/Pages/ImDigital/Shared/_DashboardLayout.cshtml";
+    ViewData["Title"] = "UP";
+}
+@Html.AntiForgeryToken()
+
+<style>
+    /* Uniform Segoe UI typography and sharp enterprise borders */
+    body, button, input, select, textarea, table {
+        font-family: var(--im-font-family, 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif) !important;
+    }
+
+    /* Tolerance Color Bars */
+    .bar-stop { background-color: #C00000; color: #FFFFFF; font-weight: bold; font-size: 9px; text-align: center; }
+    .bar-adjust { background-color: #FFFF00; color: #000000; font-weight: bold; font-size: 9px; text-align: center; }
+    .bar-running { background-color: #00B050; color: #FFFFFF; font-weight: bold; font-size: 9px; text-align: center; }
+    .box-nominal { background-color: #FFA500; color: #000000; font-weight: bold; font-size: 9.5px; text-align: center; }
+
+    /* CSS Grid Layout Helpers for IM Paper Sheet */
+    .grid-cols-10 {
+        display: grid;
+        grid-template-columns: repeat(10, minmax(0, 1fr));
+    }
+    .grid-cols-4 {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .grid-cols-normal {
+        display: grid;
+        grid-template-columns: 14% 20% 32% 20% 14%;
+    }
+    .grid-cols-lipeye {
+        display: grid;
+        grid-template-columns: 20% 19.5% 26% 14.5% 20%;
+    }
+    .grid-cols-5-equal {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+    .grid-cols-7-sachet {
+        display: grid;
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+    }
+    .grid-running-sub {
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+    }
+    .line-check-item:hover {
+        background-color: #F1F5F9;
+    }
+
+    /* Print Stylesheet - Mengikuti standar A4 Landscape terpusat di site.css */
+    @@media print {
+        #upTableView,
+        #topActionBar,
+        #bottomDocFooterBar,
+        .print-hidden,
+        .dashboard-header,
+        .sidebar-wrapper,
+        .sidebar-toggle-btn,
+        #im-print-area button,
+        #im-print-area select,
+        #im-print-area input {
+            display: none !important;
+        }
+        #upDetailView {
+            display: block !important;
+            height: auto !important;
+            overflow: visible !important;
+            background: #FFFFFF !important;
+            padding: 0 !important;
+            margin: 0 !important;
+        }
+        #upCanvasWrapper {
+            overflow: visible !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            background: #FFFFFF !important;
+        }
+    }
+</style>
+
+<div class="d-flex flex-column h-100 w-100" style="background-color: #F8FAFC;">
+
+    <!-- ============================================================= -->
+    <!-- VIEW 1: DAFTAR DOKUMEN DIVISI UP (TABEL UTAMA - SESUAI FOTO 2) -->
+    <!-- ============================================================= -->
+    <div id="upTableView" class="p-3 w-100">
+
+        <!-- 1. Header Banner UP (Harmonis dengan Foto 3 / Launch CO) -->
+        <div class="banner-up shadow-sm rounded-0">
+            <div>
+                <div class="banner-title d-flex align-items-center">
+                    <i class="bi bi-sliders me-2"></i>
+                    <span>UP</span>
+                </div>
+                <p class="banner-desc">
+                    Pilih Instruksi Mutu yang ingin Anda isi atau lihat.
+                </p>
+            </div>
+        </div>
+
+        <!-- 2. Card Container (Tabs, Search Box & Table - Sesuai Foto 2 Launch CO) -->
+        <div class="bg-white border rounded-0 p-3 shadow-sm mb-3">
+            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 border-bottom pb-2 mb-3">
+                
+                <!-- Filter Status Tabs (Sesuai Launch CO) -->
+                <ul class="nav nav-tabs-custom mb-0 border-0" id="upTabs" role="tablist">
+                    <li class="nav-item">
+                        <button class="nav-link active" id="tabPendingBtn" type="button" role="tab" onclick="switchTab('pending')">
+                            Belum Diisi <span class="tab-badge" id="badgePendingCount">@Model.PendingCount</span>
+                        </button>
+                    </li>
+                    <li class="nav-item">
+                        <button class="nav-link" id="tabCompletedBtn" type="button" role="tab" onclick="switchTab('completed')">
+                            Sudah Diisi <span class="tab-badge" id="badgeCompletedCount">@Model.CompletedCount</span>
+                        </button>
+                    </li>
+                    <li class="nav-item">
+                        <button class="nav-link" id="tabAllBtn" type="button" role="tab" onclick="switchTab('all')">
+                            Semua <span class="tab-badge" id="badgeAllCount">@Model.AllCount</span>
+                        </button>
+                    </li>
+                </ul>
+
+                <!-- Instant Search Box di Kanan (Serasi dengan Launch CO) -->
+                <div class="search-box-container" style="width: 380px; max-width: 100%;">
+                    <i class="bi bi-search search-box-icon"></i>
+                    <input type="text"
+                           class="search-box-input"
+                           id="tableSearchInput"
+                           autocomplete="off"
+                           autocorrect="off"
+                           autocapitalize="off"
+                           spellcheck="false"
+                           placeholder="Cari produk, kode FG, SF..."
+                           oninput="onSearchTable()" />
+                </div>
+            </div>
+
+            <!-- Tabel 8 Kolom Lengkap (Seragam antar tab Belum Diisi, Sudah Diisi, dan Semua) -->
+            <div class="table-responsive table-scroll-container">
+                <table class="im-table im-table-uniform table-hover mb-0" id="tableUP">
+                    <partial name="Shared/_ImDocTableHead" />
+                    <tbody id="upTableBody">
+                        @if (!Model.AllDocs.Any())
+                        {
+                            <tr id="emptyStateRow">
+                                <td colspan="8" class="text-center py-5 text-secondary">
+                                    <i class="bi bi-inbox fs-3 d-block mb-2 opacity-50"></i>
+                                    Tidak ada dokumen Instruksi Mutu yang ditemukan.
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            foreach (var doc in Model.AllDocs)
+                            {
+                                var category = doc.IsFilled ? "completed" : "pending";
+                                var searchContent = $"{doc.Description} {doc.ImCode} {doc.KodeSf} {doc.NoFla} {doc.TglIssue}".ToLower();
+
+                                <tr class="up-doc-row"
+                                    data-id="@doc.Id"
+                                    data-code="@doc.ImCode"
+                                    data-category="@category"
+                                    data-search="@searchContent"
+                                    style="@(doc.IsFilled ? "display: none !important;" : "")">
+                                    
+                                    <!-- 1. Nama Produk -->
+                                    <td class="fw-semibold text-dark search-field">
+                                        @doc.Description
+                                    </td>
+
+                                    <!-- 2. Kode FG (Font & Angka serasi dengan Launch CO) -->
+                                    <td class="search-field text-secondary">
+                                        @doc.ImCode
+                                    </td>
+
+                                    <!-- 3. Kode SF (Font & Angka serasi dengan Launch CO) -->
+                                    <td class="search-field text-secondary">
+                                        @(string.IsNullOrWhiteSpace(doc.KodeSf) ? "-" : doc.KodeSf)
+                                    </td>
+
+                                    <!-- 4. No. FLA (Font & Angka serasi dengan Launch CO) -->
+                                    <td class="search-field text-secondary">
+                                        @(string.IsNullOrWhiteSpace(doc.NoFla) ? "-" : doc.NoFla)
+                                    </td>
+
+                                    <!-- 5. Tanggal Issue (Font & Angka serasi dengan Launch CO) -->
+                                    <td class="text-secondary">
+                                        @(string.IsNullOrWhiteSpace(doc.TglIssue) ? "-" : doc.TglIssue)
+                                    </td>
+
+                                    <!-- 6. Status Divisi (Badge serasi dengan Launch CO) -->
+                                    <td class="text-center status-cell">
+                                        @if (doc.IsFilled)
+                                        {
+                                            <span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size: 11px; padding: 3px 8px; font-weight: 600;">
+                                                Filled
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-warning-subtle text-warning border border-warning-subtle" style="font-size: 11px; padding: 3px 8px; font-weight: 600;">
+                                                Not Filled
+                                            </span>
+                                        }
+                                    </td>
+
+                                    <!-- 7. Aksi (Open & PDF Diberi Jarak Bersih, Rapi & Tidak Mepet) -->
+                                    <td class="text-center" onclick="event.stopPropagation();">
+                                        <div class="d-inline-flex align-items-center justify-content-center" style="gap: 8px;">
+                                            <button type="button"
+                                                    class="btn btn-sm btn-action-open btn-action-im"
+                                                    onclick="openDocument(@doc.Id, '@doc.ImCode', false)"
+                                                    title="Buka Lembar IM untuk pengisian data UP">
+                                                Open
+                                            </button>
+                                            <button type="button"
+                                                    class="btn btn-sm btn-action-pdf btn-action-im"
+                                                    onclick="openDocument(@doc.Id, '@doc.ImCode', true)"
+                                                    title="Pratinjau &amp; Cetak PDF">
+                                                <i class="bi bi-file-earmark-pdf" style="font-size: 12px; line-height: 1;"></i>
+                                                <span>PDF</span>
+                                            </button>
+                                        </div>
+                                    </td>
+
+                                    <!-- 8. Komentar (Input Box Merenggang Penuh + Tombol Save) -->
+                                    <td onclick="event.stopPropagation();">
+                                        <div class="d-flex align-items-center" style="gap: 8px; width: 100%;">
+                                            <input type="text"
+                                                   id="comment-input-@doc.Id"
+                                                   class="form-control form-control-sm"
+                                                   placeholder="Tambah komentar..."
+                                                   value="@doc.Comment"
+                                                   style="height: 28px; border: 1px solid #8A8886; border-radius: 0; font-size: 11.5px; padding: 2px 8px; flex: 1; min-width: 130px;" />
+                                            <button type="button"
+                                                    id="btn-comment-@doc.Id"
+                                                    class="btn btn-primary-custom"
+                                                    style="height: 28px; width: 56px; font-size: 11px; font-weight: 600; padding: 0; background-color: #0078D4; border: none; flex-shrink: 0;"
+                                                    onclick="saveComment(@doc.Id)">
+                                                Save
+                                            </button>
+                                        </div>
+                                    </td>
+
+                                </tr>
+                            }
+                            <tr id="emptyStateRow" style="@(Model.PendingCount > 0 ? "display: none;" : "")">
+                                <td colspan="8" class="text-center py-5 text-secondary">
+                                    <i class="bi bi-inbox fs-3 d-block mb-2 opacity-50"></i>
+                                    Tidak ada dokumen Instruksi Mutu yang ditemukan.
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Footer Bar di dalam Card (Persis Launch CO Foto 2) -->
+            <div class="d-flex justify-content-between align-items-center mt-3 pt-2 border-top text-secondary small" style="font-size: 11px;">
+                <span>Menampilkan <strong id="visibleCount">@Model.PendingCount</strong> dokumen di <span id="currentStatusLabel">Belum Diisi</span></span>
+                <span>IM DIGITAL Versi 1.8</span>
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- ============================================================= -->
+    <!-- VIEW 2: LEMBAR KERJA IM DIGITAL (PENGISIAN UP - SESUAI FOTO 1) -->
+    <!-- ============================================================= -->
+    <div id="upDetailView" class="d-flex flex-column h-100 w-100" style="display: none !important;">
+
+        <!-- 1. Top Action Bar (Persis Foto 1 & Next.js: Back, Save & Close, Product Title & FG Badge) -->
+        <div id="topActionBar" class="px-4 py-2 border-bottom bg-white d-flex align-items-center justify-content-between flex-shrink-0 shadow-sm print-hidden w-100" style="border-color: #E2E8F0 !important;">
+            <div class="d-flex align-items-center gap-2">
+                <button type="button"
+                        id="btnUpBackToolbar"
+                        class="btn btn-sm btn-toolbar-back px-3 py-1"
+                        onclick="confirmCloseDocument()">
+                    <i class="bi bi-arrow-left me-1"></i>Back
+                </button>
+                <button type="button"
+                        id="btnSaveUpData"
+                        class="btn btn-sm btn-toolbar-save px-3 py-1 d-inline-flex align-items-center shadow-sm"
+                        onclick="saveUpData()">
+                    <i class="bi bi-save me-1"></i>Save &amp; Close
+                </button>
+                <span id="saveStatusIndicator" class="ms-2" style="font-size: 11.5px;"></span>
+            </div>
+            <div class="d-flex align-items-center gap-2 text-truncate" style="max-width: 600px; font-size: 12px; color: #64748B;">
+                <span id="matchedSpecBadge" class="badge rounded-0 fw-semibold px-2 py-1 d-none" style="background-color: #DBEAFE; color: #1E3A8A; border: 1px solid #93C5FD; font-size: 11px;"></span>
+                <span id="topDetailProductName" class="fw-semibold text-dark text-truncate" style="font-size: 13px;">-</span>
+                <span id="topDetailFgCode" class="badge rounded-1 fw-medium px-2 py-1 text-secondary" style="background-color: #E2E8F0; font-size: 11px;">-</span>
+            </div>
+        </div>
+
+        <!-- 2. Canvas Lembar IM Digital (Scrollable area berlatar bersih dengan paper frame A4 Landscape 1400x1020px) -->
+        <div id="upCanvasWrapper" class="flex-grow-1 overflow-auto p-4 custom-scrollbar" style="background-color: #F8FAFC;">
+            <div id="im-print-area" class="bg-white mx-auto shadow-sm" style="width: 1400px; max-width: 1400px; height: 1020px; display: flex; flex-direction: column; flex-shrink: 0; border: 1px solid #000000; padding: 30px; box-shadow: 0 10px 30px rgba(0,0,0,0.15); box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; font-size: 12px; color: #000000;">
+
+                <!-- Main Outer Container matching Desktop App / Next.js -->
+                <div class="border border-dark im-sheet-frame d-flex flex-column position-relative" style="flex: 1 1 0%; min-height: 0;">
+
+                    <!-- Header Grid Row 1 (10 Kolom) -->
+                    <div class="grid-cols-10 text-center fw-bold position-relative" style="font-size: 11px;">
+                        <div class="p-1 bg-white d-flex align-items-center justify-content-center" style="grid-column: span 2;">
+                            PT YASULOR INDONESIA
+                        </div>
+                        <div class="border-start border-dark d-flex flex-column align-items-center justify-content-center position-relative" style="grid-column: span 6; background-color: #CCECFF; min-height: 22px;">
+                            <div class="fw-bold">INSTRUKSI MUTU</div>
+                            <div id="hdrKategoriBadge" class="position-absolute start-50 translate-middle-x text-white fw-bold d-flex align-items-center justify-content-center shadow-sm" style="background-color: #444444; bottom: -22px; height: 22px; padding: 0 21px; font-size: 10px; z-index: 20; display: none !important;">
+                            </div>
+                        </div>
+                        <div id="hdrKodeFg" class="border-start border-dark p-1 text-uppercase d-flex align-items-center justify-content-center fw-bold" style="grid-column: span 1;">
+                            -
+                        </div>
+                        <div id="hdrLineType" class="border-start border-dark p-1 d-flex align-items-center justify-content-center text-center fw-bold text-uppercase" style="grid-column: span 1; line-height: 1.1;">
+                            TUBE LINE
+                        </div>
+                    </div>
+
+                    <!-- Header Grid Row 2 (Doc Info Grid - 10 Kolom) -->
+                    <div class="grid-cols-10 border-top border-bottom border-dark position-relative">
+                        <div class="d-flex flex-column justify-content-center" style="grid-column: span 9; min-height: 65px; padding: 6px 12px;">
+                            <div id="hdrProductName" class="fw-bold text-uppercase" style="font-size: 13px; color: #0078D4; margin-bottom: 4px;">
+                                -
+                            </div>
+                            <div class="d-flex w-100" style="font-size: 12px; font-weight: normal; color: #000000;">
+                                <div style="width: 50%; display: grid; grid-template-columns: 55px 10px 1fr; row-gap: 4px;">
+                                    <div>Kode FG</div><div>:</div><div id="hdrMetaKodeFg" class="text-uppercase">-</div>
+                                    <div>Kode SF</div><div>:</div><div id="hdrMetaKodeSf" class="text-uppercase">-</div>
+                                    <div>No. Fla</div><div>:</div><div id="hdrMetaNoFla" class="text-uppercase">-</div>
+                                </div>
+                                <div style="width: 50%; display: grid; grid-template-columns: 100px 10px 1fr; row-gap: 4px;">
+                                    <div>Tanggal Issue</div><div>:</div><div id="hdrMetaTglIssue">-</div>
+                                    <div>Alasan Revisi</div><div>:</div><div id="hdrMetaAlasanRevisi">-</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Cell under TUBE LINE (Grid Column 10) -->
+                        <div id="upLineNozzleContainer" class="p-0 d-flex flex-column items-center justify-content-center border-start border-dark position-relative" style="grid-column: span 1; min-height: 65px;">
+                            <!-- Belum Diisi: Muncul Tombol Biru + ADD DATA BY UP -->
+                            <div id="upLineUnconfirmed" class="w-100 h-100 d-flex align-items-center justify-content-center p-2 bg-white">
+                                <button type="button" class="btn btn-sm d-flex align-items-center justify-content-center text-white shadow-sm" style="background-color: #0078D4; width: 130px; height: 32px; font-size: 10px; font-weight: 600; border-radius: 3px; border: none;" onclick="openUpLineModal()">
+                                    <i class="bi bi-plus-lg me-1" style="font-size: 11px;"></i> ADD DATA BY UP
+                                </button>
+                            </div>
+                            <!-- Sudah Diisi: Muncul Box Kuning #FDE047 dengan Tombol EDIT -->
+                            <div id="upLineConfirmed" class="w-100 h-100 flex-column align-items-center justify-content-center position-relative p-1" style="background-color: #FDE047; display: none !important;">
+                                <button type="button" class="btn btn-sm bg-white border position-absolute shadow-sm d-inline-flex align-items-center justify-content-center" style="top: 3px; right: 3px; border-color: #CBD5E1 !important; color: #334155; border-radius: 3px; padding: 2px 6px; font-size: 9px; font-weight: 700; line-height: 1;" onclick="openUpLineModal()">
+                                    <i class="bi bi-pencil-square me-1" style="font-size: 8.5px;"></i>EDIT
+                                </button>
+                                <div id="upLineDisplayText" class="fw-bold text-center mt-3" style="color: #1E3A8A; font-size: 15px; line-height: 1.1;">-</div>
+                                <div id="upNozzleDisplayText" class="fw-bold text-center mt-1" style="color: #1E3A8A; font-size: 9.5px;">JUMLAH NOZZLE -</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 3. Form Sections Flex Layout (50% Kiri, 50% Kanan) -->
+                    <div class="d-flex w-100 position-relative im-two-col-body" style="flex: 1 1 0%; min-height: 0;">
+                        
+                        <!-- ============================================== -->
+                        <!-- KOLOM KIRI: SPESIFIKASI FG & A.4 BERAT (50%)   -->
+                        <!-- ============================================== -->
+                        <div class="d-flex flex-column border-end border-dark" style="width: 50%; flex-shrink: 0; min-height: 0;">
+                            
+                            <!-- Header A. Spesifikasi FG -->
+                            <div class="fw-bold text-center border-bottom border-dark d-flex align-items-center justify-content-center" style="background-color: #FFB300; height: 20px; font-size: 11px; flex-shrink: 0; line-height: 1; overflow: hidden;">
+                                A. Spesifikasi FG
+                            </div>
+
+                            <!-- Container Dinamis A.1, A.2, A.3 (LipEye 2-Kolom Packing|Assembly vs Standar Bertumpuk 3) -->
+                            <div id="secAppearanceContainer" class="d-flex flex-column" style="flex: 1 1 0%; min-height: 0;"></div>
+
+                            <!-- Baris Volume FG & Tombol + ADD DATA BY UP -->
+                            <div id="secVolumeFgBar" class="border-top border-dark px-2 d-flex align-items-center justify-content-between position-relative" style="background-color: #EAEFE3; height: 22px; font-size: 9px; font-style: italic; color: #555555; flex-shrink: 0; z-index: 10;">
+                                <div class="d-flex align-items-center">
+                                    <span>Volume FG</span>
+                                    <span id="viewVolumeFgText" class="fst-normal fw-bold text-dark ms-4" style="font-size: 10px;"></span>
+                                </div>
+                                <div class="print-hidden">
+                                    <button type="button" class="btn btn-sm d-flex align-items-center text-white shadow-sm border-0" style="background-color: #1E3A8A; padding: 2px 8px; border-radius: 3px; font-size: 9px; font-weight: bold; height: 18px;" onclick="handleA4AddDataClick()">
+                                        <i class="bi bi-plus-lg me-1" style="font-size: 9px;"></i> ADD DATA BY UP
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Header Bar A.4. Berat & Tombol Rincian Perhitungan -->
+                            <div id="secA4HeaderBar" class="px-2 text-white fw-bold d-flex align-items-center justify-content-between border-top border-dark" style="background-color: #C0504D; height: 18px; font-size: 10px; flex-shrink: 0; line-height: 1; overflow: hidden;">
+                                <span id="a4HeaderTitle">A.4. Berat</span>
+                                <div class="d-flex align-items-center gap-1 print-hidden">
+                                    <button id="btnQcUpHeader" type="button" class="btn btn-sm text-white fw-bold align-items-center shadow-sm" style="background-color: #1E3A8A; font-size: 7.5px; padding: 0.5px 6px; border-radius: 2px; height: 15px; display: none;" onclick="handleA4AddDataClick()" title="Edit / Masukkan Data QC Filling">
+                                        <i class="bi bi-plus-lg me-1" style="font-size: 8px;"></i> DATA QC UP
+                                    </button>
+                                    <button type="button" class="btn btn-sm d-flex align-items-center text-dark fw-bold border-0 shadow-sm" style="background-color: #FFE082; color: #3E2723; font-size: 8px; padding: 1px 6px; border-radius: 2px; height: 16px;" onclick="openCalculationModal()" title="Klik untuk melihat rumus & rincian perhitungan A.4">
+                                        <i class="bi bi-info-circle-fill me-1" style="font-size: 9px;"></i> Rincian Perhitungan
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Tabel Toleransi Berat & Volume (Dinamis Sesuai Template Normal, Duo, Biphase, Lip Eye) -->
+                            <div id="secA4Content" class="d-flex flex-column w-100 text-dark" style="flex-shrink: 0;"></div>
+
+                        </div>
+
+                        <!-- ============================================================== -->
+                        <!-- KOLOM KANAN: PALETISASI, A.7, BATCH, VALIDATION (50%)          -->
+                        <!-- ============================================================== -->
+                        <div class="d-flex flex-column justify-content-between" style="width: 50%; flex-shrink: 0; min-height: 0;">
+                            <div class="flex-grow-1 d-flex flex-column" style="min-height: 0;">
+                                
+                                <!-- A.6. Paletisasi -->
+                                <div class="d-flex align-items-center px-1 border-bottom border-dark fw-bold" style="background-color: #FFB300; color: #1E3A8A; height: 14px; font-size: 9px; flex-shrink: 0; line-height: 1; overflow: hidden;">
+                                    <span>A.6. Paletisasi</span>
+                                </div>
+                                <div id="viewA6Content" style="background-color: #EAEFE3; height: 190px; font-size: 11px; flex-shrink: 0;"></div>
+
+                                <!-- A.7. VACCUM / JACOMEX / TORSI -->
+                                <div class="d-flex align-items-center px-1 border-top border-bottom border-dark fw-bold text-uppercase" style="background-color: #FFB300; color: #1E3A8A; height: 14px; font-size: 9px; flex-shrink: 0; line-height: 1; overflow: hidden;">
+                                    <span>A.7. VACCUM / JACOMEX / TORSI</span>
+                                </div>
+                                <div id="viewA7Content" style="background-color: #EAEFE3; height: 60px; font-size: 11px; flex-shrink: 0;"></div>
+
+                                <!-- BATCH NUMBER FORMAT (Persis Foto 1) -->
+                                <div class="border-top border-dark d-flex align-items-start bg-white position-relative" style="height: 80px; flex-shrink: 0;">
+                                    <div class="flex-grow-1 px-2 pt-1 position-relative">
+                                        <div class="fw-bold text-dark text-decoration-underline" style="font-size: 10px;">BATCH NUMBER FORMAT</div>
+                                        <div id="viewBatchFormatContent" class="text-dark mt-1" style="font-size: 10px; line-height: 1.3;"></div>
+                                    </div>
+                                    <div class="fw-bold text-center d-flex align-items-center justify-content-center p-2 border-start border-bottom border-dark text-uppercase flex-shrink-0" style="background-color: #85D3F2; color: #1E3A8A; width: 180px; height: 60px; font-size: 14px; line-height: 1.2;">
+                                        PASTIKAN BATCH NO.<br />ADA DAN BENAR
+                                    </div>
+                                </div>
+
+                                <!-- Quality Surveillance -->
+                                <div id="viewQualitySurveillanceArea" class="flex-grow-1 d-flex flex-column bg-white text-secondary fw-bold border-top border-dark" style="min-height: 100px; font-size: 12px; color: #64748B;">
+                                    <div class="d-flex align-items-center justify-content-center w-100 h-100">No Quality Surveillance data available yet</div>
+                                </div>
+                            </div>
+
+                            <!-- VALIDATION Block at Bottom (Persis Foto 1: Black Bar + 4 Kolom) -->
+                            <div class="w-100 flex-shrink-0">
+                                <div class="text-white text-center fw-bold border-top border-bottom border-dark text-uppercase" style="background-color: #000000; font-size: 10px; padding: 1px 6px;">
+                                    VALIDATION
+                                </div>
+                                <div class="bg-white text-center py-1 px-2 grid-cols-4" style="font-size: 9px; min-height: 80px;">
+                                    <div id="sigSlotUpSpv" class="d-flex flex-column justify-content-between align-items-center"></div>
+                                    <div id="sigSlotUpMgr" class="d-flex flex-column justify-content-between align-items-center"></div>
+                                    <div id="sigSlotPkgPole" class="d-flex flex-column justify-content-between align-items-center"></div>
+                                    <div id="sigSlotHeadLab" class="d-flex flex-column justify-content-between align-items-center"></div>
+                                </div>
+                            </div>
+
+                        </div>
+
+                        <!-- Center Vertical Divider -->
+                        <div class="position-absolute top-0 bottom-0" style="left: 50%; width: 1px; background-color: #000000; z-index: 30; pointer-events: none;"></div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. Footer Bar Detail (Persis Foto 1) -->
+        <div id="bottomDocFooterBar" class="d-flex justify-content-between align-items-center px-4 py-2 text-secondary bg-white border-top flex-shrink-0 print-hidden" style="font-size: 11px;">
+            <span id="bottomDocFooter">Dokumen - (UP)</span>
+            <span>IM DIGITAL Versi 1.8</span>
+        </div>
+
+    </div>
+
+</div>
+
+
+<!-- ============================================================= -->
+<!-- MODAL 1: UP LINE & NOZZLE FORM                                -->
+<!-- ============================================================= -->
+<div class="modal fade" id="modalUpLine" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 480px;">
+        <div class="modal-content shadow-lg border-0" style="border-radius: 4px; background-color: #F8FAFC;">
+            <div class="p-4 p-md-5">
+                <h2 class="text-dark fw-bold mb-4" style="font-size: 15px; letter-spacing: 0.3px;">UP DATA INPUT FORM</h2>
+
+                <div class="d-flex flex-column gap-3">
+                    <!-- LINE TYPE -->
+                    <div class="d-flex align-items-center">
+                        <span class="fw-semibold text-end" style="width: 150px; min-width: 150px; max-width: 150px; flex-shrink: 0; padding-right: 16px; font-size: 11.5px; color: #475569;">LINE TYPE :</span>
+                        <select id="selLineType" class="form-select form-select-sm" style="flex: 1 1 0%; min-width: 0; border-radius: 0; font-size: 12px; height: 34px; border-color: #CBD5E1; background-color: #FFFFFF;" onchange="onLineTypeChange(true)">
+                            <option value="BOTTLE LINE">BOTTLE LINE</option>
+                            <option value="TUBE LINE">TUBE LINE</option>
+                            <option value="SACHET LINE">SACHET LINE</option>
+                            <option value="JAR LINE">JAR LINE</option>
+                        </select>
+                    </div>
+
+                    <!-- KATEGORI : (HANYA MUNCUL DI BOTTLE LINE & SACHET LINE - SESUAI FOTO 2 & 3) -->
+                    <div id="grpKategori" class="align-items-center" style="display: none !important;">
+                        <span class="fw-semibold text-end" style="width: 150px; min-width: 150px; max-width: 150px; flex-shrink: 0; padding-right: 16px; font-size: 11.5px; color: #475569;">KATEGORI :</span>
+                        <select id="selKategori" class="form-select form-select-sm" style="flex: 1 1 0%; min-width: 0; border-radius: 0; font-size: 12px; height: 34px; border-color: #CBD5E1; background-color: #FFFFFF;" onchange="upFormData.kategori = this.value">
+                            <option value="">Pilih Kategori...</option>
+                        </select>
+                    </div>
+
+                    <!-- LINE (DROPDOWN CHECKLIST) -->
+                    <div class="d-flex align-items-center">
+                        <span class="fw-semibold text-end" style="width: 150px; min-width: 150px; max-width: 150px; flex-shrink: 0; padding-right: 16px; font-size: 11.5px; color: #475569;">LINE :</span>
+                        <div class="position-relative" style="flex: 1 1 0%; min-width: 0;">
+                            <div id="btnLineDropdown"
+                                 class="form-control form-control-sm d-flex align-items-center justify-content-between"
+                                 style="cursor: pointer; border-radius: 0; font-size: 12px; height: 34px; border-color: #CBD5E1; background-color: #FFFFFF; padding: 0 10px;"
+                                 onclick="toggleLineDropdown()">
+                                <span id="txtSelectedLines" class="text-truncate text-dark">Pilih Line...</span>
+                                <span class="text-secondary" style="font-size: 10px;">▼</span>
+                            </div>
+                            <div id="panelLineCheckboxes" class="position-absolute start-0 top-100 w-100 bg-white border shadow-lg mt-1 z-3" style="display: none; max-height: 210px; overflow-y: auto; border-color: #CBD5E1; border-radius: 3px; padding: 4px 0;">
+                                <!-- Injected dynamically -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- NUMBER OF NOZZLES -->
+                    <div class="d-flex align-items-center">
+                        <span class="fw-semibold text-end" style="width: 150px; min-width: 150px; max-width: 150px; flex-shrink: 0; padding-right: 16px; font-size: 11.5px; color: #475569;">NUMBER OF NOZZLES :</span>
+                        <div class="d-flex align-items-center px-3 border" style="flex: 1 1 0%; min-width: 0; height: 34px; background-color: #F1F5F9; border-color: #E2E8F0 !important;">
+                            <span id="txtNozzlesDisplay" class="fw-semibold" style="font-size: 12px; color: #334155;">2</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tombol Aksi Bawah: CANCEL & SIMPAN (Persis Foto 1 & 2) -->
+                <div class="d-flex justify-content-between mt-4 pt-2 gap-3">
+                    <button type="button" class="btn btn-sm flex-grow-1 bg-white border fw-semibold shadow-sm" style="height: 36px; font-size: 12px; border-color: #CBD5E1 !important; border-radius: 4px; color: #334155 !important;" data-bs-dismiss="modal">
+                        CANCEL
+                    </button>
+                    <button type="button" class="btn btn-sm flex-grow-1 text-white fw-bold shadow-sm" style="height: 36px; font-size: 12px; background-color: #005A9E; border-radius: 4px; border: none;" onclick="confirmUpLineData()">
+                        SIMPAN
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<!-- ============================================================= -->
+<!-- MODAL 2: FORM DATA QC FILLING (A.4 BERAT)                     -->
+<!-- ============================================================= -->
+<div class="modal fade" id="modalQcFilling" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 460px;">
+        <div class="modal-content shadow border-0" style="border-radius: 0;">
+            <div class="modal-header py-2.5 px-4 bg-light border-bottom">
+                <h5 class="modal-title fw-bold text-dark text-uppercase" style="font-size: 14px;">
+                    FORM DATA QC FILLING
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" style="font-size: 11px;"></button>
+            </div>
+            <div class="modal-body p-4">
+                <!-- Multi-FLA Warning Banner -->
+                <div id="qcMultiFlaNotice" class="alert alert-warning py-1.5 px-3 mb-3 d-none border-warning-subtle shadow-sm" style="font-size: 11px;">
+                    <i class="bi bi-exclamation-triangle-fill me-1.5 text-warning"></i> <strong>Multi-FLA Terdeteksi (&gt;1 FLA):</strong> Dokumen ini multi-phase, template <em>Normal</em> dinonaktifkan.
+                </div>
+
+                <!-- Template IM -->
+                <div class="mb-3 d-flex align-items-center">
+                    <label class="form-label mb-0 text-muted text-end pe-3" style="width: 150px; font-size: 11.5px;">Template IM :</label>
+                    <select id="selTemplateIm" class="form-select form-select-sm flex-grow-1" style="border-radius: 0; font-size: 12px; height: 34px;" onchange="onTemplateImChange()">
+                        <option value="Normal">Normal</option>
+                        <option value="Duo">Duo</option>
+                        <option value="Biphase">Biphase</option>
+                        <option value="LIP EYE MAKE UP REMOVER">LIP EYE MAKE UP REMOVER</option>
+                    </select>
+                </div>
+
+                <!-- Form Mode NORMAL -->
+                <div id="qcFormNormal">
+                    <div class="mb-3 d-flex align-items-center">
+                        <label class="form-label mb-0 text-muted text-end pe-3" style="width: 150px; font-size: 11.5px;">Volume FG (ml) :</label>
+                        <input type="number" step="any" id="inpVolumeFg" class="form-control form-control-sm flex-grow-1" placeholder="Contoh: 100" style="border-radius: 0; font-size: 12px; height: 34px;" />
+                    </div>
+                    <div class="mb-3 d-flex align-items-center">
+                        <label class="form-label mb-0 text-muted text-end pe-3" style="width: 150px; font-size: 11.5px;">Density :</label>
+                        <input type="number" step="any" id="inpDensity" class="form-control form-control-sm flex-grow-1" placeholder="Contoh: 1.05" style="border-radius: 0; font-size: 12px; height: 34px;" />
+                    </div>
+                </div>
+
+                <!-- Form Mode DUO / BIPHASE / LIP EYE -->
+                <div id="qcFormMultiPhase" style="display: none;">
+                    <div class="mb-2 d-flex align-items-center">
+                        <label class="form-label mb-0 text-muted text-end pe-3" style="width: 150px; font-size: 11.5px;">Volume Phase 1 (ml) :</label>
+                        <input type="number" step="any" id="inpVolPhase1" class="form-control form-control-sm flex-grow-1" placeholder="Contoh: 50" style="border-radius: 0; font-size: 12px; height: 34px;" />
+                    </div>
+                    <div class="mb-2 d-flex align-items-center">
+                        <label class="form-label mb-0 text-muted text-end pe-3" style="width: 150px; font-size: 11.5px;">Density Phase 1 :</label>
+                        <input type="number" step="any" id="inpDenPhase1" class="form-control form-control-sm flex-grow-1" placeholder="1" style="border-radius: 0; font-size: 12px; height: 34px;" />
+                    </div>
+                    <div class="mb-2 d-flex align-items-center">
+                        <label class="form-label mb-0 text-muted text-end pe-3" style="width: 150px; font-size: 11.5px;">Volume Phase 2 (ml) :</label>
+                        <input type="number" step="any" id="inpVolPhase2" class="form-control form-control-sm flex-grow-1" placeholder="Contoh: 50" style="border-radius: 0; font-size: 12px; height: 34px;" />
+                    </div>
+                    <div class="mb-2 d-flex align-items-center">
+                        <label class="form-label mb-0 text-muted text-end pe-3" style="width: 150px; font-size: 11.5px;">Density Phase 2 :</label>
+                        <input type="number" step="any" id="inpDenPhase2" class="form-control form-control-sm flex-grow-1" placeholder="1" style="border-radius: 0; font-size: 12px; height: 34px;" />
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer py-2 px-4 bg-light border-top d-flex gap-2">
+                <button type="button" class="btn btn-sm btn-outline-secondary" style="width: 110px; height: 34px; font-size: 12px; font-weight: 600; border-radius: 0;" data-bs-dismiss="modal">
+                    CANCEL
+                </button>
+                <button type="button" class="btn btn-sm btn-primary flex-grow-1" style="height: 34px; font-size: 12px; font-weight: 700; border-radius: 0; background-color: #005A9E;" onclick="submitQcFillingData()">
+                    SIMPAN
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<!-- ============================================================= -->
+<!-- MODAL 3: RINCIAN RUMUS & METODOLOGI PERHITUNGAN A.4           -->
+<!-- ============================================================= -->
+<partial name="Shared/_QcCalculationModal" />
+<partial name="Shared/_BackConfirmModal" />
+<partial name="Shared/_AlertModal" />
+
+
+<!-- ============================================================= -->
+<!-- MODAL 5: LOCK ALERT / FORCE UNLOCK                            -->
+<!-- ============================================================= -->
+<div class="modal fade" id="modalLockAlert" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 440px;">
+        <div class="modal-content shadow border-0" style="border-radius: 0;">
+            <div class="modal-header py-2.5 px-4 bg-warning bg-opacity-25 border-bottom">
+                <h5 class="modal-title fw-bold text-dark" style="font-size: 13.5px;">
+                    <i class="bi bi-shield-lock-fill me-1.5 text-warning"></i>DOKUMEN SEDANG DIKUNCI
+                </h5>
+            </div>
+            <div class="modal-body p-4 text-center">
+                <i class="bi bi-person-lock fs-1 text-warning d-block mb-2"></i>
+                <p id="txtLockAlertMessage" class="fw-semibold text-dark mb-1" style="font-size: 13px;"></p>
+                <p class="text-muted" style="font-size: 11px;">
+                    Dokumen ini sedang diedit oleh pengguna lain untuk menjaga integritas data.
+                </p>
+            </div>
+            <div class="modal-footer py-2 px-4 bg-light border-top d-flex gap-2">
+                <button type="button" class="btn btn-sm btn-outline-secondary flex-grow-1" style="border-radius: 0;" onclick="closeLockAlertModal()">
+                    Kembali
+                </button>
+                @if (Model.IsAdmin)
+                {
+                    <button type="button" class="btn btn-sm btn-danger flex-grow-1" style="border-radius: 0;" onclick="executeForceUnlock()">
+                        Buka Paksa (Admin)
+                    </button>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<!-- ============================================================= -->
+<!-- JAVASCRIPT: LOGIKA PENUH KELAS ENTERPRISE (RINGAN & CEPAT)    -->
+<!-- ============================================================= -->
+<script src="/im-digital/js/im-sheet-shared.js" asp-append-version="true"></script>
+<script>
+    // State Aplikasi
+    let activeTab = 'pending';
+    let currentDoc = null;
+    let currentSheetState = null;
+    let currentLockedCode = null;
+    let isUpDataConfirmed = false;
+    let upFormData = {
+        lineType: 'TUBE LINE',
+        kategori: '',
+        lines: [],
+        nozzles: ''
+    };
+    let qcFillingData = {
+        templateIm: 'Normal',
+        volumeFg: '',
+        density: '',
+        volPhase1: '',
+        denPhase1: '',
+        volPhase2: '',
+        denPhase2: ''
+    };
+    let currentQcResult = null;
+    let hasUnsavedChanges = false;
+
+    const currentLoggedInUsername = '@Model.CurrentUsername';
+    const isCurrentUserAdmin = @(Model.IsAdmin ? "true" : "false");
+    const UP_BASE_URL = window.location.pathname;
+
+    function getCsrfToken() {
+        const tokenInput = document.querySelector('input[name="__RequestVerificationToken"]');
+        return tokenInput ? tokenInput.value : '';
+    }
+
+    // Inisialisasi awal saat halaman selesai dimuat: filter ke 'pending'
+    document.addEventListener('DOMContentLoaded', () => {
+        switchTab('pending');
+
+        const backConfirmEl = document.getElementById('modalBackConfirm');
+        if (backConfirmEl) {
+            backConfirmEl.addEventListener('shown.bs.modal', () => {
+                document.getElementById('btnStayOnPage')?.focus();
+            });
+        }
+    });
+
+    // 1. Tab & Filter Search Logic
+    function switchTab(tab) {
+        activeTab = tab;
+        document.getElementById('tabPendingBtn').classList.toggle('active', tab === 'pending');
+        document.getElementById('tabCompletedBtn').classList.toggle('active', tab === 'completed');
+        document.getElementById('tabAllBtn').classList.toggle('active', tab === 'all');
+        onSearchTable();
+    }
+
+    function onSearchTable() {
+        const query = (document.getElementById('tableSearchInput').value || '').trim().toLowerCase();
+        const rows = document.querySelectorAll('.up-doc-row');
+        let visibleCount = 0;
+
+        rows.forEach(row => {
+            const category = row.getAttribute('data-category');
+            const searchData = (row.getAttribute('data-search') || '').toLowerCase();
+
+            let matchesTab = (activeTab === 'all') || (category === activeTab);
+            let matchesQuery = !query || searchData.includes(query);
+
+            if (matchesTab && matchesQuery) {
+                row.style.setProperty('display', '', 'important');
+                visibleCount++;
+            } else {
+                row.style.setProperty('display', 'none', 'important');
+            }
+        });
+
+        const label = activeTab === 'pending' ? 'Belum Diisi' : (activeTab === 'completed' ? 'Sudah Diisi' : 'Semua');
+        const countEl = document.getElementById('visibleCount');
+        const labelEl = document.getElementById('currentStatusLabel');
+        if (countEl) countEl.innerText = visibleCount;
+        if (labelEl) labelEl.innerText = label;
+
+        const emptyRow = document.getElementById('emptyStateRow');
+        if (emptyRow) {
+            emptyRow.style.setProperty('display', visibleCount === 0 ? '' : 'none', 'important');
+        }
+    }
+
+    // 2. Save Comment Langsung dari Tabel
+    async function saveComment(docId) {
+        const input = document.getElementById(`comment-input-${docId}`);
+        const btn = document.getElementById(`btn-comment-${docId}`);
+        const commentText = input ? input.value : '';
+
+        if (!btn) return;
+        btn.disabled = true;
+        btn.innerText = '...';
+
+        try {
+            const res = await fetch(`${UP_BASE_URL}?handler=SaveComment`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'RequestVerificationToken': getCsrfToken()
+                },
+                body: JSON.stringify({ id: docId, comment: commentText })
+            });
+            const data = await res.json();
+            if (data.success) {
+                showAlert('Informasi', 'Komentar berhasil disimpan.', true);
+            } else {
+                showAlert('Peringatan', data.message || 'Gagal menyimpan komentar.');
+            }
+        } catch (err) {
+            console.error('Error saving comment:', err);
+            showAlert('Peringatan', 'Terjadi kesalahan koneksi saat menyimpan komentar.');
+        } finally {
+            btn.disabled = false;
+            btn.innerText = 'Save';
+        }
+    }
+
+    // 3. Buka Dokumen (dengan Concurrency Lock)
+    async function openDocument(id, imCode, autoPrint) {
+        try {
+            // Lock Dokumen
+            const lockRes = await fetch(`${UP_BASE_URL}?handler=AcquireLock`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'RequestVerificationToken': getCsrfToken()
+                },
+                body: JSON.stringify({ documentCode: imCode })
+            });
+            const lockData = await lockRes.json();
+
+            if (!lockData.canEdit) {
+                document.getElementById('txtLockAlertMessage').innerText = lockData.message || 'Dokumen sedang diedit oleh pengguna lain.';
+                currentLockedCode = imCode;
+                const modal = new bootstrap.Modal(document.getElementById('modalLockAlert'));
+                modal.show();
+                return;
+            }
+
+            currentLockedCode = imCode;
+
+            // Fetch Detail Dokumen & Divisi
+            const detailRes = await fetch(`${UP_BASE_URL}?handler=DocumentDetails&id=${id}`);
+            const data = await detailRes.json();
+            if (!data.success) {
+                showAlert('Peringatan', data.message || 'Gagal memuat dokumen.');
+                return;
+            }
+
+            currentDoc = data.document;
+            currentSheetState = window.ImSheetShared ? ImSheetShared.reconstructSheetState(data) : null;
+            hasUnsavedChanges = false;
+            updateSaveStatusIndicator();
+
+            const specBadge = document.getElementById('matchedSpecBadge');
+            if (specBadge) {
+                const ms = currentSheetState && currentSheetState.matchedSpec;
+                if (ms) {
+                    specBadge.textContent = `Spec: ${ms.specCode}${ms.specName ? ' - ' + ms.specName : ''}`;
+                    specBadge.classList.remove('d-none');
+                } else {
+                    specBadge.textContent = '';
+                    specBadge.classList.add('d-none');
+                }
+            }
+
+            // Render Header & Meta
+            const prodName = currentDoc.description || '-';
+            const fgCode = currentDoc.imCode || '';
+            const topProd = document.getElementById('topDetailProductName');
+            const topFg = document.getElementById('topDetailFgCode');
+            const btmFooter = document.getElementById('bottomDocFooter');
+            if (topProd) topProd.innerText = prodName;
+            if (topFg) topFg.innerText = fgCode;
+            if (btmFooter) btmFooter.innerText = `Dokumen ${fgCode} (UP)`;
+
+            document.getElementById('hdrKodeFg').innerText = fgCode;
+            document.getElementById('hdrMetaKodeFg').innerText = fgCode;
+            document.getElementById('hdrMetaKodeSf').innerText = currentDoc.kodeSf || '-';
+            renderMultilineFla(document.getElementById('hdrMetaNoFla'), currentDoc.noFla);
+            document.getElementById('hdrMetaTglIssue').innerText = currentDoc.tglIssue || '-';
+            document.getElementById('hdrMetaAlasanRevisi').innerText = currentDoc.alasanRevisi || '-';
+            document.getElementById('hdrProductName').innerText = prodName;
+
+            // Parse saved UP data
+            isUpDataConfirmed = false;
+            upFormData = { lineType: currentDoc.jenisLine || 'TUBE LINE', kategori: '', lines: [], nozzles: '' };
+            qcFillingData = { templateIm: 'Normal', volumeFg: '', density: '', volPhase1: '', denPhase1: '', volPhase2: '', denPhase2: '' };
+            currentQcResult = null;
+            // Clear previous right/bottom areas before rendering fresh state
+            const a6ElInit = document.getElementById('viewA6Content');
+            const a7ElInit = document.getElementById('viewA7Content');
+            const bfElInit = document.getElementById('viewBatchFormatContent');
+            if (a6ElInit) a6ElInit.innerHTML = '';
+            if (a7ElInit) {
+                a7ElInit.style.backgroundColor = '#EAEFE3';
+                a7ElInit.innerHTML = '';
+            }
+            if (bfElInit) bfElInit.innerHTML = '';
+
+            if (data.upData) {
+                try {
+                    const parsed = JSON.parse(data.upData);
+                    if (parsed.savedUpFormData) {
+                        upFormData = parsed.savedUpFormData;
+                        isUpDataConfirmed = true;
+                    } else if (parsed.Line || parsed.JenisLine) {
+                        const linesStr = parsed.Line || '';
+                        const reconstructedLines = linesStr ? linesStr.split(',').map(s => s.trim()).filter(s => s) : [];
+                        upFormData = {
+                            lineType: parsed.JenisLine || currentDoc.jenisLine || 'TUBE LINE',
+                            kategori: parsed.Kategori || '',
+                            lines: reconstructedLines,
+                            nozzles: parsed.JumlahNozzel || ''
+                        };
+                        isUpDataConfirmed = reconstructedLines.length > 0;
+                    }
+                    if (parsed.savedQcFillingData) {
+                        qcFillingData = parsed.savedQcFillingData;
+                    } else if (parsed.Volume || parsed.VolPhase1) {
+                        qcFillingData = {
+                            templateIm: parsed.TemplateIm || 'Normal',
+                            volumeFg: parsed.Volume || '',
+                            density: parsed.Density || '',
+                            volPhase1: parsed.VolPhase1 || '',
+                            denPhase1: parsed.DenPhase1 || '',
+                            volPhase2: parsed.VolPhase2 || '',
+                            denPhase2: parsed.DenPhase2 || ''
+                        };
+                    }
+                    if (parsed.savedQcResult) {
+                        currentQcResult = parsed.savedQcResult;
+                    }
+                } catch (e) {
+                    console.error('Error parsing UP data:', e);
+                }
+            }
+
+            // Multi-FLA Detection: jika >1 FLA, template tidak termasuk jenis Normal
+            const flaCount = getFlaCount(currentDoc.noFla);
+            const hasMultipleFla = flaCount > 1;
+            if (hasMultipleFla && (!qcFillingData.templateIm || qcFillingData.templateIm === 'Normal')) {
+                const prodUpper = (currentDoc.productName || '').toUpperCase();
+                const flaUpper = (currentDoc.noFla || '').toUpperCase();
+                if (prodUpper.includes('LIP') || prodUpper.includes('EYE') || prodUpper.includes('REMOVER')) {
+                    qcFillingData.templateIm = 'LIP EYE MAKE UP REMOVER';
+                } else if (prodUpper.includes('BIPHASE') || flaUpper.includes('BIPHAS') || (flaUpper.includes('OILY') && flaUpper.includes('AQUEOUS'))) {
+                    qcFillingData.templateIm = 'Biphase';
+                } else {
+                    qcFillingData.templateIm = 'Duo';
+                }
+            }
+
+            // Recalculate QC limits if data exists
+            const hasQcInput = (parseFloat(qcFillingData.volumeFg) > 0) || (parseFloat(qcFillingData.volPhase1) > 0);
+            if (hasQcInput) {
+                calculateQcLimits();
+            }
+
+            // Render Tampilan UI
+            renderUpLineDisplay();
+            renderToleranceBars();
+
+            // Render Konten Divisi Lain (POLE, MSC ADM, IQ, Signatures) agar saling sinkron
+            const divList = (currentSheetState && currentSheetState.divisionsList) || data.divisions || data.allDivisions || [];
+            renderOtherDivisionsContent(divList);
+
+            // Ganti Tampilan ke Lembar IM
+            document.getElementById('upTableView').style.setProperty('display', 'none', 'important');
+            document.getElementById('upDetailView').style.setProperty('display', 'flex', 'important');
+
+            if (autoPrint) {
+                setTimeout(() => printDocument(), 600);
+            }
+
+        } catch (err) {
+            console.error('Error opening document:', err);
+            showAlert('Peringatan', 'Terjadi kesalahan saat membuka dokumen.');
+        }
+    }
+
+    function renderAppearanceLayout(isLipEye) {
+        const container = document.getElementById('secAppearanceContainer');
+        if (!container || !window.ImSheetShared) return;
+
+        const targetMode = isLipEye ? 'lipEye' : 'standard';
+        container.dataset.layoutMode = targetMode;
+
+        const poleData = (currentSheetState && currentSheetState.poleData) || {};
+        container.innerHTML = ImSheetShared.renderAppearanceSectionsHtml({
+            poleData,
+            isLipEye,
+            editableKey: null
+        });
+    }
+
+    function renderOtherDivisionsContent(divisions) {
+        if (!window.ImSheetShared) return;
+        const state = currentSheetState || {};
+        const poleData = state.poleData || {};
+        const a7List = state.a7List || [];
+
+        const a6El = document.getElementById('viewA6Content');
+        if (a6El) {
+            a6El.innerHTML = ImSheetShared.renderAppearanceBoxHtml({
+                sectionKey: 'A.6',
+                sectionTitle: 'A.6. Paletisasi',
+                secData: poleData['A.6'],
+                isPaletload: true,
+                isEditable: false
+            });
+        }
+
+        const a7El = document.getElementById('viewA7Content');
+        if (a7El) {
+            a7El.style.backgroundColor = '#EAEFE3';
+            a7El.innerHTML = ImSheetShared.renderReadonlyA7BoxHtml(a7List);
+        }
+
+        ImSheetShared.renderOtherDivisions(divisions || [], {
+            batchEl: document.getElementById('viewBatchFormatContent'),
+            qsEl: document.getElementById('viewQualitySurveillanceArea'),
+            sigMap: {
+                'UP FILLING SPV': { elementId: 'sigSlotUpSpv', topLabel: 'Prepared by', defaultName: 'UP Filling Spv', bottomTitle: 'UP Filling Spv' },
+                'UP FILLING MANAGER': { elementId: 'sigSlotUpMgr', topLabel: 'Prepared by', defaultName: 'Ari Nugroho', bottomTitle: 'UP Filling manager' },
+                'PACKAGING & POLE': { elementId: 'sigSlotPkgPole', topLabel: 'Reviewed by', defaultName: 'Daniel A', bottomTitle: 'PACKAGING & POLE' },
+                'HEAD LAB': { elementId: 'sigSlotHeadLab', topLabel: 'Approved by', defaultName: 'Nia Indriyani', bottomTitle: 'Quality Lab Manager' }
+            }
+        });
+    }
+
+    // 4. Tutup Lembar IM & Release Lock
+    async function closeDocumentView() {
+        await releaseCurrentLock();
+        document.getElementById('upDetailView').style.setProperty('display', 'none', 'important');
+        document.getElementById('upTableView').style.setProperty('display', 'block', 'important');
+        currentDoc = null;
+        currentSheetState = null;
+        currentLockedCode = null;
+        hasUnsavedChanges = false;
+        isUpDataConfirmed = false;
+        currentQcResult = null;
+        onSearchTable();
+    }
+
+    async function confirmCloseDocument() {
+        if (hasUnsavedChanges) {
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('modalBackConfirm')).show();
+            return;
+        }
+        await closeDocumentView();
+    }
+
+    async function discardChangesAndClose() {
+        const btn = document.getElementById('btnConfirmDiscardBack');
+        if (btn) btn.disabled = true;
+        try {
+            const modalEl = document.getElementById('modalBackConfirm');
+            const modal = bootstrap.Modal.getInstance(modalEl);
+            if (modal) modal.hide();
+            await closeDocumentView();
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    }
+
+    async function releaseCurrentLock() {
+        if (!currentLockedCode) return;
+        try {
+            await fetch(`${UP_BASE_URL}?handler=ReleaseLock`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'RequestVerificationToken': getCsrfToken()
+                },
+                body: JSON.stringify({ documentCode: currentLockedCode })
+            });
+        } catch { }
+        currentLockedCode = null;
+    }
+
+    function closeLockAlertModal() {
+        const modalEl = document.getElementById('modalLockAlert');
+        const modal = bootstrap.Modal.getInstance(modalEl);
+        if (modal) modal.hide();
+    }
+
+    async function executeForceUnlock() {
+        if (!currentLockedCode) return;
+        if (!confirm('Apakah Anda yakin ingin membuka paksa (Force Unlock) dokumen ini?')) return;
+        try {
+            const res = await fetch(`${UP_BASE_URL}?handler=ForceUnlock`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'RequestVerificationToken': getCsrfToken()
+                },
+                body: JSON.stringify({ documentCode: currentLockedCode })
+            });
+            const data = await res.json();
+            if (data.success) {
+                showAlert('Informasi', 'Dokumen berhasil dibuka paksa. Silakan klik Open kembali.', true);
+                closeLockAlertModal();
+            } else {
+                showAlert('Peringatan', 'Gagal membuka paksa dokumen.');
+            }
+        } catch {
+            showAlert('Peringatan', 'Terjadi kesalahan saat membuka paksa dokumen.');
+        }
+    }
+
+    // 5. Line Options & Nozzle Mappings
+    const LINE_OPTIONS = {
+        'BOTTLE LINE': ['B5', 'B10', 'B11', 'B16', 'B17', 'B18', 'B19', 'B20', 'B21', 'B22', 'B24'],
+        'SACHET LINE': ['S1', 'S6', 'S7', 'S8', 'S9', 'S10', 'S14', 'S15', 'S16', 'S17', 'S18', 'S19', 'S20'],
+        'TUBE LINE': ['T1', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9', 'T12'],
+        'JAR LINE': ['J3', 'J4', 'J5']
+    };
+
+    const KATEGORI_OPTIONS = {
+        'BOTTLE LINE': ['Conditioner', 'Shampoo', 'Micellar', 'Skincare', 'Non Kategori'],
+        'SACHET LINE': ['Sachet Spout', 'Sachet Non Spout', 'Non Kategori']
+    };
+
+    function getNozzleCountForLine(line) {
+        switch (line) {
+            case 'B5': case 'B16': return 1;
+            case 'B10': case 'B11': return 5;
+            case 'B17': case 'B18': case 'B24': return 6;
+            case 'B20': case 'B21': case 'B22': return 8;
+            case 'B19': return 10;
+            case 'S6': case 'S7': case 'S8': case 'S9': case 'S10': return 1;
+            case 'S1': case 'S14': case 'S15': case 'S16': return 2;
+            case 'S17': case 'S18': case 'S19': case 'S20': return 4;
+            case 'T1': case 'T3': case 'T4': case 'T5': case 'T6': case 'T7': case 'T8': return 1;
+            case 'T9': case 'T12': return 2;
+            case 'J3': return 2;
+            case 'J4': case 'J5': return 6;
+            default: return 1;
+        }
+    }
+
+    // 6. Modal UP Line Management
+    function openUpLineModal() {
+        const lineType = upFormData.lineType || 'TUBE LINE';
+        document.getElementById('selLineType').value = lineType;
+        onLineTypeChange(false);
+        if (upFormData.kategori) {
+            const selKategori = document.getElementById('selKategori');
+            if (selKategori) selKategori.value = upFormData.kategori;
+        }
+        rebuildLineCheckboxes();
+        updateNozzleDisplay();
+
+        const modal = new bootstrap.Modal(document.getElementById('modalUpLine'));
+        modal.show();
+    }
+
+    function onLineTypeChange(isUserChange = true) {
+        const lineType = document.getElementById('selLineType').value;
+        const grpKategori = document.getElementById('grpKategori');
+        const selKategori = document.getElementById('selKategori');
+
+        if (isUserChange && lineType !== upFormData.lineType) {
+            upFormData.lineType = lineType;
+            upFormData.kategori = '';
+            upFormData.lines = [];
+            upFormData.nozzles = '';
+
+            // Auto-update QC layout when changing between Sachet and Bottle
+            if (qcFillingData && qcFillingData.templateIm === 'Normal') {
+                calculateQcLimits();
+                renderToleranceBars();
+            }
+        }
+
+        if (KATEGORI_OPTIONS[lineType] && KATEGORI_OPTIONS[lineType].length > 0) {
+            grpKategori.style.setProperty('display', 'flex', 'important');
+            const currentSelected = upFormData.kategori || '';
+            selKategori.innerHTML = '<option value="">Pilih Kategori...</option>' +
+                KATEGORI_OPTIONS[lineType].map(k => `<option value="${k}" ${k === currentSelected ? 'selected' : ''}>${k}</option>`).join('');
+            selKategori.value = currentSelected;
+        } else {
+            grpKategori.style.setProperty('display', 'none', 'important');
+            selKategori.innerHTML = '<option value="">Pilih Kategori...</option>';
+            upFormData.kategori = '';
+        }
+
+        rebuildLineCheckboxes();
+        updateNozzleDisplay();
+    }
+
+    function toggleLineDropdown() {
+        const panel = document.getElementById('panelLineCheckboxes');
+        panel.style.display = (panel.style.display === 'none' || !panel.style.display) ? 'block' : 'none';
+    }
+
+    // Menutup dropdown checklist ketika klik di luar
+    document.addEventListener('click', function (e) {
+        const btn = document.getElementById('btnLineDropdown');
+        const panel = document.getElementById('panelLineCheckboxes');
+        if (btn && panel && panel.style.display === 'block') {
+            if (!btn.contains(e.target) && !panel.contains(e.target)) {
+                panel.style.display = 'none';
+            }
+        }
+    });
+
+    function rebuildLineCheckboxes() {
+        const lineType = document.getElementById('selLineType').value;
+        const lines = LINE_OPTIONS[lineType] || [];
+        const panel = document.getElementById('panelLineCheckboxes');
+
+        panel.innerHTML = lines.map(line => {
+            const isChecked = (upFormData.lines || []).includes(line);
+            return `
+                <div class="d-flex align-items-center line-check-item cursor-pointer"
+                     style="padding: 7px 14px; gap: 10px; cursor: pointer; transition: background-color 0.15s ease;"
+                     onclick="toggleLineItem('${line}')">
+                    <input class="form-check-input mt-0 cursor-pointer"
+                           type="checkbox"
+                           value="${line}"
+                           id="chk_${line}"
+                           ${isChecked ? 'checked' : ''}
+                           onclick="event.stopPropagation(); toggleLineItem('${line}')"
+                           style="width: 15px; height: 15px; min-width: 15px; cursor: pointer; border-color: #94A3B8; margin: 0;">
+                    <span class="mb-0 cursor-pointer"
+                          style="font-size: 12px; color: #1E293B; font-weight: 500; cursor: pointer; user-select: none;">
+                        ${line}
+                    </span>
+                </div>
+            `;
+        }).join('');
+
+        updateSelectedLinesSummary();
+    }
+
+    function toggleLineItem(line) {
+        if (!upFormData.lines) upFormData.lines = [];
+        const idx = upFormData.lines.indexOf(line);
+        if (idx >= 0) {
+            upFormData.lines.splice(idx, 1);
+        } else {
+            upFormData.lines.push(line);
+        }
+
+        // Urutkan line sesuai urutan standar LINE_OPTIONS
+        const lineType = document.getElementById('selLineType').value;
+        const order = LINE_OPTIONS[lineType] || [];
+        upFormData.lines.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+
+        const nozzles = upFormData.lines.map(l => getNozzleCountForLine(l)).join(', ');
+        upFormData.nozzles = nozzles;
+
+        rebuildLineCheckboxes();
+        updateNozzleDisplay();
+    }
+
+    function updateSelectedLinesSummary() {
+        const lines = upFormData.lines || [];
+        const txt = document.getElementById('txtSelectedLines');
+        txt.innerText = lines.length > 0 ? lines.join(', ') : 'Pilih Line...';
+    }
+
+    function updateNozzleDisplay() {
+        const nozzles = upFormData.nozzles || '';
+        document.getElementById('txtNozzlesDisplay').innerText = nozzles || '2';
+    }
+
+    function confirmUpLineData() {
+        const lineType = document.getElementById('selLineType').value;
+        const selKategori = document.getElementById('selKategori');
+        const kategori = (KATEGORI_OPTIONS[lineType] && KATEGORI_OPTIONS[lineType].length > 0) ? (selKategori ? selKategori.value : '') : '';
+
+        upFormData.lineType = lineType;
+        upFormData.kategori = kategori;
+
+        // Sort lines sesuai urutan standar
+        const order = LINE_OPTIONS[lineType] || [];
+        (upFormData.lines || []).sort((a, b) => order.indexOf(a) - order.indexOf(b));
+
+        upFormData.nozzles = (upFormData.lines || []).map(l => getNozzleCountForLine(l)).join(', ');
+
+        isUpDataConfirmed = true;
+        hasUnsavedChanges = true;
+
+        renderUpLineDisplay();
+        updateSaveStatusIndicator();
+
+        const modalEl = document.getElementById('modalUpLine');
+        const modal = bootstrap.Modal.getInstance(modalEl);
+        if (modal) modal.hide();
+    }
+
+    function renderUpLineDisplay() {
+        document.getElementById('hdrLineType').innerText = upFormData.lineType || 'TUBE LINE';
+        const unconfirmedBox = document.getElementById('upLineUnconfirmed');
+        const confirmedBox = document.getElementById('upLineConfirmed');
+        const badge = document.getElementById('hdrKategoriBadge');
+
+        if (badge) {
+            if (isUpDataConfirmed && upFormData.kategori && upFormData.kategori !== 'Non Kategori') {
+                badge.innerText = upFormData.kategori;
+                badge.style.setProperty('display', 'flex', 'important');
+            } else {
+                badge.style.setProperty('display', 'none', 'important');
+            }
+        }
+
+        if (isUpDataConfirmed && upFormData.lines && upFormData.lines.length > 0) {
+            unconfirmedBox.style.setProperty('display', 'none', 'important');
+            confirmedBox.style.setProperty('display', 'flex', 'important');
+            document.getElementById('upLineDisplayText').innerText = upFormData.lines.join(', ');
+            document.getElementById('upNozzleDisplayText').innerText = `JUMLAH NOZZLE ${upFormData.nozzles || '-'}`;
+        } else {
+            unconfirmedBox.style.setProperty('display', 'flex', 'important');
+            confirmedBox.style.setProperty('display', 'none', 'important');
+        }
+    }
+
+    // Helper Multi-FLA & Phase Titles
+    function parseFlaParts(flaString) {
+        if (!flaString) return [];
+        return String(flaString).split(/[\r\n,;]+/).map(s => s.trim()).filter(Boolean);
+    }
+
+    function renderMultilineFla(container, flaString) {
+        if (!container) return;
+        const parts = parseFlaParts(flaString);
+        if (parts.length === 0) {
+            container.textContent = '-';
+            return;
+        }
+        const fragment = document.createDocumentFragment();
+        parts.forEach((part, index) => {
+            if (index > 0) fragment.appendChild(document.createElement('br'));
+            fragment.appendChild(document.createTextNode(part));
+        });
+        container.replaceChildren(fragment);
+    }
+
+    function getFlaCount(flaString) {
+        return parseFlaParts(flaString).length;
+    }
+
+    function getPhaseTitle(index, defaultName) {
+        if (!currentDoc || !currentDoc.noFla) return `(${defaultName})`;
+        const parts = parseFlaParts(currentDoc.noFla);
+        if (parts.length > index) {
+            const p1 = parts[index];
+            if (p1.includes('(') && p1.includes(')')) return `: ${p1.replace(/^:\s*/, '')}`;
+            const desc = (currentDoc.description || currentDoc.productName || '').trim();
+            const descPart = desc ? ` (${desc} ${defaultName})` : ` (${defaultName})`;
+            return `: ${p1.replace(/^:\s*/, '')}${descPart}`;
+        }
+        return `(${defaultName})`;
+    }
+
+    function getShortPhaseName(index) {
+        if (!currentDoc || !currentDoc.noFla) return index === 0 ? "BLACK" : "WHITE";
+        const parts = parseFlaParts(currentDoc.noFla);
+        if (parts.length > index) {
+            const p = parts[index];
+            const match = p.match(/PHS\s+([A-Z]+)/i);
+            if (match) return match[1].toUpperCase();
+            const parenMatch = p.match(/\((.*?)\)/);
+            if (parenMatch) {
+                const words = parenMatch[1].split(' ');
+                return words[words.length - 1].toUpperCase();
+            }
+        }
+        return index === 0 ? "BLACK" : "WHITE";
+    }
+
+    // 7. Alur Validasi Tombol A.4 (Sesuai Versi Asli & Multi-FLA)
+    function handleA4AddDataClick() {
+        if (!isUpDataConfirmed) {
+            showAlert('Peringatan', 'Harap isi Line Type terlebih dahulu sebelum memasukkan data Berat A.4.');
+            return;
+        }
+        openQcFillingModal();
+    }
+
+    function openQcFillingModal() {
+        const flaCount = getFlaCount(currentDoc ? currentDoc.noFla : '');
+        const hasMultipleFla = flaCount > 1;
+
+        const selTemplate = document.getElementById('selTemplateIm');
+        const optNormal = selTemplate.querySelector('option[value="Normal"]');
+        const notice = document.getElementById('qcMultiFlaNotice');
+
+        if (hasMultipleFla) {
+            if (optNormal) {
+                optNormal.disabled = true;
+                optNormal.text = 'Normal (Khusus 1 FLA - Dinonaktifkan)';
+            }
+            if (notice) notice.classList.remove('d-none');
+            if (qcFillingData.templateIm === 'Normal') {
+                const prodUpper = (currentDoc ? currentDoc.productName || '' : '').toUpperCase();
+                const flaUpper = (currentDoc ? currentDoc.noFla || '' : '').toUpperCase();
+                if (prodUpper.includes('LIP') || prodUpper.includes('EYE') || prodUpper.includes('REMOVER')) {
+                    qcFillingData.templateIm = 'LIP EYE MAKE UP REMOVER';
+                } else if (prodUpper.includes('BIPHASE') || flaUpper.includes('BIPHAS') || (flaUpper.includes('OILY') && flaUpper.includes('AQUEOUS'))) {
+                    qcFillingData.templateIm = 'Biphase';
+                } else {
+                    qcFillingData.templateIm = 'Duo';
+                }
+            }
+        } else {
+            if (optNormal) {
+                optNormal.disabled = false;
+                optNormal.text = 'Normal';
+            }
+            if (notice) notice.classList.add('d-none');
+        }
+
+        selTemplate.value = qcFillingData.templateIm || (hasMultipleFla ? 'Duo' : 'Normal');
+        onTemplateImChange();
+
+        document.getElementById('inpVolumeFg').value = qcFillingData.volumeFg || '';
+        document.getElementById('inpDensity').value = qcFillingData.density || '';
+        document.getElementById('inpVolPhase1').value = qcFillingData.volPhase1 || '';
+        document.getElementById('inpDenPhase1').value = qcFillingData.denPhase1 || '';
+        document.getElementById('inpVolPhase2').value = qcFillingData.volPhase2 || '';
+        document.getElementById('inpDenPhase2').value = qcFillingData.denPhase2 || '';
+
+        const modal = new bootstrap.Modal(document.getElementById('modalQcFilling'));
+        modal.show();
+    }
+
+    function onTemplateImChange() {
+        const template = document.getElementById('selTemplateIm').value;
+        const formNormal = document.getElementById('qcFormNormal');
+        const formMultiPhase = document.getElementById('qcFormMultiPhase');
+
+        if (template === 'Normal') {
+            formNormal.style.display = 'block';
+            formMultiPhase.style.display = 'none';
+        } else {
+            formNormal.style.display = 'none';
+            formMultiPhase.style.display = 'block';
+        }
+    }
+
+    function submitQcFillingData() {
+        const template = document.getElementById('selTemplateIm').value;
+        qcFillingData.templateIm = template;
+
+        if (template === 'Normal') {
+            qcFillingData.volumeFg = document.getElementById('inpVolumeFg').value;
+            qcFillingData.density = document.getElementById('inpDensity').value;
+            if (!qcFillingData.volumeFg || !qcFillingData.density) {
+                showAlert('Peringatan', 'Harap masukkan Volume FG dan Density.');
+                return;
+            }
+        } else {
+            qcFillingData.volPhase1 = document.getElementById('inpVolPhase1').value;
+            qcFillingData.denPhase1 = document.getElementById('inpDenPhase1').value;
+            qcFillingData.volPhase2 = document.getElementById('inpVolPhase2').value;
+            qcFillingData.denPhase2 = document.getElementById('inpDenPhase2').value;
+            if (!qcFillingData.volPhase1 || !qcFillingData.volPhase2) {
+                showAlert('Peringatan', 'Harap masukkan Volume Phase 1 dan Volume Phase 2.');
+                return;
+            }
+        }
+
+        calculateQcLimits();
+        hasUnsavedChanges = true;
+        updateSaveStatusIndicator();
+        renderToleranceBars();
+
+        const modalEl = document.getElementById('modalQcFilling');
+        const modal = bootstrap.Modal.getInstance(modalEl);
+        if (modal) modal.hide();
+    }
+
+    // 8. Tolerance Calculation Engine (Client Side - Sesuai Rumus Versi Asli)
+    function excelRound(val, ndigits = 1) {
+        const multiplier = Math.pow(10, ndigits);
+        return Math.floor(val * multiplier + 0.5) / multiplier;
+    }
+
+    function doubleRound(val) {
+        const v2 = Math.floor(val * 100.0 + 0.5) / 100.0;
+        return Math.floor(v2 * 10.0 + 0.5) / 10.0;
+    }
+
+    function getStatisticalError(volume) {
+        const statTable = [
+            [0.0, 0.379], [50.0, 0.379], [60.0, 0.344], [70.0, 0.317],
+            [80.0, 0.295], [90.0, 0.277], [100.0, 0.262], [110.0, 0.249],
+            [120.0, 0.238], [130.0, 0.229], [140.0, 0.220], [150.0, 0.213]
+        ];
+        let res = 0.379;
+        for (const [thresh, err] of statTable) {
+            if (volume >= thresh) res = err;
+            else break;
+        }
+        return res;
+    }
+
+    function calculateSachetLimits(volume, density) {
+        let pct = 0.045;
+        if (volume <= 50) pct = 0.09;
+        else if (volume <= 500) pct = 0.03;
+
+        const s_ml = getStatisticalError(volume);
+        const n_ml = volume;
+        const l_ml = s_ml;
+
+        const mlStopMin = excelRound(n_ml - l_ml, 1);
+        const mlAdjMin = excelRound(n_ml - (2.0 / 3.0 * l_ml), 1);
+        const mlRunMin = excelRound(n_ml - (1.0 / 3.0 * l_ml), 1);
+        const mlNominal = excelRound(n_ml, 1);
+        const mlRunMax = excelRound(n_ml + (1.0 / 3.0 * l_ml), 1);
+        const mlAdjMax = excelRound(n_ml + (2.0 / 3.0 * l_ml), 1);
+        const mlLinkBom = excelRound(n_ml + s_ml, 1);
+        const mlStopMax = excelRound(mlLinkBom + 0.1, 1);
+
+        const gNominal = doubleRound(mlNominal * density);
+        const gLinkBom = doubleRound(mlLinkBom * density);
+        const gStopMax = doubleRound(gLinkBom + 0.1);
+
+        const limitsMl = {
+            stopMin: mlStopMin,
+            adjMin: mlAdjMin,
+            runMin: mlRunMin,
+            nominal: mlNominal,
+            linkBom: mlLinkBom,
+            runMax: mlRunMax,
+            adjMax: mlAdjMax,
+            stopMax: mlStopMax,
+            syaratLegal: pct
+        };
+
+        const limitsGram = {
+            stopMin: doubleRound(mlStopMin * density),
+            adjMin: doubleRound(mlAdjMin * density),
+            runMin: doubleRound(mlRunMin * density),
+            nominal: gNominal,
+            linkBom: gLinkBom,
+            runMax: doubleRound(mlRunMax * density),
+            adjMax: doubleRound(mlAdjMax * density),
+            stopMax: gStopMax,
+            syaratLegal: pct
+        };
+
+        return { limitsGram, limitsMl, type: 'Sachet' };
+    }
+
+    function calculateNormalLimits(volume, density) {
+        let pct = 0.045;
+        if (volume <= 50) pct = 0.09;
+        else if (volume <= 100) pct = 4.5;
+        else if (volume <= 200) pct = 0.045;
+        else if (volume <= 300) pct = 9.0;
+        else if (volume <= 500) pct = 0.03;
+        else if (volume < 1000) pct = 15.0;
+        else pct = 0.015;
+
+        const s_ml = getStatisticalError(volume);
+        const n_g = volume * density;
+        const n_ml = volume;
+
+        let l_ml = 15.0;
+        let l_g = 15.0;
+
+        if (volume <= 50) { l_ml = volume * 0.09; l_g = n_g * 0.09; }
+        else if (volume <= 100) { l_ml = 4.5; l_g = 4.5; }
+        else if (volume <= 200) { l_ml = volume * 0.045; l_g = n_g * 0.045; }
+        else if (volume <= 300) { l_ml = 9.0; l_g = 9.0; }
+        else if (volume < 500) { l_ml = volume * 0.03; l_g = n_g * 0.03; }
+        else if (volume < 1000) { l_ml = 15.0; l_g = 15.0; }
+        else { l_ml = volume * 0.015; l_g = n_g * 0.015; }
+
+        const link_bom_ml_exact = n_ml + s_ml;
+        const link_bom_g_exact = link_bom_ml_exact * density;
+
+        const linkBomGram = excelRound(link_bom_g_exact, 1);
+        const roundedDensity = Math.round(density * 1000) / 1000;
+        const linkBomMl = roundedDensity === 0 ? 0 : excelRound(linkBomGram / roundedDensity, 1);
+
+        const exactGram = {
+            stopMin: n_g - l_g,
+            adjMin: n_g - (2.0 / 3.0 * l_g),
+            runMax: n_g + (1.0 / 3.0 * l_g),
+            adjMax: n_g + (2.0 / 3.0 * l_g),
+            stopMax: n_g + l_g
+        };
+
+        const limitsGram = {
+            stopMin: excelRound(exactGram.stopMin, 1),
+            adjMin: excelRound(exactGram.adjMin, 1),
+            runMin: null,
+            nominal: excelRound(n_g, 1),
+            linkBom: linkBomGram,
+            runMax: excelRound(exactGram.runMax, 1),
+            adjMax: excelRound(exactGram.adjMax, 1),
+            stopMax: excelRound(exactGram.stopMax, 1),
+            syaratLegal: pct
+        };
+
+        const limitsMl = {
+            stopMin: roundedDensity === 0 ? 0 : excelRound(exactGram.stopMin / density, 1),
+            adjMin: roundedDensity === 0 ? 0 : excelRound(exactGram.adjMin / density, 1),
+            runMin: null,
+            nominal: roundedDensity === 0 ? 0 : excelRound(n_g / density, 1),
+            linkBom: linkBomMl,
+            runMax: roundedDensity === 0 ? 0 : excelRound(exactGram.runMax / density, 1),
+            adjMax: roundedDensity === 0 ? 0 : excelRound(exactGram.adjMax / density, 1),
+            stopMax: roundedDensity === 0 ? 0 : excelRound(exactGram.stopMax / density, 1),
+            syaratLegal: pct
+        };
+
+        return { limitsGram, limitsMl, type: 'Normal' };
+    }
+
+    function calculateQcLimits() {
+        if (qcFillingData.templateIm === 'Duo') {
+            const v1 = parseFloat(qcFillingData.volPhase1) || 0;
+            const d1 = parseFloat(qcFillingData.denPhase1) || 0;
+            const v2 = parseFloat(qcFillingData.volPhase2) || 0;
+            const d2 = parseFloat(qcFillingData.denPhase2) || 0;
+            const isSachet = upFormData.lineType === 'SACHET LINE';
+
+            let p1, p2;
+            if (isSachet) {
+                p1 = calculateSachetLimits(v1, d1);
+                p2 = calculateSachetLimits(v2, d2);
+            } else {
+                p1 = calculateNormalLimits(v1, d1);
+                p2 = calculateNormalLimits(v2, d2);
+                p1.limitsGram.syaratLegal = 0.090;
+                p1.limitsMl.syaratLegal = 0.090;
+                p2.limitsGram.syaratLegal = 0.090;
+                p2.limitsMl.syaratLegal = 0.090;
+            }
+
+            const volTot = v1 + v2;
+            const pctTot = volTot <= 50 ? 0.09 : 0.045;
+            const totalSyarat = isSachet ? pctTot : 0.090;
+
+            const totGram = {
+                stopMin: p1.limitsGram.stopMin + p2.limitsGram.stopMin,
+                adjMin: p1.limitsGram.adjMin + p2.limitsGram.adjMin,
+                runMin: p1.limitsGram.runMin ? p1.limitsGram.runMin + p2.limitsGram.runMin : null,
+                nominal: p1.limitsGram.nominal + p2.limitsGram.nominal,
+                linkBom: p1.limitsGram.linkBom + p2.limitsGram.linkBom,
+                runMax: p1.limitsGram.runMax ? p1.limitsGram.runMax + p2.limitsGram.runMax : null,
+                adjMax: p1.limitsGram.adjMax + p2.limitsGram.adjMax,
+                stopMax: p1.limitsGram.stopMax + p2.limitsGram.stopMax,
+                syaratLegal: totalSyarat
+            };
+            const totMl = {
+                stopMin: p1.limitsMl.stopMin + p2.limitsMl.stopMin,
+                adjMin: p1.limitsMl.adjMin + p2.limitsMl.adjMin,
+                runMin: p1.limitsMl.runMin ? p1.limitsMl.runMin + p2.limitsMl.runMin : null,
+                nominal: p1.limitsMl.nominal + p2.limitsMl.nominal,
+                linkBom: p1.limitsMl.linkBom + p2.limitsMl.linkBom,
+                runMax: p1.limitsMl.runMax ? p1.limitsMl.runMax + p2.limitsMl.runMax : null,
+                adjMax: p1.limitsMl.adjMax + p2.limitsMl.adjMax,
+                stopMax: p1.limitsMl.stopMax + p2.limitsMl.stopMax,
+                syaratLegal: totalSyarat
+            };
+
+            currentQcResult = {
+                type: 'Duo',
+                isSachet,
+                phase1: p1,
+                phase2: p2,
+                total: { limitsGram: totGram, limitsMl: totMl }
+            };
+        } else if (qcFillingData.templateIm === 'Biphase') {
+            const v1 = parseFloat(qcFillingData.volPhase1) || 0;
+            const d1 = parseFloat(qcFillingData.denPhase1) || 0;
+            const v2 = parseFloat(qcFillingData.volPhase2) || 0;
+            const d2 = parseFloat(qcFillingData.denPhase2) || 0;
+
+            const p1 = calculateNormalLimits(v1, d1);
+            const p2 = calculateNormalLimits(v2, d2);
+
+            const volTot = v1 + v2;
+            const denTot = volTot > 0 ? ((v1 * d1) + (v2 * d2)) / volTot : 1.0;
+            const totalSummary = calculateNormalLimits(volTot, denTot);
+
+            currentQcResult = {
+                type: 'Biphase',
+                isSachet: false,
+                phase1: p1,
+                phase2: p2,
+                total: totalSummary
+            };
+        } else if (qcFillingData.templateIm === 'LIP EYE MAKE UP REMOVER') {
+            const v1 = parseFloat(qcFillingData.volPhase1) || 0;
+            const d1 = parseFloat(qcFillingData.denPhase1) || 0;
+            const v2 = parseFloat(qcFillingData.volPhase2) || 0;
+            const d2 = parseFloat(qcFillingData.denPhase2) || 0;
+
+            const p1 = calculateNormalLimits(v1, d1);
+            const p2 = calculateNormalLimits(v2, d2);
+
+            const volTot = v1 + v2;
+            const denTot = volTot > 0 ? ((v1 * d1) + (v2 * d2)) / volTot : 1.0;
+            const totalSummary = calculateNormalLimits(volTot, denTot);
+
+            currentQcResult = {
+                type: 'LipEye',
+                isSachet: false,
+                phase1: p1,
+                phase2: p2,
+                total: totalSummary
+            };
+        } else {
+            const vol = parseFloat(qcFillingData.volumeFg) || 0;
+            const den = parseFloat(qcFillingData.density) || 0;
+
+            if (vol > 0) {
+                if (upFormData.lineType === 'SACHET LINE') {
+                    currentQcResult = calculateSachetLimits(vol, den);
+                } else {
+                    currentQcResult = calculateNormalLimits(vol, den);
+                }
+            } else {
+                currentQcResult = null;
+            }
+        }
+    }
+
+    // Helper format nilai numerik
+    function formatVal(v) {
+        if (v === null || v === undefined || isNaN(v) || v === '') return '';
+        const s = Number(v).toFixed(1);
+        return s === '392.0' ? '392' : s;
+    }
+
+    // HTML Renderers untuk Lembar A.4 Sesuai Template
+    function buildNormalRow(title, limits, defaultLegal = '0.030') {
+        const legal = limits ? limits.syaratLegal.toFixed(3) : defaultLegal;
+        return `
+        <div class="d-flex flex-column w-100 text-dark" style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;">
+            <!-- Subheader (5 Columns: 14% | 20% | 32% | 20% | 14%) -->
+            <div style="background-color: #FCE9D9; height: 20px; font-size: 9.5px; font-weight: bold; color: #000000; border-top: 1px solid #000000; display: grid !important; grid-template-columns: 14% 20% 32% 20% 14%; align-items: center; padding: 0 6px; line-height: 1;">
+                <div style="text-align: left;">${title}</div>
+                <div style="text-align: left;">Syarat Legal :</div>
+                <div style="text-align: left;">${legal}</div>
+                <div></div>
+                <div></div>
+            </div>
+
+            <!-- Color Bar (5 Columns: 14% | 20% | 32% | 20% | 14%) -->
+            <div style="height: 14px; font-size: 10px; font-weight: bold; border-top: 1px solid #000000; display: grid !important; grid-template-columns: 14% 20% 32% 20% 14%; text-align: center; align-items: stretch; line-height: 1; overflow: hidden;">
+                <div style="background-color: #FF0000; color: #000000; height: 100%; display: flex; align-items: center; justify-content: center;">STOP</div>
+                <div style="background-color: #FFFF00; color: #000000; border-left: 1px solid #000000; height: 100%; display: flex; align-items: center; justify-content: center;">ADJUST</div>
+                <div style="background-color: #00AF50; color: #000000; border-left: 1px solid #000000; height: 100%; display: flex; align-items: center; justify-content: center; letter-spacing: 0.1em;">RUNNING</div>
+                <div style="background-color: #FFFF00; color: #000000; border-left: 1px solid #000000; height: 100%; display: flex; align-items: center; justify-content: center;">ADJUST</div>
+                <div style="background-color: #FF0000; color: #000000; border-left: 1px solid #000000; height: 100%; display: flex; align-items: center; justify-content: center;">STOP</div>
+            </div>
+
+            <!-- Data Row (5 Columns: 14% | 20% | 32% | 20% | 14%) -->
+            <div style="background-color: #FCE9D9; height: 40px; font-size: 11px; border-top: 1px solid #000000; display: grid !important; grid-template-columns: 14% 20% 32% 20% 14%; align-items: center; position: relative;">
+                <!-- Col 1: Under STOP (stopMin on top left, min on bottom right) -->
+                <div style="display: flex; flex-direction: column; justify-content: space-between; height: 100%; padding: 3px 6px;">
+                    <span style="color: #0000CC; font-weight: bold; line-height: 1.1; text-align: left;">${limits ? formatVal(limits.stopMin) : ''}</span>
+                    <span style="color: #000000; font-weight: bold; font-size: 9.5px; line-height: 1.1; text-align: right;">min</span>
+                </div>
+
+                <!-- Col 2: Under ADJUST (adjMin on top left) -->
+                <div style="display: flex; flex-direction: column; justify-content: space-between; height: 100%; padding: 3px 4px;">
+                    <span style="color: #000000; font-weight: bold; line-height: 1.1; text-align: left;">${limits ? formatVal(limits.adjMin) : ''}</span>
+                    <span></span>
+                </div>
+
+                <!-- Col 3: Under RUNNING (nominal left, orange box center, runMax right) -->
+                <div style="display: grid !important; grid-template-columns: 1fr auto 1fr; height: 100%; align-items: center;">
+                    <div style="display: flex; flex-direction: column; justify-content: space-between; height: 100%; padding: 3px 4px;">
+                        <span style="color: #0000CC; font-weight: bold; line-height: 1.1; text-align: left;">${limits ? formatVal(limits.nominal) : ''}</span>
+                        <span style="color: #000000; font-weight: bold; font-size: 9.5px; line-height: 1.1; text-align: left;">nominal</span>
+                    </div>
+                    <div style="background-color: #FFC000; border-left: 1px solid #000000; border-right: 1px solid #000000; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; padding: 0 14px; min-width: 75px; box-shadow: 0 1px 2px rgba(0,0,0,0.05);">
+                        <span style="color: #000000; font-weight: bold; line-height: 1.1; font-size: 11px;">${limits ? formatVal(limits.linkBom) : ''}</span>
+                        <span style="color: #000000; font-weight: bold; font-size: 8.5px; line-height: 1.1; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 2px;">LINK BOM</span>
+                    </div>
+                    <div style="display: flex; flex-direction: column; justify-content: space-between; height: 100%; padding: 3px 4px;">
+                        <span style="color: #000000; font-weight: bold; line-height: 1.1; text-align: right;">${limits ? formatVal(limits.runMax) : ''}</span>
+                        <span></span>
+                    </div>
+                </div>
+
+                <!-- Col 4: Under ADJUST (adjMax on top right) -->
+                <div style="display: flex; flex-direction: column; justify-content: space-between; height: 100%; padding: 3px 4px;">
+                    <span style="color: #000000; font-weight: bold; line-height: 1.1; text-align: right;">${limits ? formatVal(limits.adjMax) : ''}</span>
+                    <span></span>
+                </div>
+
+                <!-- Col 5: Under STOP (stopMax on top right, max on bottom left) -->
+                <div style="display: flex; flex-direction: column; justify-content: space-between; height: 100%; padding: 3px 6px;">
+                    <span style="color: #000000; font-weight: bold; line-height: 1.1; text-align: right;">${limits ? formatVal(limits.stopMax) : ''}</span>
+                    <span style="color: #000000; font-weight: bold; font-size: 9.5px; line-height: 1.1; text-align: left;">max</span>
+                </div>
+            </div>
+        </div>
+        `;
+    }
+
+    function buildSachetRow(title, limits, isVolume = false) {
+        const unit = isVolume ? 'ML' : 'Gram';
+        return `
+        <div class="d-flex flex-column w-100 text-dark" style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;">
+            <!-- Subheader -->
+            <div class="border-top border-dark d-flex justify-content-between align-items-center position-relative" style="background-color: #EAEFE3; height: 20px; padding: 0 6px; font-size: 9px; font-weight: bold;">
+                <div style="color: #000000; width: 150px;">${title}</div>
+                <div class="position-absolute start-50 translate-middle-x d-flex align-items-center justify-content-center">
+                    ${limits ? `
+                    <span style="position: absolute; right: 100%; margin-right: 8px; color: #000000; font-weight: bold; white-space: nowrap;">LINK BOM</span>
+                    <span style="color: #000000; font-weight: bold; font-size: 11px; line-height: 1;">${limits.linkBom.toFixed(1)}</span>
+                    <span style="position: absolute; left: 100%; margin-left: 8px; color: #000000; font-weight: normal; white-space: nowrap;">${unit}</span>
+                    ` : `LINK BOM &nbsp;&nbsp;<span style="color: #000000; font-weight: 600;">&nbsp;</span>&nbsp;&nbsp; ${unit}`}
+                </div>
+                <div style="color: #000000; width: 150px; text-align: right; z-index: 10;">
+                    Syarat Legal &nbsp;&nbsp;<span style="color: #000000; font-weight: 600;">${limits ? limits.syaratLegal.toFixed(3).replace(/0$/, '') : ''}</span>
+                </div>
+            </div>
+
+            <!-- Color Bar -->
+            <div class="grid-cols-7-sachet text-center fw-bold border-top border-dark" style="height: 14px; font-size: 10px; align-items: stretch; line-height: 1; overflow: hidden;">
+                <div class="d-flex align-items-center justify-content-center h-100" style="background-color: #C00000; color: #FFFFFF;">STOP</div>
+                <div class="d-flex align-items-center justify-content-center h-100" style="background-color: #FFFF00; color: #000000; border-left: 1px solid #000000;">ADJUST</div>
+                <div class="d-flex align-items-center justify-content-center h-100" style="background-color: #00B050; color: #FFFFFF; border-left: 1px solid #000000; grid-column: span 3; letter-spacing: 0.1em;">RUNNING</div>
+                <div class="d-flex align-items-center justify-content-center h-100" style="background-color: #FFFF00; color: #000000; border-left: 1px solid #000000;">ADJUST</div>
+                <div class="d-flex align-items-center justify-content-center h-100" style="background-color: #C00000; color: #FFFFFF; border-left: 1px solid #000000;">STOP</div>
+            </div>
+
+            <!-- Data Row -->
+            <div class="grid-cols-7-sachet text-center border-top border-dark align-items-center position-relative" style="background-color: #EAEFE3; height: 35px; font-size: 11px;">
+                <div class="d-flex flex-column align-items-end justify-content-center h-100" style="padding-right: 4px;">
+                    ${limits ? `<span style="color: #0078D4; font-weight: bold; line-height: 1;">${limits.stopMin.toFixed(1)}</span>` : ''}
+                    <span style="color: #000000; font-weight: ${limits ? 'bold' : 'normal'}; font-size: ${limits ? '9.5px' : '10px'}; line-height: 1.25; margin-top: 2px;">min</span>
+                </div>
+                <div></div>
+                <div class="d-flex flex-column align-items-start justify-content-center h-100" style="padding-left: 8px;">
+                    ${limits ? `<span style="color: #0078D4; font-weight: bold; line-height: 1;">${(limits.runMin ? limits.runMin : limits.adjMin).toFixed(1)}</span>` : ''}
+                </div>
+                <div class="d-flex flex-column align-items-center justify-content-center h-100 shadow-sm" style="background-color: #FFA500; border-left: 1px solid #000000; border-right: 1px solid #000000;">
+                    ${limits ? `<span style="color: #000000; font-weight: bold; line-height: 1; margin-bottom: 2px; font-size: 11px;">${limits.nominal.toFixed(1)}</span>` : ''}
+                    <span style="color: #000000; font-weight: bold; text-transform: uppercase; line-height: 1; letter-spacing: 0.05em; font-size: 8.5px;">NOMINAL</span>
+                </div>
+                <div class="d-flex flex-column align-items-end justify-content-center h-100" style="padding-right: 8px;">
+                    ${limits ? `<span style="color: #0078D4; font-weight: bold; line-height: 1;">${(limits.runMax ? limits.runMax : limits.adjMax).toFixed(1)}</span>` : ''}
+                </div>
+                <div></div>
+                <div class="d-flex flex-column align-items-start justify-content-center h-100" style="padding-left: 4px;">
+                    ${limits ? `<span style="color: #000000; font-weight: bold; line-height: 1;">${limits.stopMax.toFixed(1)}</span>` : ''}
+                    <span style="color: #000000; font-weight: ${limits ? 'bold' : 'normal'}; font-size: ${limits ? '9.5px' : '10px'}; line-height: 1.25; margin-top: 2px;">max</span>
+                </div>
+            </div>
+        </div>
+        `;
+    }
+
+    function buildNormalHtml(limitsGram, limitsMl, isSachet) {
+        if (!isSachet) {
+            const denVal = qcFillingData.density ? parseFloat(qcFillingData.density).toFixed(3) : (limitsGram && limitsGram.nominal && limitsMl && limitsMl.nominal ? (limitsGram.nominal / limitsMl.nominal).toFixed(3) : '-');
+            return `
+            ${buildNormalRow("Berat (gram)", limitsGram)}
+            ${buildNormalRow("Volume (ml)", limitsMl)}
+            <div style="background-color: #FCE9D9; border-top: 1px solid #000000; height: 24px; font-size: 11px; font-weight: bold; padding: 0 6px; display: flex; align-items: center; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;">
+                <span style="color: #000000; width: 68px;">Density</span>
+                <span style="color: #000000; margin-right: 8px;">:</span>
+                <span style="color: #0000CC; background-color: rgba(224, 242, 254, 0.6); font-weight: bold; font-size: 11px; padding: 0.5px 6px; border: 1px solid #BFDBFE; border-radius: 0;">${denVal}</span>
+            </div>
+            `;
+        }
+
+        // Sachet Layout
+        const denVal = qcFillingData.density
+            ? parseFloat(qcFillingData.density).toFixed(3)
+            : (limitsGram && limitsGram.density != null ? limitsGram.density.toFixed(3) : '-');
+        return `
+        ${buildSachetRow("Berat : (gram)", limitsGram, false)}
+        <div class="text-white fw-bold d-flex align-items-center border-top border-dark" style="background-color: #4C1D1D; padding: 0 4px; height: 16px; font-size: 10px; line-height: 1; overflow: hidden;">
+            A.5. Volume (ML) di FLEXNET
+        </div>
+        ${buildSachetRow("Volume : (ml)", limitsMl, true)}
+        <div style="background-color: #EAEFE3; border-top: 1px solid #000000; height: 24px; font-size: 11px; font-weight: bold; padding: 0 6px; display: flex; align-items: center; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;">
+            <span style="color: #000000; width: 80px;">Density</span>
+            <span style="color: #000000; margin-right: 8px;">:</span>
+            <span style="color: #0000CC; background-color: rgba(224, 242, 254, 0.6); font-weight: bold; font-size: 11px; padding: 0.5px 6px; border: 1px solid #BFDBFE; border-radius: 0;">${denVal}</span>
+        </div>
+        `;
+    }
+
+    function renderDuoRow(title, limits, density, isTotal, volStr) {
+        const legalStr = limits && limits.syaratLegal ? limits.syaratLegal.toFixed(3).replace(/0$/, '') : '0.09';
+        const stopMinVal = limits && limits.stopMin != null ? limits.stopMin.toFixed(1) : '';
+        const adjMinVal = limits && limits.adjMin != null ? limits.adjMin.toFixed(1) : '';
+        const nominalVal = limits && limits.nominal != null ? limits.nominal.toFixed(1) : '';
+        const linkBomVal = limits && limits.linkBom != null ? limits.linkBom.toFixed(1) : '';
+        const runMaxVal = limits && limits.runMax != null ? limits.runMax.toFixed(1) : '';
+        const adjMaxVal = limits && limits.adjMax != null ? limits.adjMax.toFixed(1) : '';
+        const stopMaxVal = limits && limits.stopMax != null ? limits.stopMax.toFixed(1) : '';
+
+        return `
+        <div style="display: flex; flex-direction: column; width: 100%; color: #000000; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;">
+            <!-- Title Row -->
+            <div style="background-color: #B8CCE4; border-top: 1px solid #000000; height: 15px; display: flex; align-items: center; padding: 0 6px; font-weight: bold; font-size: 9.5px; color: #000000; flex-shrink: 0; line-height: 1; overflow: hidden;">
+                ${title}
+            </div>
+
+            <!-- Syarat Legal Row (Phase 1 & 2 only) -->
+            ${!isTotal ? `
+            <div style="display: grid !important; grid-template-columns: 14% 20% 32% 20% 14%; height: 12px; border-top: 1px solid #000000; background-color: #FFFFFF; align-items: center; font-size: 7.5px; color: #000000; flex-shrink: 0; line-height: 1; overflow: hidden;">
+                <div style="padding-left: 8px; text-align: left; font-weight: normal; line-height: 1;">. Syarat legal</div>
+                <div></div>
+                <div style="padding-left: 4px; text-align: left; font-weight: normal; line-height: 1;">${legalStr}</div>
+                <div></div>
+                <div></div>
+            </div>
+            ` : ''}
+
+            <!-- Color Bar Row -->
+            <div style="display: grid !important; grid-template-columns: 14% 20% 32% 20% 14%; text-align: center; font-size: 8px; font-weight: bold; border-top: 1px solid #000000; height: 12px; flex-shrink: 0; align-items: stretch; line-height: 1; overflow: hidden;">
+                <div style="background-color: #FF0000; color: #000000; display: flex; align-items: center; justify-content: center; height: 100%;">STOP</div>
+                <div style="background-color: #FFFF00; color: #000000; display: flex; align-items: center; justify-content: center; border-left: 1px solid #000000; height: 100%;">ADJUST</div>
+                <div style="background-color: #00AF50; color: #000000; display: flex; align-items: center; justify-content: center; border-left: 1px solid #000000; height: 100%; letter-spacing: 0.15em;">RUNNING</div>
+                <div style="background-color: #FFFF00; color: #000000; display: flex; align-items: center; justify-content: center; border-left: 1px solid #000000; height: 100%;">ADJUST</div>
+                <div style="background-color: #FF0000; color: #000000; display: flex; align-items: center; justify-content: center; border-left: 1px solid #000000; height: 100%;">STOP</div>
+            </div>
+
+            <!-- Numbers & Labels Row -->
+            <div style="display: grid !important; grid-template-columns: 14% 20% 32% 20% 14%; border-top: 1px solid #000000; background-color: #FFFFFF; align-items: start; position: relative; height: 27px; flex-shrink: 0;">
+                <!-- Col 1 (14%): stopMin on top-left, min on bottom-right -->
+                <div style="display: flex; flex-direction: column; justify-content: space-between; height: 100%; padding: 1px 6px;">
+                    <div style="text-align: left; line-height: 1;">
+                        <span style="color: #002060; font-weight: bold; font-size: 13px; line-height: 1;">${stopMinVal}</span>
+                    </div>
+                    <div style="text-align: right; line-height: 1;">
+                        <span style="color: #000000; font-weight: bold; font-size: 7.5px; line-height: 1;">min</span>
+                    </div>
+                </div>
+
+                <!-- Col 2 (20%): adjMin on left -->
+                <div style="display: flex; flex-direction: column; align-items: flex-start; padding-left: 12px; justify-content: flex-start; padding-top: 1px; height: 100%; line-height: 1;">
+                    <span style="color: #000000; font-weight: bold; font-size: 13px; line-height: 1;">${adjMinVal}</span>
+                </div>
+
+                <!-- Col 3 (32%): nominal on left, Orange Box LINK BOM in center, runMax on right -->
+                <div style="position: relative; display: flex; justify-content: space-between; align-items: flex-start; height: 100%; padding: 1px 6px;">
+                    <div style="display: flex; flex-direction: column; align-items: center; justify-content: flex-start; min-width: 36px; line-height: 1;">
+                        <span style="color: #002060; font-weight: bold; font-size: 13px; line-height: 1;">${nominalVal}</span>
+                        <span style="color: #000000; font-weight: bold; font-size: 7.5px; line-height: 1; margin-top: 1.5px;">nominal</span>
+                    </div>
+
+                    <div style="background-color: #FFC000; border-left: 1px solid #000000; border-right: 1px solid #000000; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 6px; min-width: 52px; box-shadow: 0 1px 2px rgba(0,0,0,0.1); position: absolute; left: 50%; transform: translateX(-50%); top: 0; height: 100%; z-index: 10;">
+                        <span style="color: #000000; font-weight: bold; font-size: 13px; line-height: 1;">${linkBomVal}</span>
+                        <span style="color: #000000; font-weight: normal; font-size: 6.5px; line-height: 1; white-space: nowrap; margin-top: 1px;">LINK BOM</span>
+                    </div>
+
+                    <div style="display: flex; flex-direction: column; align-items: center; justify-content: flex-start; min-width: 36px; line-height: 1;">
+                        <span style="color: #000000; font-weight: bold; font-size: 13px; line-height: 1;">${runMaxVal}</span>
+                    </div>
+                </div>
+
+                <!-- Col 4 (20%): adjMax on right -->
+                <div style="display: flex; flex-direction: column; align-items: flex-end; padding-right: 12px; justify-content: flex-start; padding-top: 1px; height: 100%; line-height: 1;">
+                    <span style="color: #000000; font-weight: bold; font-size: 13px; line-height: 1;">${adjMaxVal}</span>
+                </div>
+
+                <!-- Col 5 (14%): stopMax on top-right, max & 2/3 on left -->
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; height: 100%; padding: 1px 4px; position: relative;">
+                    <div style="display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; height: 100%; line-height: 1;">
+                        <span style="color: #000000; font-weight: bold; font-size: 7.5px; line-height: 1;">max</span>
+                        ${!isTotal ? '<span style="color: #000000; font-weight: bold; font-size: 7px; line-height: 1; margin-top: 1px;">2/3</span>' : ''}
+                    </div>
+
+                    <div style="display: flex; flex-direction: column; align-items: flex-end; justify-content: flex-start; height: 100%; line-height: 1;">
+                        <span style="color: #000000; font-weight: bold; font-size: 13px; line-height: 1;">${stopMaxVal}</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Density & Volume Row (Phase 1 & 2 only) -->
+            ${!isTotal ? `
+            <div style="display: grid !important; grid-template-columns: 14% 20% 32% 20% 14%; height: 13px; background-color: #FFFFFF; align-items: center; font-size: 8px; font-weight: bold; color: #000000; border-top: 1px solid transparent; flex-shrink: 0; line-height: 1;">
+                <div style="grid-column: span 2; padding-left: 8px; display: flex; align-items: center; line-height: 1;">
+                    <span>Density &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; : &nbsp;&nbsp;</span>
+                    <span style="color: #002060; font-weight: bold; font-size: 9.5px; line-height: 1;">${density}</span>
+                </div>
+                <div></div>
+                <div></div>
+                <div style="text-align: right; padding-right: 4px; line-height: 1;">
+                    ${volStr ? `<span style="color: #C00000; font-weight: bold; font-size: 8.5px; line-height: 1;">${volStr}</span>` : ''}
+                </div>
+            </div>
+            ` : ''}
+        </div>
+        `;
+    }
+
+    function buildDuoHtml(phase1, phase2, total) {
+        const d1Str = (parseFloat(qcFillingData.denPhase1) || 1).toFixed(3);
+        const d2Str = (parseFloat(qcFillingData.denPhase2) || 1).toFixed(3);
+        const v1 = parseFloat(qcFillingData.volPhase1) || 0;
+        const v2 = parseFloat(qcFillingData.volPhase2) || 0;
+
+        const titleP1 = getPhaseTitle(0, 'PHASE 1');
+        const titleP2 = getPhaseTitle(1, 'PHASE 2');
+        const short0 = getShortPhaseName(0);
+        const short1 = getShortPhaseName(1);
+
+        return `
+        ${renderDuoRow(titleP1, phase1 ? phase1.limitsGram : null, d1Str, false, v1 > 0 ? v1.toFixed(1) : undefined)}
+        ${renderDuoRow(titleP2, phase2 ? phase2.limitsGram : null, d2Str, false, v2 > 0 ? v2.toFixed(1) : undefined)}
+        ${renderDuoRow(`BERAT TOTAL (PHASE ${short0} + ${short1})`, total ? total.limitsGram : null, '', true)}
+        `;
+    }
+
+    function renderBiphaseRow(title, limits, pctStr, title2, density, isTotal) {
+        const l = limits || {};
+        const rowTitle = typeof isTotal === 'string' ? isTotal : "Berat: (gram)";
+        const stopMinVal = l.stopMin != null ? l.stopMin.toFixed(1) : '';
+        const adjMinVal = l.adjMin != null ? l.adjMin.toFixed(1) : '';
+        const nominalVal = l.nominal != null ? l.nominal.toFixed(1) : '';
+        const linkBomVal = l.linkBom != null ? l.linkBom.toFixed(1) : '';
+        const runMaxVal = l.runMax != null ? l.runMax.toFixed(1) : '';
+        const adjMaxVal = l.adjMax != null ? l.adjMax.toFixed(1) : '';
+        const stopMaxVal = l.stopMax != null ? l.stopMax.toFixed(1) : '';
+
+        return `
+        <div style="display: flex; flex-direction: column; width: 100%; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;">
+            <div style="background-color: #F8F9FA; border-top: 1px solid #000000; height: 16px; display: flex; align-items: center; padding: 0 4px; font-size: 8.5px; color: #000000; line-height: 1; overflow: hidden;">
+                <span style="width: 90px; font-weight: 600;">${rowTitle}</span>
+                <span style="width: 50px; text-align: left; font-weight: normal;">${pctStr}</span>
+                <span style="flex: 1; text-align: center; font-weight: bold;">${title}</span>
+                <span style="width: 150px; text-align: right; font-weight: bold;">${title2} <span style="color: #0078D4; font-weight: bold; margin-left: 4px;">${density}</span></span>
+            </div>
+            <div style="display: grid !important; grid-template-columns: repeat(5, 1fr); text-align: center; font-size: 8.5px; font-weight: bold; border-top: 1px solid #000000; height: 14px; align-items: stretch; line-height: 1; overflow: hidden;">
+                <div style="background-color: #C00000; color: #FFFFFF; display: flex; align-items: center; justify-content: center; height: 100%;">STOP</div>
+                <div style="background-color: #FFFF00; color: #000000; display: flex; align-items: center; justify-content: center; border-left: 1px solid #000000; height: 100%;">ADJUST</div>
+                <div style="background-color: #00B050; color: #FFFFFF; display: flex; align-items: center; justify-content: center; border-left: 1px solid #000000; height: 100%; letter-spacing: 0.15em;">RUNNING</div>
+                <div style="background-color: #FFFF00; color: #000000; display: flex; align-items: center; justify-content: center; border-left: 1px solid #000000; height: 100%;">ADJUST</div>
+                <div style="background-color: #C00000; color: #FFFFFF; display: flex; align-items: center; justify-content: center; border-left: 1px solid #000000; height: 100%;">STOP</div>
+            </div>
+            <div style="display: grid !important; grid-template-columns: repeat(5, 1fr); text-align: center; background-color: #FFFFFF; border-top: 1px solid #000000; height: 28px; position: relative; align-items: center;">
+                <div style="position: relative; display: flex; align-items: center; justify-content: flex-start; height: 100%; width: 100%;">
+                    <div style="display: flex; flex-direction: column; align-items: flex-start; font-weight: bold; margin-left: 4px; position: relative; z-index: 20;">
+                        <span style="color: #003366; line-height: 1; font-size: 9.5px;">${stopMinVal}</span>
+                        <span style="color: #000000; font-weight: normal; line-height: 1; margin-left: 10px; font-size: 6.5px;">min</span>
+                    </div>
+                    <div style="position: absolute; right: 0; transform: translateX(50%); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 20;">
+                        <span style="color: #003366; font-weight: bold; line-height: 1; font-size: 9.5px; background-color: #FFFFFF; padding: 0 2px;">${adjMinVal}</span>
+                    </div>
+                </div>
+                <div style="position: relative; display: flex; align-items: center; justify-content: flex-start; height: 100%; width: 100%;">
+                    <div style="position: absolute; right: 0; transform: translateX(50%); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 20;">
+                        <span style="color: #003366; font-weight: bold; line-height: 1; font-size: 9.5px; background-color: #FFFFFF; padding: 0 2px;">${nominalVal}</span>
+                        <span style="color: #000000; font-weight: normal; font-size: 6.5px; line-height: 1; background-color: #FFFFFF; padding: 0 2px;">nominal</span>
+                    </div>
+                </div>
+                <div style="position: relative; display: flex; align-items: center; justify-content: center; height: 100%; width: 100%;">
+                    <div style="background-color: #FFC000; border-left: 1px solid #000000; border-right: 1px solid #000000; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 40px; height: 100%; z-index: 10;">
+                        <span style="color: #000000; font-weight: normal; font-size: 9.5px; line-height: 1; margin-top: 1px; margin-bottom: 1px;">${linkBomVal}</span>
+                        <span style="color: #555555; font-weight: normal; font-size: 6.5px; line-height: 1;">LINK BOM</span>
+                    </div>
+                    <div style="position: absolute; right: 0; transform: translateX(50%); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 20;">
+                        <span style="color: #000000; font-weight: normal; line-height: 1; font-size: 9.5px; background-color: #FFFFFF; padding: 0 2px;">${runMaxVal}</span>
+                    </div>
+                </div>
+                <div style="position: relative; display: flex; align-items: center; justify-content: flex-start; height: 100%; width: 100%;">
+                    <div style="position: absolute; right: 0; transform: translateX(50%); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 20;">
+                        <span style="color: #000000; font-weight: normal; line-height: 1; font-size: 9.5px; background-color: #FFFFFF; padding: 0 2px;">${adjMaxVal}</span>
+                        <span style="color: #000000; font-weight: bold; font-size: 6.5px; line-height: 1; background-color: #FFFFFF; padding: 0 2px; margin-top: 1px;">max</span>
+                    </div>
+                </div>
+                <div style="position: relative; display: flex; align-items: center; justify-content: flex-end; height: 100%; width: 100%; padding-right: 4px;">
+                    <div style="display: flex; flex-direction: column; align-items: flex-end; font-weight: normal; position: relative; z-index: 20;">
+                        <span style="color: #000000; line-height: 1; font-size: 9.5px;">${stopMaxVal}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        `;
+    }
+
+    function renderBiphaseVolRow(title, limits, density, pctStr, title2) {
+        const l = limits || {};
+        const stopMinVal = l.stopMin != null ? l.stopMin.toFixed(1) : '';
+        const adjMinVal = l.adjMin != null ? l.adjMin.toFixed(1) : '';
+        const nominalVal = l.nominal != null ? l.nominal.toFixed(1) : '';
+        const linkBomVal = l.linkBom != null ? l.linkBom.toFixed(1) : '';
+        const runMaxVal = l.runMax != null ? l.runMax.toFixed(1) : '';
+        const adjMaxVal = l.adjMax != null ? l.adjMax.toFixed(1) : '';
+        const stopMaxVal = l.stopMax != null ? l.stopMax.toFixed(1) : '';
+
+        return `
+        <div style="display: flex; flex-direction: column; width: 100%; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;">
+            <div style="background-color: #F8F9FA; border-top: 1px solid #000000; height: 16px; display: flex; align-items: center; padding: 0 4px; font-size: 10px; color: #000000; line-height: 1; overflow: hidden;">
+                <span style="width: 90px; font-weight: 600;">${title2}</span>
+                <span style="width: 50px; text-align: left; font-weight: normal;"></span>
+                <span style="flex: 1; text-align: center; font-weight: bold;">${title}</span>
+                <span style="width: 150px; text-align: right; font-weight: bold;">${density} &nbsp;&nbsp; <span style="color: #0078D4; font-weight: bold; margin-left: 4px;">${pctStr}</span></span>
+            </div>
+            <div style="display: grid !important; grid-template-columns: repeat(5, 1fr); text-align: center; font-size: 10px; font-weight: bold; border-top: 1px solid #000000; height: 14px; align-items: stretch; line-height: 1; overflow: hidden;">
+                <div style="background-color: #C00000; color: #FFFFFF; display: flex; align-items: center; justify-content: center; height: 100%;">STOP</div>
+                <div style="background-color: #FFFF00; color: #000000; display: flex; align-items: center; justify-content: center; border-left: 1px solid #000000; height: 100%;">ADJUST</div>
+                <div style="background-color: #00B050; color: #FFFFFF; display: flex; align-items: center; justify-content: center; border-left: 1px solid #000000; height: 100%; letter-spacing: 0.15em;">RUNNING</div>
+                <div style="background-color: #FFFF00; color: #000000; display: flex; align-items: center; justify-content: center; border-left: 1px solid #000000; height: 100%;">ADJUST</div>
+                <div style="background-color: #C00000; color: #FFFFFF; display: flex; align-items: center; justify-content: center; border-left: 1px solid #000000; height: 100%;">STOP</div>
+            </div>
+            <div style="display: grid !important; grid-template-columns: repeat(5, 1fr); text-align: center; background-color: #FFFFFF; border-top: 1px solid #000000; height: 28px; position: relative; align-items: center;">
+                <div style="position: relative; display: flex; align-items: center; justify-content: flex-start; height: 100%; width: 100%;">
+                    <div style="display: flex; flex-direction: column; align-items: flex-start; font-weight: bold; margin-left: 4px; position: relative; z-index: 20;">
+                        <span style="color: #003366; line-height: 1; font-size: 11px;">${stopMinVal}</span>
+                        <span style="color: #000000; font-weight: normal; line-height: 1; margin-left: 10px; font-size: 8px;">min</span>
+                    </div>
+                    <div style="position: absolute; right: 0; transform: translateX(50%); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 20;">
+                        <span style="color: #003366; font-weight: bold; line-height: 1; font-size: 11px; background-color: #FFFFFF; padding: 0 2px;">${adjMinVal}</span>
+                    </div>
+                </div>
+                <div style="position: relative; display: flex; align-items: center; justify-content: flex-start; height: 100%; width: 100%;">
+                    <div style="position: absolute; right: 0; transform: translateX(50%); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 20;">
+                        <span style="color: #003366; font-weight: bold; line-height: 1; font-size: 11px; background-color: #FFFFFF; padding: 0 2px;">${nominalVal}</span>
+                        <span style="color: #000000; font-weight: normal; font-size: 8px; line-height: 1; background-color: #FFFFFF; padding: 0 2px;">nominal</span>
+                    </div>
+                </div>
+                <div style="position: relative; display: flex; align-items: center; justify-content: center; height: 100%; width: 100%;">
+                    <div style="background-color: #FFC000; border-left: 1px solid #000000; border-right: 1px solid #000000; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 40px; height: 100%; z-index: 10;">
+                        <span style="color: #000000; font-weight: normal; font-size: 10.5px; line-height: 1; margin-top: 1px; margin-bottom: 1px;">${linkBomVal}</span>
+                        <span style="color: #555555; font-weight: normal; font-size: 7px; line-height: 1;">LINK BOM</span>
+                    </div>
+                    <div style="position: absolute; right: 0; transform: translateX(50%); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 20;">
+                        <span style="color: #000000; font-weight: normal; line-height: 1; font-size: 10.5px; background-color: #FFFFFF; padding: 0 2px;">${runMaxVal}</span>
+                    </div>
+                </div>
+                <div style="position: relative; display: flex; align-items: center; justify-content: flex-start; height: 100%; width: 100%;">
+                    <div style="position: absolute; right: 0; transform: translateX(50%); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 20;">
+                        <span style="color: #000000; font-weight: normal; line-height: 1; font-size: 10.5px; background-color: #FFFFFF; padding: 0 2px;">${adjMaxVal}</span>
+                        <span style="color: #000000; font-weight: bold; font-size: 8px; line-height: 1; background-color: #FFFFFF; padding: 0 2px; margin-top: 1px;">max</span>
+                    </div>
+                </div>
+                <div style="position: relative; display: flex; align-items: center; justify-content: flex-end; height: 100%; width: 100%; padding-right: 4px;">
+                    <div style="display: flex; flex-direction: column; align-items: flex-end; font-weight: normal; position: relative; z-index: 20;">
+                        <span style="color: #000000; line-height: 1; font-size: 10.5px;">${stopMaxVal}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        `;
+    }
+
+    function buildBiphaseHtml(phase1, phase2, total) {
+        const d1Str = (parseFloat(qcFillingData.denPhase1) || 1).toFixed(3);
+        const d2Str = (parseFloat(qcFillingData.denPhase2) || 1).toFixed(3);
+        const v1 = parseFloat(qcFillingData.volPhase1) || 0;
+        const v2 = parseFloat(qcFillingData.volPhase2) || 0;
+        const vTot = v1 + v2;
+        const totDenStr = (vTot > 0 ? ((v1 * parseFloat(qcFillingData.denPhase1 || 0) + v2 * parseFloat(qcFillingData.denPhase2 || 0)) / vTot) : 1).toFixed(3);
+
+        return `
+        ${renderBiphaseRow("OIL", phase1 ? phase1.limitsGram : null, phase1 && phase1.limitsGram ? phase1.limitsGram.syaratLegal.toFixed(3) : '', "Density Oil :", d1Str, "Berat: (gram)")}
+        ${renderBiphaseRow("AQUEOUS", phase2 ? phase2.limitsGram : null, phase2 && phase2.limitsGram ? phase2.limitsGram.syaratLegal.toFixed(3) : '', "Density Water  :", d2Str, "Berat: (gram)")}
+        ${renderBiphaseRow("BiPhase", total ? total.limitsGram : null, total && total.limitsGram ? total.limitsGram.syaratLegal.toFixed(3) : '', "Density BiPhase :", totDenStr, "Berat: (gram)")}
+        <div class="text-white px-2 fw-bold d-flex align-items-center border-top border-dark" style="background-color: #4C1D1D; height: 16px; font-size: 10px; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1; overflow: hidden;">
+            A.5. Volume
+        </div>
+        ${renderBiphaseVolRow("OIL", phase1 ? phase1.limitsMl : null, "Phase Oil", "15%", "Volume : (ml)")}
+        ${renderBiphaseVolRow("AQUEOUS", phase2 ? phase2.limitsMl : null, "Phase Aqueous", "85%", "Volume : (ml)")}
+        ${renderBiphaseVolRow("BiPhase", total ? total.limitsMl : null, "BiPhase", "100%", "Volume : (ml)")}
+        `;
+    }
+
+    function renderLipEyeBeratBlock(headerText, titleLeft, syaratLegal, density, limits, volText, pctText, midText, statError) {
+        const l = limits || {};
+        const stopMinVal = l.stopMin != null ? l.stopMin.toFixed(1) : '';
+        const adjMinVal = l.adjMin != null ? l.adjMin.toFixed(1) : '';
+        const nominalVal = l.nominal != null ? l.nominal.toFixed(1) : '';
+        const linkBomVal = l.linkBom != null ? l.linkBom.toFixed(1) : '';
+        const runMaxVal = l.runMax != null ? l.runMax.toFixed(1) : '';
+        const adjMaxVal = l.adjMax != null ? l.adjMax.toFixed(1) : '';
+        const stopMaxVal = l.stopMax != null ? l.stopMax.toFixed(1) : '';
+
+        return `
+        <div style="display: flex; flex-direction: column; width: 100%; color: #000000; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;">
+            <!-- Header Row -->
+            <div style="background-color: #C0504D; color: #FFFFFF; font-weight: bold; padding: 1px 6px; font-size: 9.5px; border-top: 1px solid #000000; display: flex; align-items: center; justify-content: space-between; height: 18px; line-height: 1; overflow: hidden;">
+                <span>${headerText}</span>
+                ${headerText.includes('A.4.') && !headerText.includes('A.4.1') ? `
+                <div class="d-flex align-items-center gap-1 print-hidden">
+                    <button type="button" class="btn btn-sm text-white fw-bold shadow-sm" style="background-color: #1E3A8A; font-size: 7.5px; padding: 0.5px 6px; border-radius: 2px; height: 15px;" onclick="handleA4AddDataClick()" title="Edit / Masukkan Data QC Filling Lip Eye">
+                        <i class="bi bi-plus-lg me-1" style="font-size: 8px;"></i> DATA QC UP
+                    </button>
+                    <button type="button" class="btn btn-sm d-flex align-items-center text-dark fw-bold border-0 shadow-sm" style="background-color: #FFE082; color: #3E2723; font-size: 7.5px; padding: 0.5px 6px; border-radius: 2px; height: 15px;" onclick="openCalculationModal()" title="Klik untuk melihat rumus & rincian perhitungan A.4">
+                        <i class="bi bi-info-circle-fill me-1" style="font-size: 8.5px;"></i> Rincian Perhitungan
+                    </button>
+                </div>
+                ` : ''}
+            </div>
+
+            <!-- Subheader Row: 5 columns aligned with color bar -->
+            <div style="display: grid !important; grid-template-columns: 20% 19.5% 26% 14.5% 20%; background-color: #FAEAD6; height: 15px; align-items: center; font-size: 8.5px; border-top: 1px solid #000000; line-height: 1; overflow: hidden;">
+                <div style="text-align: left; padding-left: 4px; font-weight: bold; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${titleLeft}</div>
+                <div style="text-align: right; padding-right: 4px; font-weight: bold;">Syarat legal :</div>
+                <div style="text-align: left; padding-left: 4px; font-weight: bold;">${syaratLegal}</div>
+                <div style="text-align: right; padding-right: 4px; font-weight: bold;">density :</div>
+                <div style="text-align: left; padding-left: 8px; font-weight: bold;">${density}</div>
+            </div>
+
+            <!-- Color Bar Row -->
+            <div style="display: grid !important; grid-template-columns: 20% 19.5% 26% 14.5% 20%; text-align: center; font-size: 8px; font-weight: bold; border-top: 1px solid #000000; height: 13px; align-items: stretch; line-height: 1; overflow: hidden;">
+                <div style="background-color: #FF0000; color: #000000; height: 100%; display: flex; align-items: center; justify-content: center;">STOP</div>
+                <div style="background-color: #FFFF00; color: #000000; border-left: 1px solid #000000; height: 100%; display: flex; align-items: center; justify-content: center;">ADJUST</div>
+                <div style="background-color: #00AF50; color: #000000; border-left: 1px solid #000000; height: 100%; display: flex; align-items: center; justify-content: center; letter-spacing: 0.15em;">RUNNING</div>
+                <div style="background-color: #FFFF00; color: #000000; border-left: 1px solid #000000; height: 100%; display: flex; align-items: center; justify-content: center;">ADJUST</div>
+                <div style="background-color: #FF0000; color: #000000; border-left: 1px solid #000000; height: 100%; display: flex; align-items: center; justify-content: center;">STOP</div>
+            </div>
+
+            <!-- Numbers & Labels Row -->
+            <div style="display: grid !important; grid-template-columns: 20% 19.5% 26% 14.5% 20%; background-color: #FAEAD6; border-top: 1px solid #000000; padding-top: 1px; padding-bottom: 2px; align-items: start; font-size: 9px; position: relative;">
+                <!-- Col 1: stopMin (blue bold right), min (black bold right) -->
+                <div style="display: flex; flex-direction: column; align-items: flex-end; padding-right: 8px; justify-content: flex-start;">
+                    <span style="color: #002060; font-weight: bold;">${stopMinVal}</span>
+                    <span style="color: #000000; font-weight: bold; font-size: 8px; margin-top: -1px;">min</span>
+                </div>
+
+                <!-- Col 2: adjMin (black bold left) -->
+                <div style="display: flex; flex-direction: column; align-items: flex-start; padding-left: 24px; justify-content: flex-start;">
+                    <span style="color: #000000; font-weight: bold;">${adjMinVal}</span>
+                </div>
+
+                <!-- Col 3: nominal (blue bold left) + nominal label, orange box LINK BOM (center), runMax (black bold right) -->
+                <div style="position: relative; display: flex; justify-content: space-between; align-items: flex-start; height: 100%; padding: 0 4px;">
+                    <div style="display: flex; flex-direction: column; align-items: center; justify-content: flex-start; min-width: 36px;">
+                        <span style="color: #002060; font-weight: bold;">${nominalVal}</span>
+                        <span style="color: #000000; font-weight: bold; font-size: 8px; margin-top: -1px;">nominal</span>
+                    </div>
+
+                    <div style="background-color: #FFC000; border: 1px solid #000000; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0.5px 6px; min-width: 54px; box-shadow: 0 1px 2px rgba(0,0,0,0.1);">
+                        <span style="color: #000000; font-weight: bold; font-size: 9px; line-height: 1.1;">${linkBomVal}</span>
+                        <span style="color: #000000; font-weight: bold; font-size: 7.5px; line-height: 1.1; white-space: nowrap;">LINK BOM</span>
+                    </div>
+
+                    <div style="display: flex; flex-direction: column; align-items: center; justify-content: flex-start; min-width: 36px;">
+                        <span style="color: #000000; font-weight: bold;">${runMaxVal}</span>
+                    </div>
+                </div>
+
+                <!-- Col 4: adjMax (black bold right) -->
+                <div style="display: flex; flex-direction: column; align-items: flex-end; padding-right: 24px; justify-content: flex-start;">
+                    <span style="color: #000000; font-weight: bold;">${adjMaxVal}</span>
+                </div>
+
+                <!-- Col 5: stopMax (black bold left), max (black bold left) -->
+                <div style="display: flex; flex-direction: column; align-items: flex-start; padding-left: 8px; justify-content: flex-start;">
+                    <span style="color: #000000; font-weight: bold;">${stopMaxVal}</span>
+                    <span style="color: #000000; font-weight: bold; font-size: 8px; margin-top: -1px;">max</span>
+                </div>
+            </div>
+
+            <!-- Info Row: 5 columns aligned with color bar -->
+            <div style="display: grid !important; grid-template-columns: 20% 19.5% 26% 14.5% 20%; background-color: #FAEAD6; padding-bottom: 2px; align-items: center; font-size: 8.5px; font-weight: bold;">
+                <div style="text-align: right; padding-right: 8px; font-weight: bold;">Vol :</div>
+                <div style="text-align: center; font-weight: bold;">${volText}</div>
+                <div style="position: relative; display: flex; justify-content: space-between; align-items: center; padding: 0 4px; font-weight: bold;">
+                    <span style="text-align: center; min-width: 36px;">${pctText}</span>
+                    <span style="position: absolute; left: 50%; transform: translateX(-50%);">${midText}</span>
+                    <span style="min-width: 36px;"></span>
+                </div>
+                <div style="text-align: right; padding-right: 4px; font-weight: bold;">stat error :</div>
+                <div style="text-align: left; padding-left: 8px; font-weight: bold;">${statError}</div>
+            </div>
+        </div>
+        `;
+    }
+
+    function renderLipEyeVolumeBlock(headerText, limits, isLast = false) {
+        const l = limits || {};
+        const stopMinVal = l.stopMin != null ? l.stopMin.toFixed(1) : '';
+        const adjMinVal = l.adjMin != null ? l.adjMin.toFixed(1) : '';
+        const nominalVal = l.nominal != null ? l.nominal.toFixed(1) : '';
+        const linkBomVal = l.linkBom != null ? l.linkBom.toFixed(1) : '';
+        const runMaxVal = l.runMax != null ? l.runMax.toFixed(1) : '';
+        const adjMaxVal = l.adjMax != null ? l.adjMax.toFixed(1) : '';
+        const stopMaxVal = l.stopMax != null ? l.stopMax.toFixed(1) : '';
+
+        const parts = headerText.split('>>');
+        const mainTitle = parts[0] ? parts[0].trim() : headerText;
+        const refTitle = parts[1] ? parts[1].trim() : '';
+
+        return `
+        <div style="display: flex; flex-direction: column; width: 100%; color: #000000; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;">
+            <!-- Header Row -->
+            <div style="background-color: #C0504D; color: #FFFFFF; font-weight: bold; padding: 1px 6px; font-size: 9.5px; border-top: 1px solid #000000; display: flex; align-items: center; height: 18px; line-height: 1; overflow: hidden;">
+                <span>${mainTitle}</span>
+                ${refTitle ? `<span style="margin-left: 20px; font-weight: bold; font-size: 9px; color: #FFFFFF;">&gt;&gt; ${refTitle}</span>` : ''}
+            </div>
+
+            <!-- Blank Cream Row -->
+            <div style="background-color: #FAEAD6; height: 15px; border-top: 1px solid #000000;"></div>
+
+            <!-- Color Bar Row -->
+            <div style="display: grid !important; grid-template-columns: 20% 19.5% 26% 14.5% 20%; text-align: center; font-size: 8px; font-weight: bold; border-top: 1px solid #000000; height: 13px; align-items: stretch; line-height: 1; overflow: hidden;">
+                <div style="background-color: #FF0000; color: #000000; height: 100%; display: flex; align-items: center; justify-content: center;">STOP</div>
+                <div style="background-color: #FFFF00; color: #000000; border-left: 1px solid #000000; height: 100%; display: flex; align-items: center; justify-content: center;">ADJUST</div>
+                <div style="background-color: #00AF50; color: #000000; border-left: 1px solid #000000; height: 100%; display: flex; align-items: center; justify-content: center; letter-spacing: 0.15em;">RUNNING</div>
+                <div style="background-color: #FFFF00; color: #000000; border-left: 1px solid #000000; height: 100%; display: flex; align-items: center; justify-content: center;">ADJUST</div>
+                <div style="background-color: #FF0000; color: #000000; border-left: 1px solid #000000; height: 100%; display: flex; align-items: center; justify-content: center;">STOP</div>
+            </div>
+
+            <!-- Numbers & Labels Row -->
+            <div style="display: grid !important; grid-template-columns: 20% 19.5% 26% 14.5% 20%; background-color: #FAEAD6; border-top: 1px solid #000000; padding-top: 1px; padding-bottom: 4px; align-items: start; font-size: 9px; position: relative;">
+                <!-- Col 1: stopMin (blue bold right), min (black bold right) -->
+                <div style="display: flex; flex-direction: column; align-items: flex-end; padding-right: 8px; justify-content: flex-start;">
+                    <span style="color: #002060; font-weight: bold;">${stopMinVal}</span>
+                    <span style="color: #000000; font-weight: bold; font-size: 8px; margin-top: -1px;">min</span>
+                </div>
+
+                <!-- Col 2: adjMin (black bold left) -->
+                <div style="display: flex; flex-direction: column; align-items: flex-start; padding-left: 24px; justify-content: flex-start;">
+                    <span style="color: #000000; font-weight: bold;">${adjMinVal}</span>
+                </div>
+
+                <!-- Col 3: nominal (blue bold left) + nominal label, orange box LINK BOM (center), runMax (black bold right) -->
+                <div style="position: relative; display: flex; justify-content: space-between; align-items: flex-start; height: 100%; padding: 0 4px;">
+                    <div style="display: flex; flex-direction: column; align-items: center; justify-content: flex-start; min-width: 36px;">
+                        <span style="color: #002060; font-weight: bold;">${nominalVal}</span>
+                        <span style="color: #000000; font-weight: bold; font-size: 8px; margin-top: -1px;">nominal</span>
+                    </div>
+
+                    <div style="background-color: #FFC000; border: 1px solid #000000; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0.5px 6px; min-width: 54px; box-shadow: 0 1px 2px rgba(0,0,0,0.1);">
+                        <span style="color: #000000; font-weight: bold; font-size: 9px; line-height: 1.1;">${linkBomVal}</span>
+                        <span style="color: #000000; font-weight: bold; font-size: 7.5px; line-height: 1.1; white-space: nowrap;">LINK BOM</span>
+                    </div>
+
+                    <div style="display: flex; flex-direction: column; align-items: center; justify-content: flex-start; min-width: 36px;">
+                        <span style="color: #000000; font-weight: bold;">${runMaxVal}</span>
+                    </div>
+                </div>
+
+                <!-- Col 4: adjMax (black bold right) -->
+                <div style="display: flex; flex-direction: column; align-items: flex-end; padding-right: 24px; justify-content: flex-start;">
+                    <span style="color: #000000; font-weight: bold;">${adjMaxVal}</span>
+                </div>
+
+                <!-- Col 5: stopMax (black bold left), max (black bold left) -->
+                <div style="display: flex; flex-direction: column; align-items: flex-start; padding-left: 8px; justify-content: flex-start;">
+                    <span style="color: #000000; font-weight: bold;">${stopMaxVal}</span>
+                    <span style="color: #000000; font-weight: bold; font-size: 8px; margin-top: -1px;">max</span>
+                </div>
+            </div>
+        </div>
+        `;
+    }
+
+    function buildLipEyeHtml(phase1, phase2, total) {
+        const d1Str = (parseFloat(qcFillingData.denPhase1) || 1).toFixed(3);
+        const d2Str = (parseFloat(qcFillingData.denPhase2) || 1).toFixed(3);
+        const v1 = parseFloat(qcFillingData.volPhase1) || 0;
+        const v2 = parseFloat(qcFillingData.volPhase2) || 0;
+        const vTot = v1 + v2;
+        const totDenStr = (vTot > 0 ? ((v1 * parseFloat(qcFillingData.denPhase1 || 0) + v2 * parseFloat(qcFillingData.denPhase2 || 0)) / vTot) : 1).toFixed(3);
+
+        const fmtSyarat = (val) => val == null ? '' : (val < 1 ? val.toFixed(3) : val.toString());
+
+        return `
+        ${renderLipEyeBeratBlock("A.4. Berat (OILY)", "Berat filling oily phase", fmtSyarat(phase1?.limitsGram?.syaratLegal), d1Str, phase1?.limitsGram, vTot.toFixed(0), vTot > 0 ? (v1 / vTot * 100).toFixed(0) + "%" : "0%", v1.toFixed(1), getStatisticalError(v1).toFixed(3))}
+        ${renderLipEyeBeratBlock("A.4.1 Berat ( AQUA)", "Berat filling aqua phase", fmtSyarat(phase2?.limitsGram?.syaratLegal), d2Str, phase2?.limitsGram, vTot.toFixed(0), vTot > 0 ? (v2 / vTot * 100).toFixed(0) + "%" : "0%", v2.toFixed(1), getStatisticalError(v2).toFixed(3))}
+        ${renderLipEyeBeratBlock("A.5. Berat Total", "Berat filling Total", fmtSyarat(total?.limitsGram?.syaratLegal), totDenStr, total?.limitsGram, vTot.toFixed(0), "100%", vTot.toFixed(1), getStatisticalError(vTot).toFixed(3))}
+        ${renderLipEyeVolumeBlock("A.6. Volume OILY (ML)    >> REFERENSI di FLEXNET", phase1?.limitsMl)}
+        ${renderLipEyeVolumeBlock("A.6.1 Volume AQUA (ML)    >> REFERENSI di FLEXNET", phase2?.limitsMl)}
+        ${renderLipEyeVolumeBlock("A.7. Volume Total (ML)    >> REFERENSI di FLEXNET", total?.limitsMl, true)}
+        `;
+    }
+
+    function renderToleranceBars() {
+        const isSachet = upFormData.lineType === 'SACHET LINE';
+        const hdrBar = document.getElementById('secA4HeaderBar');
+        const hdrTitle = document.getElementById('a4HeaderTitle');
+        const btnQcUp = document.getElementById('btnQcUpHeader');
+        const content = document.getElementById('secA4Content');
+        const secVolBar = document.getElementById('secVolumeFgBar');
+        const volText = qcFillingData.volumeFg || (currentQcResult && currentQcResult.limitsMl ? currentQcResult.limitsMl.nominal : '');
+        document.getElementById('viewVolumeFgText').innerText = volText;
+
+        const flaCount = getFlaCount(currentDoc ? currentDoc.noFla : '');
+        const currentTemplate = qcFillingData.templateIm || (currentQcResult ? currentQcResult.type : (flaCount > 1 ? 'Duo' : 'Normal'));
+        const isLipEyeMode = (currentQcResult && (currentQcResult.type === 'LipEye' || currentQcResult.type === 'LIP EYE MAKE UP REMOVER')) || ['LipEye', 'LIP EYE MAKE UP REMOVER'].includes(currentTemplate);
+        const isMultiPhase = ['Duo', 'Biphase', 'LipEye', 'LIP EYE MAKE UP REMOVER'].includes(currentTemplate) || (flaCount > 1);
+
+        renderAppearanceLayout(isLipEyeMode);
+
+        if (secVolBar) {
+            secVolBar.style.setProperty('display', isMultiPhase ? 'none' : 'flex', 'important');
+        }
+
+        // Tampilkan hdrBar secara default
+        if (hdrBar) {
+            hdrBar.style.setProperty('display', 'flex', 'important');
+        }
+
+        if (!currentQcResult) {
+            if (currentTemplate === 'Duo' || (isMultiPhase && !['Biphase', 'LipEye', 'LIP EYE MAKE UP REMOVER'].includes(currentTemplate))) {
+                hdrBar.style.backgroundColor = '#F79646';
+                hdrTitle.innerText = 'A.4. Berat';
+                if (btnQcUp) btnQcUp.style.setProperty('display', 'inline-flex', 'important');
+                content.innerHTML = buildDuoHtml(null, null, null);
+            } else if (currentTemplate === 'Biphase') {
+                hdrBar.style.backgroundColor = '#4C1D1D';
+                hdrTitle.innerText = 'A.4. Berat';
+                if (btnQcUp) btnQcUp.style.setProperty('display', 'inline-flex', 'important');
+                content.innerHTML = buildBiphaseHtml(null, null, null);
+            } else if (currentTemplate === 'LipEye' || currentTemplate === 'LIP EYE MAKE UP REMOVER') {
+                if (hdrBar) hdrBar.style.setProperty('display', 'none', 'important');
+                if (btnQcUp) btnQcUp.style.setProperty('display', 'none', 'important');
+                content.innerHTML = buildLipEyeHtml(null, null, null);
+            } else {
+                hdrBar.style.backgroundColor = isSachet ? '#4C1D1D' : '#C0504D';
+                if (isSachet) {
+                    hdrBar.style.setProperty('padding', '0 4px', 'important');
+                } else {
+                    hdrBar.style.removeProperty('padding');
+                }
+                hdrTitle.innerText = isSachet ? 'A.4. Berat (gram) di timbangan' : 'A.4. Berat';
+                if (btnQcUp) btnQcUp.style.setProperty('display', 'none', 'important');
+                content.innerHTML = buildNormalHtml(null, null, isSachet);
+            }
+            return;
+        }
+
+        const type = currentQcResult.type;
+        if (type === 'Duo') {
+            hdrBar.style.backgroundColor = '#F79646';
+            hdrBar.style.padding = '';
+            hdrTitle.innerText = 'A.4. Berat';
+            if (btnQcUp) btnQcUp.style.setProperty('display', 'inline-flex', 'important');
+            content.innerHTML = buildDuoHtml(currentQcResult.phase1, currentQcResult.phase2, currentQcResult.total);
+        } else if (type === 'Biphase') {
+            hdrBar.style.backgroundColor = '#4C1D1D';
+            hdrBar.style.padding = '';
+            hdrTitle.innerText = 'A.4. Berat';
+            if (btnQcUp) btnQcUp.style.setProperty('display', 'inline-flex', 'important');
+            content.innerHTML = buildBiphaseHtml(currentQcResult.phase1, currentQcResult.phase2, currentQcResult.total);
+        } else if (type === 'LipEye' || type === 'LIP EYE MAKE UP REMOVER' || currentTemplate === 'LipEye' || currentTemplate === 'LIP EYE MAKE UP REMOVER') {
+            if (hdrBar) hdrBar.style.setProperty('display', 'none', 'important');
+            if (btnQcUp) btnQcUp.style.setProperty('display', 'none', 'important');
+            content.innerHTML = buildLipEyeHtml(currentQcResult.phase1, currentQcResult.phase2, currentQcResult.total);
+        } else {
+            // Normal or Sachet
+            hdrBar.style.backgroundColor = isSachet ? '#4C1D1D' : '#C0504D';
+            if (isSachet) {
+                hdrBar.style.setProperty('padding', '0 4px', 'important');
+            } else {
+                hdrBar.style.removeProperty('padding');
+            }
+            hdrTitle.innerText = isSachet ? 'A.4. Berat (gram) di timbangan' : 'A.4. Berat';
+            if (btnQcUp) btnQcUp.style.setProperty('display', 'none', 'important');
+            content.innerHTML = buildNormalHtml(currentQcResult.limitsGram, currentQcResult.limitsMl, isSachet);
+        }
+    }
+
+    function openCalculationModal() {
+        const isSachet = (upFormData.lineType || '').trim().toUpperCase() === 'SACHET LINE';
+        const flaCount = getFlaCount(currentDoc ? currentDoc.noFla : '');
+        const currentTemplate = qcFillingData.templateIm || (currentQcResult ? currentQcResult.type : (flaCount > 1 ? 'Duo' : 'Normal'));
+        const isMultiPhase = ['Duo', 'Biphase', 'LipEye', 'LIP EYE MAKE UP REMOVER'].includes(currentTemplate) || (flaCount > 1);
+        const modalTemplate = (isSachet && !isMultiPhase) ? 'Sachet' : currentTemplate;
+
+        if (typeof window.openQcDetailModal === 'function') {
+            window.openQcDetailModal({
+                qcFillingData: qcFillingData,
+                qcResult: currentQcResult,
+                productName: currentDoc ? (currentDoc.description || currentDoc.productName || '') : '',
+                imCode: currentDoc ? (currentDoc.imCode || '') : '',
+                templateType: modalTemplate
+            });
+        }
+    }
+
+    function updateSaveStatusIndicator() {
+        const ind = document.getElementById('saveStatusIndicator');
+        if (hasUnsavedChanges) {
+            ind.innerHTML = '<span class="d-inline-flex align-items-center" style="color: #D97706; font-size: 11.5px; font-weight: 500; letter-spacing: 0.15px;"><i class="bi bi-circle-fill me-1.5" style="font-size: 7px; color: #F59E0B;"></i>Ada perubahan belum disimpan</span>';
+        } else {
+            ind.innerHTML = '<span class="d-inline-flex align-items-center" style="color: #15803D; font-size: 11.5px; font-weight: 500; letter-spacing: 0.15px;"><i class="bi bi-check-all me-1" style="font-size: 14px; color: #16A34A;"></i>Data tersimpan</span>';
+        }
+    }
+
+    function updateTableAndSidebarCounts(imId, isFilled, pendingCounts) {
+        const row = document.querySelector(`.up-doc-row[data-id="${imId}"]`);
+        if (row) {
+            row.setAttribute('data-category', isFilled ? 'completed' : 'pending');
+            const statusCell = row.querySelector('.status-cell') || row.querySelector('td:nth-child(6)');
+            if (statusCell) {
+                statusCell.innerHTML = isFilled
+                    ? '<span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size: 11px; padding: 3px 8px; font-weight: 600;">Filled</span>'
+                    : '<span class="badge bg-warning-subtle text-warning border border-warning-subtle" style="font-size: 11px; padding: 3px 8px; font-weight: 600;">Not Filled</span>';
+            }
+        }
+
+        // Hitung ulang tab badges dari seluruh baris dokumen
+        let p = 0, c = 0, a = 0;
+        document.querySelectorAll('.up-doc-row').forEach(r => {
+            a++;
+            if (r.getAttribute('data-category') === 'completed') c++;
+            else p++;
+        });
+
+        const bp = document.getElementById('badgePendingCount');
+        const bc = document.getElementById('badgeCompletedCount');
+        const ba = document.getElementById('badgeAllCount');
+        if (bp) bp.textContent = String(p);
+        if (bc) bc.textContent = String(c);
+        if (ba) ba.textContent = String(a);
+
+        // Filter ulang tabel secara instan agar dokumen yang Filled langsung berpindah ke tab 'Sudah Diisi'
+        onSearchTable();
+
+        // Update badge pending di sidebar navigasi
+        if (pendingCounts) {
+            const normalizedCounts = {};
+            Object.entries(pendingCounts).forEach(([k, v]) => {
+                normalizedCounts[k.toUpperCase()] = Number(v) || 0;
+            });
+
+            document.querySelectorAll('.sidebar-link').forEach(link => {
+                const href = link.getAttribute('href') || '';
+                const divKey = (link.getAttribute('data-division') || decodeURIComponent(href.split('/').pop() || '')).trim().toUpperCase();
+                if (!(divKey in normalizedCounts)) return;
+                const val = normalizedCounts[divKey];
+                let badge = link.querySelector('.badge-pending');
+                if (val > 0) {
+                    if (!badge) {
+                        badge = document.createElement('span');
+                        badge.className = 'badge-pending';
+                        link.appendChild(badge);
+                    }
+                    badge.textContent = String(val);
+                    badge.style.display = '';
+                } else if (badge) {
+                    badge.remove();
+                }
+            });
+        }
+    }
+
+    // 9. Simpan Data Divisi UP ke Database (Aturan: Filled HANYA jika Line DAN QC Filling terisi)
+    async function saveUpData() {
+        if (!currentDoc) return;
+        if (!isUpDataConfirmed || !upFormData.lines || upFormData.lines.length === 0) {
+            showAlert('Peringatan', 'Harap isi konfigurasi Line Type dan Line sebelum menyimpan.');
+            return;
+        }
+
+        const hasLine = isUpDataConfirmed && upFormData.lines && upFormData.lines.length > 0;
+        const hasQc = currentQcResult != null && (
+            (parseFloat(qcFillingData.volumeFg) > 0) ||
+            (parseFloat(qcFillingData.volPhase1) > 0)
+        );
+        const isFilled = hasLine && hasQc;
+
+        const payload = {
+            savedUpFormData: upFormData,
+            savedQcFillingData: qcFillingData,
+            savedQcResult: currentQcResult,
+            JenisLine: upFormData.lineType,
+            Line: upFormData.lines ? upFormData.lines.join(", ") : "",
+            JumlahNozzel: upFormData.nozzles,
+            Kategori: upFormData.kategori,
+            HasUpData: hasLine,
+            HasQcData: hasQc,
+            is_filled: isFilled,
+            status: isFilled ? "Filled" : "Not Filled",
+            updatedBy: currentLoggedInUsername,
+            updatedAt: new Date().toISOString()
+        };
+
+        const btn = document.getElementById('btnSaveUpData');
+        const origHtml = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Menyimpan...';
+
+        try {
+            const res = await fetch(`${UP_BASE_URL}?handler=SaveUpData`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'RequestVerificationToken': getCsrfToken()
+                },
+                body: JSON.stringify({
+                    imId: currentDoc.id,
+                    dataJson: JSON.stringify(payload),
+                    lineType: upFormData.lineType,
+                    line: upFormData.lines ? upFormData.lines.join(", ") : "",
+                    nozzles: upFormData.nozzles,
+                    kategori: upFormData.kategori
+                })
+            });
+
+            const data = await res.json();
+            if (data.success) {
+                hasUnsavedChanges = false;
+                updateSaveStatusIndicator();
+
+                const effectiveIsFilled = (data.isFilled !== undefined) ? data.isFilled : isFilled;
+                const successMsg = effectiveIsFilled
+                    ? 'Data Divisi UP (Line & QC Filling) berhasil disimpan. Status dokumen: Filled.'
+                    : 'Konfigurasi Line berhasil disimpan. Dokumen berstatus "Not Filled" (Belum Diisi) karena QC Filling & Toleransi Berat (A.4) belum diisi.';
+                showAlert('Informasi', successMsg, true);
+
+                // Update baris tabel, tab counters, filter status, dan sidebar badge
+                updateTableAndSidebarCounts(currentDoc.id, effectiveIsFilled, data.pendingCounts);
+
+                // Save & Close: kembali ke tampilan tabel
+                setTimeout(() => closeDocumentView(), 500);
+            } else {
+                showAlert('Peringatan', data.message || 'Gagal menyimpan data.');
+            }
+        } catch (err) {
+            console.error('Error saving UP data:', err);
+            showAlert('Peringatan', 'Terjadi kesalahan jaringan saat menyimpan data.');
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = origHtml;
+        }
+    }
+
+    // 10. Cetak / Print PDF dengan Nama File Otomatis
+    function getDocumentPdfFileName(doc) {
+        if (!doc) return 'INTRUKSI_MUTU.pdf';
+        const parts = [];
+        if (doc.kodeSf && doc.kodeSf.trim()) parts.push(doc.kodeSf.trim());
+        if (doc.imCode && doc.imCode.trim()) parts.push(doc.imCode.trim());
+        if (doc.description && doc.description.trim()) parts.push(doc.description.trim());
+        return parts.join(' ').replace(/[/\\?%*:|"<>]/g, '-') || 'INSTRUKSI_MUTU';
+    }
+
+    function printDocument() {
+        if (!currentDoc) return;
+        const originalTitle = document.title;
+        document.title = getDocumentPdfFileName(currentDoc);
+        window.print();
+        setTimeout(() => { document.title = originalTitle; }, 1000);
+    }
+
+    // Auto-release lock saat keluar window
+    window.addEventListener('beforeunload', () => {
+        if (currentLockedCode) {
+            navigator.sendBeacon(`${UP_BASE_URL}?handler=ReleaseLock`, JSON.stringify({ documentCode: currentLockedCode }));
+        }
+    });
+
+    // Close line dropdown saat klik luar
+    document.addEventListener('click', (e) => {
+        const btn = document.getElementById('btnLineDropdown');
+        const panel = document.getElementById('panelLineCheckboxes');
+        if (btn && panel && !btn.contains(e.target) && !panel.contains(e.target)) {
+            panel.style.display = 'none';
+        }
+    });
+</script>

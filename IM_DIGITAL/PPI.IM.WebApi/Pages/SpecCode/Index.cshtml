@@ -1,0 +1,1673 @@
+@page "/dashboard/spec-code"
+@model PPI.IM.WebApi.Pages.SpecCode.IndexModel
+@{
+    Layout = "Shared/_DashboardLayout";
+    ViewData["Title"] = "Master Database Spec Code (POLE)";
+    ViewData["ActiveMenu"] = "INPUT SPEC CODE";
+}
+@Html.AntiForgeryToken()
+
+<style>
+    /* Styling harmonis dengan UP & Launch CO */
+    body, button, input, select, textarea, table {
+        font-family: var(--im-font-family, 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif) !important;
+    }
+
+    .banner-spec-code {
+        background-color: #0078D4;
+        color: #FFFFFF;
+        padding: 12px 18px;
+        border-radius: 0 !important;
+        margin-bottom: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+
+    .btn-spec-create {
+        background-color: #107C41 !important;
+        border: 1px solid #107C41 !important;
+        color: #FFFFFF !important;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background-color 0.15s ease-in-out, border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+    }
+
+    .btn-spec-create:hover,
+    .btn-spec-create:focus {
+        background-color: #0B5A2E !important;
+        border-color: #094B26 !important;
+        color: #FFFFFF !important;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+    }
+
+    .btn-spec-create:active {
+        background-color: #084422 !important;
+        border-color: #06341A !important;
+        color: #FFFFFF !important;
+    }
+
+    .im-table th {
+        background-color: #FAF9F8;
+        color: #605E5C;
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+        border-bottom: 1px solid #EDEBE9;
+        padding: 8px 10px;
+        vertical-align: middle;
+    }
+
+    .im-table td {
+        font-size: 12.5px;
+        color: #323130;
+        padding: 8px 10px;
+        vertical-align: middle;
+        border-bottom: 1px solid #EDEBE9;
+    }
+
+    .im-table tr:hover td {
+        background-color: #F8FAFC;
+    }
+
+    .fg-badge-pill {
+        display: inline-flex;
+        align-items: center;
+        background-color: #F8FAFC;
+        color: #1E293B;
+        border: 1px solid #CBD5E1;
+        padding: 1px 7px;
+        font-size: 11px;
+        font-family: var(--im-font-family, 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif) !important;
+        margin: 2px 2px;
+        border-radius: 0 !important;
+        font-weight: 600;
+        line-height: 1.4;
+        vertical-align: middle;
+    }
+
+    .nav-tabs-spec .nav-link {
+        font-size: 13px;
+        font-weight: 600;
+        color: #605E5C;
+        border: none;
+        border-bottom: 2px solid transparent;
+        padding: 8px 16px;
+        border-radius: 0;
+    }
+
+    .nav-tabs-spec .nav-link.active {
+        color: #0078D4;
+        border-bottom: 2px solid #0078D4;
+        background: transparent;
+    }
+
+    .nav-tabs-spec .nav-link:hover:not(.active) {
+        color: #323130;
+        border-bottom: 2px solid #C8C6C4;
+    }
+
+    /* Action Overlay untuk A.6 & A.7 (Muncul saat kursor berada di area / kolom A.6 & A.7) */
+    .pole-action-overlay {
+        opacity: 0;
+        pointer-events: auto;
+        background: rgba(0, 0, 0, 0.65);
+        border-bottom-left-radius: 4px;
+        z-index: 20;
+        transition: opacity 0.2s ease-in-out;
+    }
+
+    .pole-spec-section:hover .pole-action-overlay,
+    .pole-spec-section:focus-within .pole-action-overlay,
+    #a6BoxContainer:hover .pole-action-overlay,
+    #a6BoxContainer:focus-within .pole-action-overlay,
+    #a6FilledView:hover .pole-action-overlay,
+    #a7BoxContainer:hover .pole-action-overlay,
+    #a7BoxContainer:focus-within .pole-action-overlay,
+    #a7FilledView:hover .pole-action-overlay,
+    .pole-action-overlay:hover,
+    .pole-action-overlay:focus-within {
+        opacity: 1 !important;
+    }
+
+    /* Tombol X (Delete) A.7 Bulat Merah persis Versi Asli / Foto 4 */
+    .btn-a7-del-circle {
+        width: 15px;
+        height: 15px;
+        min-width: 15px;
+        min-height: 15px;
+        border-radius: 0 !important;
+        background-color: #EF4444;
+        color: #FFFFFF;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 9px;
+        font-weight: 700;
+        line-height: 1;
+        border: none;
+        padding: 0;
+        cursor: pointer;
+        box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+        transition: transform 0.15s ease, background-color 0.15s ease;
+        flex-shrink: 0;
+    }
+
+    .btn-a7-del-circle:hover {
+        background-color: #DC2626;
+        transform: scale(1.15);
+    }
+</style>
+
+<div class="d-flex flex-column h-100 w-100" style="background-color: #F8FAFC;">
+    <div class="p-3 w-100">
+
+        <!-- 1. Header Banner Spec Code (Persis Foto ke-3 / UP) -->
+        <div class="banner-spec-code shadow-sm rounded-0">
+            <div>
+                <div class="banner-title d-flex align-items-center">
+                    <i class="bi bi-upc-scan me-2"></i>
+                    MASTER DATABASE SPEC CODE (POLE) 
+                    <span class="fw-normal ms-2 opacity-75">— Template Otomatis A.6 &amp; A.7 Berbasis FG Code</span>
+                </div>
+                <p class="banner-desc">
+                    Template otomatis data A.6 (Pallet Load) &amp; A.7 (Vaccum / Jacomex / Torsi) yang terintegrasi langsung saat membuka dokumen POLE. Cukup buat 1x per Spec Code.
+                </p>
+            </div>
+            <div>
+                <button type="button" class="btn btn-sm btn-spec-create rounded-0 d-flex align-items-center px-3 py-1 fw-semibold" onclick="openCreateModal()" title="Tambah Master Spec Code Baru">
+                    <i class="bi bi-plus-lg me-1"></i> Tambah Spec Code Baru
+                </button>
+            </div>
+        </div>
+
+        <!-- 2. Info Alert Box -->
+        <div class="alert alert-info py-2 px-3 small d-flex align-items-center mb-3 rounded-0 border-start border-4 border-primary" style="font-size: 12px; background-color: #F0F6FA; border-color: #B9D9EC; color: #163A5F;">
+            <i class="bi bi-info-circle-fill me-2 flex-shrink-0 text-primary" style="font-size: 15px;"></i>
+            <div>
+                <strong>Cara Kerja:</strong> Daftarkan Kode FG ke dalam masing-masing Spec Code di bawah. Ketika dokumen IM untuk Kode FG tersebut dibuka di <strong>POLE</strong>, data <strong>A.6</strong> dan <strong>A.7</strong> akan <strong>otomatis terisi (auto-fill)</strong> tanpa perlu input berulang kali. Cukup buat 1x per Spec Code!
+            </div>
+        </div>
+
+        <!-- 3. Card Container (Search Box & Tabel Spec Code) -->
+        <div class="bg-white border rounded-0 p-3 shadow-sm mb-3">
+            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 border-bottom pb-2 mb-3">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="text-secondary small fw-semibold" id="tableSummaryCount">
+                        Menampilkan @Model.SpecMasters.Count master Spec Code
+                    </span>
+                </div>
+
+                <!-- Instant Search Box di Kanan (Serasi dengan UP) -->
+                <div class="d-flex align-items-center gap-2">
+                    <div class="search-box-container" style="width: 380px; max-width: 100%;">
+                        <i class="bi bi-search search-box-icon"></i>
+                        <input type="text"
+                               class="search-box-input"
+                               id="specSearchInput"
+                               autocomplete="off"
+                               autocorrect="off"
+                               autocapitalize="off"
+                               spellcheck="false"
+                               placeholder="Cari berdasarkan Spec Code, Nama Spec, atau Kode FG..."
+                               oninput="onSearchSpecTable()" />
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-0 d-flex align-items-center" onclick="refreshTableData()" title="Muat Ulang Data">
+                        <i class="bi bi-arrow-clockwise me-1"></i> Refresh
+                    </button>
+                </div>
+            </div>
+
+            <!-- Tabel Master Spec Code -->
+            <div class="table-responsive" style="max-height: calc(100vh - 290px); overflow-y: auto;">
+                <table class="im-table table-hover mb-0" id="tableSpecCode">
+                    <thead>
+                        <tr>
+                            <th class="text-center" style="width: 50px;">NO</th>
+                            <th style="width: 130px;">SPEC CODE</th>
+                            <th>DAFTAR KODE FG TERDAFTAR</th>
+                            <th class="text-center" style="width: 130px;">DATA A.6 (PALLET)</th>
+                            <th class="text-center" style="width: 130px;">DATA A.7 (UJI)</th>
+                            <th class="text-center" style="width: 140px;">DOKUMEN PDF</th>
+                            <th class="text-center" style="width: 120px;">AKSI</th>
+                        </tr>
+                    </thead>
+                    <tbody id="specTableBody">
+                        @if (!Model.SpecMasters.Any())
+                        {
+                            <tr id="emptyRow">
+                                <td colspan="7" class="text-center py-5 text-muted">
+                                    <i class="bi bi-inbox fs-2 d-block mb-2"></i>
+                                    Belum ada data Master Spec Code. Klik tombol <strong>+ Tambah Spec Code Baru</strong> di atas untuk membuat.
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            int no = 1;
+                            foreach (var s in Model.SpecMasters)
+                            {
+                                var searchContent = $"{s.SpecCode} {s.SpecName} {s.FgCodes}".ToLower();
+                                var fgList = s.FgList;
+                                var displayFgs = fgList.Take(5).ToList();
+                                var remainingCount = fgList.Count - displayFgs.Count;
+
+                                <tr class="spec-row"
+                                    data-id="@s.Id"
+                                    data-spec="@s.SpecCode"
+                                    data-search="@searchContent">
+                                    
+                                    <!-- 1. No -->
+                                    <td class="text-center text-secondary fw-semibold">
+                                        @no
+                                    </td>
+
+                                    <!-- 2. Spec Code (Badge Pill Biru Sesuai Foto 2 & Versi Asli) -->
+                                    <td>
+                                        <button type="button"
+                                                class="btn btn-sm btn-link p-0 text-decoration-none"
+                                                onclick="openEditModalById(@s.Id)"
+                                                title="Klik untuk melihat / mengedit Spec Code @s.SpecCode">
+                                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1" style="font-size: 12px; font-weight: 700;">
+                                                @s.SpecCode
+                                            </span>
+                                        </button>
+                                    </td>
+
+                                    <!-- 3. Daftar Kode FG Terdaftar -->
+                                    <td>
+                                        <div class="d-flex flex-wrap align-items-center">
+                                            @if (!fgList.Any())
+                                            {
+                                                <span class="text-muted fst-italic small">Belum ada Kode FG terdaftar</span>
+                                            }
+                                            else
+                                            {
+                                                for (int i = 0; i < fgList.Count; i++)
+                                                {
+                                                    var fg = fgList[i];
+                                                    var isExtra = i >= 5;
+                                                    <span class="fg-badge-pill @(isExtra ? $"fg-extra-{s.Id} d-none" : "")">@fg</span>
+                                                }
+                                                @if (remainingCount > 0)
+                                                {
+                                                    <button type="button" 
+                                                            id="btnToggleFg_@s.Id"
+                                                            class="btn btn-sm btn-link p-0 ms-1 text-decoration-none text-primary fw-semibold"
+                                                            style="font-size: 11px; line-height: 1.4; vertical-align: middle;"
+                                                            onclick="toggleFgList(@s.Id, @remainingCount)"
+                                                            title="Tampilkan semua Kode FG di baris ini"
+                                                            data-expanded="false">
+                                                        +@remainingCount lainnya (Lihat Semua)
+                                                    </button>
+                                                }
+                                                <button type="button" 
+                                                        class="btn btn-sm btn-light border py-0 px-1 ms-2 text-secondary rounded-0"
+                                                        onclick="openAllFgModal('@s.SpecCode', '@s.SpecName', @s.Id)"
+                                                        style="font-size: 11px; line-height: 1.4; vertical-align: middle;"
+                                                        title="Buka Popup Rincian Kode FG">
+                                                    <i class="bi bi-box-arrow-up-right me-1"></i>Popup (@fgList.Count)
+                                                </button>
+                                            }
+                                        </div>
+                                    </td>
+
+                                    <!-- 4. Data A.6 (Pallet) -->
+                                    <td class="text-center">
+                                        @if (s.HasA6)
+                                        {
+                                            <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1" style="font-size: 11px; font-weight: 600;">
+                                                <i class="bi bi-check-circle-fill me-1"></i>Terisi
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-light text-secondary border px-2 py-1" style="font-size: 11px; font-weight: 500;">
+                                                <i class="bi bi-dash-circle me-1"></i>Belum Diisi
+                                            </span>
+                                        }
+                                    </td>
+
+                                    <!-- 5. Data A.7 (Uji) -->
+                                    <td class="text-center">
+                                        @if (s.A7Count > 0)
+                                        {
+                                            <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1" style="font-size: 11px; font-weight: 600;">
+                                                <i class="bi bi-check-circle-fill me-1"></i>@s.A7Count Parameter
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-light text-secondary border px-2 py-1" style="font-size: 11px; font-weight: 500;">
+                                                <i class="bi bi-dash-circle me-1"></i>Belum Diisi
+                                            </span>
+                                        }
+                                    </td>
+
+                                    <!-- 6. Dokumen PDF -->
+                                    <td class="text-center">
+                                        <div class="d-inline-flex gap-1">
+                                            @if (s.HasPalletPdf)
+                                            {
+                                                <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1" title="Pallet PDF: @s.PalletPdfName" style="font-size: 11px;">
+                                                    <i class="bi bi-file-earmark-pdf me-1"></i>Pallet
+                                                </span>
+                                            }
+                                            @if (s.HasFgSpecPdf)
+                                            {
+                                                <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1" title="FG Spec PDF: @s.FgSpecPdfName" style="font-size: 11px;">
+                                                    <i class="bi bi-file-earmark-pdf me-1"></i>FG Spec
+                                                </span>
+                                            }
+                                            @if (!s.HasPalletPdf && !s.HasFgSpecPdf)
+                                            {
+                                                <span class="text-muted small">-</span>
+                                            }
+                                        </div>
+                                    </td>
+
+                                    <!-- 7. Aksi (Edit & Delete) -->
+                                    <td class="text-center">
+                                        <div class="d-inline-flex align-items-center gap-1">
+                                            <button type="button"
+                                                    class="btn btn-sm btn-outline-primary rounded-0 py-0 px-2 d-flex align-items-center"
+                                                    onclick="openEditModalById(@s.Id)"
+                                                    style="height: 26px; font-size: 11.5px;"
+                                                    title="Edit Spec Code">
+                                                <i class="bi bi-pencil-square me-1"></i>Edit
+                                            </button>
+                                            <button type="button"
+                                                    class="btn btn-sm btn-outline-danger rounded-0 py-0 px-2 d-flex align-items-center"
+                                                    onclick="deleteSpecMaster(@s.Id, '@s.SpecCode')"
+                                                    style="height: 26px; font-size: 11.5px;"
+                                                    title="Hapus Spec Code">
+                                                <i class="bi bi-trash3"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+
+                                </tr>
+                                no++;
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Footer Ringkasan (Serasi dengan UP) -->
+            <div class="d-flex align-items-center justify-content-between pt-3 mt-2 border-top text-muted small" style="font-size: 11.5px;">
+                <span id="footerCount">Total Master: @Model.SpecMasters.Count Spec Code</span>
+                <span class="fw-semibold">IM DIGITAL Versi 1.8</span>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<!-- =================================================================== -->
+<!-- MODAL 1: FORM TAMBAH / EDIT MASTER SPEC CODE (SESUAI FOTO 2 & 3)     -->
+<!-- =================================================================== -->
+<div class="modal fade" id="modalSpecCodeForm" tabindex="-1" aria-labelledby="modalSpecCodeTitle" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" style="max-width: 720px; width: 720px;">
+        <div class="modal-content rounded-0 border shadow-lg overflow-hidden" style="border-color: #334155 !important;">
+            
+            <!-- Enterprise Modal Header -->
+            <div class="px-4 py-2.5 text-white d-flex align-items-center justify-content-between" style="background-color: #0F172A; border-bottom: 2px solid #0078D4;">
+                <div class="d-flex align-items-center gap-2.5">
+                    <div class="d-flex align-items-center justify-content-center" style="width: 28px; height: 28px; background-color: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.2);">
+                        <i class="bi bi-upc-scan text-white" style="font-size: 14px;"></i>
+                    </div>
+                    <div>
+                        <div class="d-flex align-items-center gap-2">
+                            <h5 class="modal-title mb-0 fw-bold text-uppercase" id="modalSpecCodeTitle" style="font-size: 13.5px; letter-spacing: 0.3px;">
+                                FORM MASTER SPEC CODE
+                            </h5>
+                            <span class="badge rounded-0" style="background-color: #1E293B; color: #94A3B8; border: 1px solid #334155; font-size: 9px; font-weight: 700; padding: 2px 6px;">
+                                POLE / IM DIGITAL
+                            </span>
+                        </div>
+                        <div style="font-size: 10.5px; color: #94A3B8;">Master template data otomatis A.6 Paletisasi, A.7 Pengujian, dan Lampiran PDF</div>
+                    </div>
+                </div>
+                <button type="button" class="btn btn-sm d-flex align-items-center justify-content-center text-white border-0 bg-transparent p-1" data-bs-dismiss="modal" title="Tutup" aria-label="Tutup">
+                    <i class="bi bi-x-lg" style="font-size: 13px;"></i>
+                </button>
+            </div>
+
+            <!-- Modal Body - Simple 1-Page Layout (Persis Foto 2 & 3) -->
+            <div class="modal-body px-4 py-3" style="max-height: 75vh; overflow-y: auto;">
+                <form id="formSpecMaster" autocomplete="off" onsubmit="event.preventDefault(); saveSpecMaster();">
+                    <input type="hidden" id="editMasterId" value="" />
+
+                    <!-- 1. Spec Code Input -->
+                    <div class="mb-3">
+                        <label class="form-label fw-bold mb-1" style="font-size: 11.5px; color: #334155;">
+                            SPEC CODE <span class="text-danger">*</span> :
+                        </label>
+                        <input type="text"
+                               class="form-control fw-bold"
+                               id="inpSpecCode"
+                               required
+                               placeholder="Contoh: SPEC-01"
+                               style="height: 34px; font-size: 13px; border-color: #CBD5E1; color: #0F172A;"
+                               oninput="this.value = this.value.toUpperCase().trim()" />
+                    </div>
+
+                    <!-- 2. Daftar Kode FG Input with Batch Paste & Action Buttons -->
+                    <div class="mb-3">
+                        <div class="d-flex align-items-center justify-content-between mb-1">
+                            <label class="form-label fw-bold mb-0 d-flex align-items-center gap-1" style="font-size: 11.5px; color: #334155;">
+                                <span>DAFTAR KODE FG</span>
+                                <span class="fw-normal text-muted" style="font-size: 10.5px;">
+                                    (Bisa paste 1 kolom dari Excel / 1 baris per kode / pisahkan koma) :
+                                </span>
+                            </label>
+                            <div id="fgQuickActionBtns" class="d-none align-items-center gap-1">
+                                <button type="button" class="btn btn-sm py-0 px-2 rounded-0 fw-medium" onclick="formatFgTextarea('lines')" style="font-size: 10px; background-color: #F0F7FF; border: 1px solid #BAE6FD; color: #0078D4;" title="Tampilkan 1 baris per kode (format kolom Excel)">
+                                    📄 Format Baris (Excel)
+                                </button>
+                                <button type="button" class="btn btn-sm py-0 px-2 rounded-0 fw-medium" onclick="formatFgTextarea('comma')" style="font-size: 10px; background-color: #F0F7FF; border: 1px solid #BAE6FD; color: #0078D4;" title="Tampilkan dipisahkan koma">
+                                    🏷️ Format Koma
+                                </button>
+                                <button type="button" class="btn btn-sm py-0 px-2 rounded-0 fw-medium" onclick="clearFgList()" style="font-size: 10px; background-color: #FEF2F2; border: 1px solid #FECACA; color: #DC2626;" title="Kosongkan daftar FG">
+                                    🗑️ Kosongkan
+                                </button>
+                            </div>
+                        </div>
+
+                        <textarea class="form-control"
+                                  id="txtFgCodes"
+                                  rows="5"
+                                  placeholder="Paste langsung kolom dari Excel di sini (Ctrl+V):&#10;125005392&#10;125005396&#10;G3842105&#10;(Atau ketik dipisahkan dengan koma atau spasi)"
+                                  style="font-size: 12px; border-color: #CBD5E1; color: #0F172A; min-height: 95px; max-height: 220px; line-height: 1.5;"
+                                  oninput="onFgTextareaInput()"></textarea>
+
+                        <div class="d-flex align-items-center justify-content-between mt-1" style="font-size: 11px;">
+                            <div class="d-flex align-items-center gap-2">
+                                <span id="fgCountBadge" class="badge rounded-0 d-none" style="background-color: #ECFDF5; color: #065F46; border: 1px solid #A7F3D0; font-size: 10.5px; font-weight: 600;">
+                                    ✓ 0 Kode FG unik terdaftar
+                                </span>
+                                <span id="fgEmptyHelp" class="text-muted" style="font-size: 10.5px;">
+                                    Semua Kode FG di atas akan otomatis menggunakan data A.6 &amp; A.7 di bawah ini.
+                                </span>
+                                <span id="fgDupsBadge" class="badge rounded-0 d-none" style="background-color: #FEF3C7; color: #92400E; border: 1px solid #FDE68A; font-size: 10px;">
+                                    ℹ️ 0 duplikat otomatis dibersihkan
+                                </span>
+                            </div>
+                            <span id="fgLinkHelp" class="text-muted d-none" style="font-size: 10px;">
+                                Otomatis terhubung ke data A.6 &amp; A.7 di bawah
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- 3. Section A.6. Paletisasi -->
+                    <div class="border border-dark rounded-0 mb-3 overflow-hidden shadow-sm pole-spec-section">
+                        <div class="px-2 py-0 d-flex align-items-center justify-content-between border-bottom border-dark" style="background-color: #1E293B; color: #FFFFFF; height: 22px;">
+                            <div class="d-flex align-items-center gap-1.5">
+                                <span class="fw-bold text-white text-uppercase" style="font-size: 10px; letter-spacing: 0.3px;">A.6. Paletisasi (Pallet Load)</span>
+                            </div>
+                            <span class="badge rounded-0" style="background-color: rgba(255,255,255,0.15); font-size: 8.5px; font-weight: 600;">POLE TEMPLATE</span>
+                        </div>
+                        <div class="position-relative d-flex align-items-center justify-content-center p-0" id="a6BoxContainer" style="background-color: #EAEFE3; height: 175px; min-height: 175px;">
+                            <!-- Empty State: Show + ADD DATA BY POLE Button -->
+                            <div id="a6EmptyView" class="w-100 h-100 d-flex align-items-center justify-content-center">
+                                <button type="button" class="btn text-white fw-bold px-4 py-2 rounded-0 shadow-sm d-inline-flex align-items-center gap-1.5" onclick="openA6Modal()" style="background-color: #0078D4; font-size: 11.5px; border: none;">
+                                    <i class="bi bi-plus-lg"></i> ADD DATA BY POLE
+                                </button>
+                            </div>
+                            <!-- Filled State: Show full composite canvas image or fallback card without text duplicate (Persis Foto 1 -> Foto 4) -->
+                            <div id="a6FilledView" class="w-100 h-100 position-relative d-none overflow-hidden" style="height: 175px;">
+                                <!-- Full Canvas Image Layer -->
+                                <div id="imgA6Wrapper" class="w-100 h-100 d-none">
+                                    <img id="imgA6Preview" src="" alt="A.6 Paletisasi" style="width: 100%; height: 175px; object-fit: contain; display: block; margin: 0 auto; background-color: #EAEFE3;" />
+                                </div>
+
+                                <!-- Fallback Summary Card if only numbers are entered without canvas image -->
+                                <div id="a6FallbackInfo" class="d-none w-100 h-100 flex-column align-items-center justify-content-center p-3">
+                                    <div class="bg-white border rounded px-4 py-2 shadow-sm d-flex align-items-center gap-4 text-center" style="font-size: 12px;">
+                                        <div>
+                                            <span class="text-muted d-block" style="font-size: 10.5px;">Outer Box:</span>
+                                            <span id="lblA6OuterBox" class="fw-bold" style="color: #005A9E;">0</span>
+                                        </div>
+                                        <div class="vr" style="height: 25px;"></div>
+                                        <div>
+                                            <span class="text-muted d-block" style="font-size: 10.5px;">Layers:</span>
+                                            <span id="lblA6Layers" class="fw-bold" style="color: #005A9E;">0</span>
+                                        </div>
+                                        <div class="vr" style="height: 25px;"></div>
+                                        <div>
+                                            <span class="text-muted d-block" style="font-size: 10.5px;">FG:</span>
+                                            <span id="lblA6TotalFg" class="fw-bold" style="color: #005A9E;">0</span>
+                                        </div>
+                                    </div>
+                                    <div id="boxA6Note" class="mt-2 p-1 border border-danger d-none bg-white text-danger fw-bold small">
+                                        <span id="lblA6Note">NOTE</span>
+                                    </div>
+                                </div>
+
+                                <!-- Action Buttons on top right (Muncul saat kursor di iconnya aja biar tidak menghalangi) -->
+                                <div class="pole-action-overlay position-absolute top-0 end-0 p-1 d-flex gap-1" title="Aksi Paletisasi">
+                                    <button type="button" class="btn btn-sm text-white fw-bold py-0 px-2 rounded-0" onclick="openA6Modal()" style="background-color: #1E3A8A; font-size: 10px; border: none;">
+                                        ✏️ EDIT
+                                    </button>
+                                    <button type="button" class="btn btn-sm text-white fw-bold py-0 px-2 rounded-0" onclick="clearA6Data()" style="background-color: #DC2626; font-size: 10px; border: none;">
+                                        🗑 DELETE
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 4. Section A.7. VACCUM / JACOMEX / TORSI -->
+                    <div class="border border-dark rounded-0 mb-3 overflow-hidden shadow-sm pole-spec-section">
+                        <div class="px-2 py-0 d-flex align-items-center justify-content-between border-bottom border-dark" style="background-color: #1E293B; color: #FFFFFF; height: 22px;">
+                            <div class="d-flex align-items-center gap-1.5">
+                                <span class="fw-bold text-white text-uppercase" style="font-size: 10px; letter-spacing: 0.3px;">A.7. Vaccum / Jacomex / Torsi</span>
+                            </div>
+                            <span class="badge rounded-0" style="background-color: rgba(255,255,255,0.15); font-size: 8.5px; font-weight: 600;">POLE TEMPLATE</span>
+                        </div>
+                        <div class="position-relative d-flex align-items-center justify-content-center p-0" id="a7BoxContainer" style="background-color: #EAEFE3; height: 75px; min-height: 75px;">
+                            <!-- Empty State: Show + ADD DATA BY POLE Button -->
+                            <div id="a7EmptyView" class="w-100 h-100 d-flex align-items-center justify-content-center">
+                                <button type="button" class="btn text-white fw-bold px-4 py-2 rounded-0 shadow-sm d-inline-flex align-items-center gap-1.5" onclick="openA7ItemModal('JACOMEX')" style="background-color: #0078D4; font-size: 11.5px; border: none;">
+                                    <i class="bi bi-plus-lg"></i> ADD DATA BY POLE
+                                </button>
+                            </div>
+                            <!-- Filled State: Show test items with delete button (Persis Foto 4) -->
+                            <div id="a7FilledView" class="w-100 h-100 position-relative d-none px-3 py-2 overflow-auto" style="height: 75px;">
+                                <div id="a7ItemListContainer" class="d-flex flex-column gap-1">
+                                    <!-- Injected via JS -->
+                                </div>
+                                <!-- Action Button on top right: + ADD / EDIT TEST (Muncul saat kursor di iconnya aja biar tidak menghalangi) -->
+                                <div class="pole-action-overlay position-absolute top-0 end-0 p-1" title="Tambah / Edit Test">
+                                    <button type="button" class="btn btn-sm text-white fw-bold py-0 px-2 rounded-0 d-inline-flex align-items-center gap-1" onclick="onAddEditTestClick()" style="background-color: #1E3A8A; font-size: 10px; border: none;">
+                                        <i class="bi bi-plus-lg" style="font-size: 9px;"></i> ADD / EDIT TEST
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 5. Section Lampiran PDF (Pallet PDF & FG Spec PDF) -->
+                    <div class="pt-2">
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <label class="form-label fw-bold text-uppercase mb-0" style="font-size: 11px; color: #0F172A; letter-spacing: 0.3px;">
+                                <i class="bi bi-file-earmark-pdf text-danger me-1"></i>LAMPIRAN DOKUMEN PDF (PALLET PDF &amp; FG SPEC PDF) :
+                            </label>
+                            <span class="text-secondary" style="font-size: 10.5px;">Dokumen teknis pendukung POLE</span>
+                        </div>
+
+                        <!-- Hidden File Inputs -->
+                        <input type="file" id="inpPalletPdfHidden" accept=".pdf,application/pdf" class="d-none" onchange="onPdfFileSelected(event, 'pallet')" />
+                        <input type="file" id="inpFgSpecPdfHidden" accept=".pdf,application/pdf" class="d-none" onchange="onPdfFileSelected(event, 'fgSpec')" />
+
+                        <div class="row g-3">
+                            <!-- Card 1: Pallet PDF -->
+                            <div class="col-md-6">
+                                <div class="bg-white border rounded-0 d-flex flex-column justify-content-between h-100" style="border-color: #CBD5E1 !important;">
+                                    <div class="d-flex align-items-center justify-content-between px-3 py-2 border-bottom" style="background-color: #F8FAFC; border-color: #E2E8F0 !important;">
+                                        <div class="d-flex align-items-center gap-2">
+                                            <i class="bi bi-file-earmark-pdf text-danger" style="font-size: 14px;"></i>
+                                            <span class="fw-bold text-dark text-uppercase" style="font-size: 11px; letter-spacing: 0.2px;">Pallet PDF</span>
+                                        </div>
+                                        <span id="badgePalletStatus" class="badge rounded-0" style="background-color: #F1F5F9; color: #475569; border: 1px solid #CBD5E1; font-size: 9.5px; font-weight: 600; padding: 2px 7px;">Belum ada file</span>
+                                    </div>
+
+                                    <div class="p-3 d-flex flex-column justify-content-center flex-grow-1">
+                                        <!-- Empty Upload Trigger -->
+                                        <div id="boxPalletEmpty" class="border rounded-0 p-3 text-center cursor-pointer" style="background-color: #F8FAFC; border-color: #CBD5E1; cursor: pointer; transition: background-color 0.15s ease;" onclick="document.getElementById('inpPalletPdfHidden').click()" onmouseover="this.style.backgroundColor='#EFF6FF'" onmouseout="this.style.backgroundColor='#F8FAFC'">
+                                            <div class="d-inline-flex align-items-center justify-content-center mb-1 text-primary">
+                                                <i class="bi bi-cloud-arrow-up fs-3 text-primary"></i>
+                                            </div>
+                                            <div class="fw-bold" style="font-size: 11.5px; color: #0F172A;">Pilih Dokumen Pallet PDF</div>
+                                            <div class="text-secondary mt-0.5" style="font-size: 10px;">Klik untuk upload &bull; Maks. 30MB (.pdf)</div>
+                                        </div>
+
+                                        <!-- Uploaded File Card -->
+                                        <div id="boxPalletUploaded" class="d-none">
+                                            <div class="border rounded-0 p-2 d-flex align-items-center gap-2 mb-2" style="background-color: #F8FAFC; border-color: #CBD5E1;">
+                                                <div class="rounded-0 d-flex align-items-center justify-content-center fw-bold text-danger border border-danger-subtle flex-shrink-0" style="width: 32px; height: 32px; font-size: 10px; background-color: #FEF2F2;">
+                                                    PDF
+                                                </div>
+                                                <div class="text-truncate flex-grow-1" style="min-width: 0;">
+                                                    <div class="text-truncate fw-bold text-dark" id="lblPalletFilename" style="font-size: 11.5px;" title="">-</div>
+                                                    <div class="text-secondary" style="font-size: 10px;">Dokumen Paletisasi Terunggah</div>
+                                                </div>
+                                            </div>
+                                            <div class="d-flex align-items-center gap-1">
+                                                <button type="button" class="btn btn-sm btn-dark flex-grow-1 py-1 px-2 rounded-0 fw-semibold d-flex align-items-center justify-content-center gap-1" onclick="previewUploadedPdf('pallet')" style="font-size: 10.5px;">
+                                                    <i class="bi bi-eye"></i> Preview
+                                                </button>
+                                                <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2 rounded-0 fw-semibold d-flex align-items-center justify-content-center gap-1" onclick="downloadUploadedPdf('pallet')" style="font-size: 10.5px; border-color: #CBD5E1;">
+                                                    <i class="bi bi-download"></i> Unduh
+                                                </button>
+                                                <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2 rounded-0 fw-semibold d-flex align-items-center justify-content-center gap-1" onclick="document.getElementById('inpPalletPdfHidden').click()" style="font-size: 10.5px; border-color: #CBD5E1;">
+                                                    <i class="bi bi-arrow-repeat"></i> Ganti
+                                                </button>
+                                                <button type="button" class="btn btn-sm btn-outline-danger py-1 px-2 rounded-0" onclick="removeUploadedPdf('pallet')" title="Hapus Pallet PDF" style="font-size: 10.5px; border-color: #FCA5A5;">
+                                                    <i class="bi bi-trash3"></i>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Card 2: FG Spec PDF -->
+                            <div class="col-md-6">
+                                <div class="bg-white border rounded-0 d-flex flex-column justify-content-between h-100" style="border-color: #CBD5E1 !important;">
+                                    <div class="d-flex align-items-center justify-content-between px-3 py-2 border-bottom" style="background-color: #F8FAFC; border-color: #E2E8F0 !important;">
+                                        <div class="d-flex align-items-center gap-2">
+                                            <i class="bi bi-file-earmark-pdf text-danger" style="font-size: 14px;"></i>
+                                            <span class="fw-bold text-dark text-uppercase" style="font-size: 11px; letter-spacing: 0.2px;">FG Spec PDF</span>
+                                        </div>
+                                        <span id="badgeFgSpecStatus" class="badge rounded-0" style="background-color: #F1F5F9; color: #475569; border: 1px solid #CBD5E1; font-size: 9.5px; font-weight: 600; padding: 2px 7px;">Belum ada file</span>
+                                    </div>
+
+                                    <div class="p-3 d-flex flex-column justify-content-center flex-grow-1">
+                                        <!-- Empty Upload Trigger -->
+                                        <div id="boxFgSpecEmpty" class="border rounded-0 p-3 text-center cursor-pointer" style="background-color: #F8FAFC; border-color: #CBD5E1; cursor: pointer; transition: background-color 0.15s ease;" onclick="document.getElementById('inpFgSpecPdfHidden').click()" onmouseover="this.style.backgroundColor='#EFF6FF'" onmouseout="this.style.backgroundColor='#F8FAFC'">
+                                            <div class="d-inline-flex align-items-center justify-content-center mb-1 text-primary">
+                                                <i class="bi bi-cloud-arrow-up fs-3 text-primary"></i>
+                                            </div>
+                                            <div class="fw-bold" style="font-size: 11.5px; color: #0F172A;">Pilih Dokumen FG Spec PDF</div>
+                                            <div class="text-secondary mt-0.5" style="font-size: 10px;">Klik untuk upload &bull; Maks. 30MB (.pdf)</div>
+                                        </div>
+
+                                        <!-- Uploaded File Card -->
+                                        <div id="boxFgSpecUploaded" class="d-none">
+                                            <div class="border rounded-0 p-2 d-flex align-items-center gap-2 mb-2" style="background-color: #F8FAFC; border-color: #CBD5E1;">
+                                                <div class="rounded-0 d-flex align-items-center justify-content-center fw-bold text-danger border border-danger-subtle flex-shrink-0" style="width: 32px; height: 32px; font-size: 10px; background-color: #FEF2F2;">
+                                                    PDF
+                                                </div>
+                                                <div class="text-truncate flex-grow-1" style="min-width: 0;">
+                                                    <div class="text-truncate fw-bold text-dark" id="lblFgSpecFilename" style="font-size: 11.5px;" title="">-</div>
+                                                    <div class="text-secondary" style="font-size: 10px;">Dokumen Spesifikasi FG Terunggah</div>
+                                                </div>
+                                            </div>
+                                            <div class="d-flex align-items-center gap-1">
+                                                <button type="button" class="btn btn-sm btn-dark flex-grow-1 py-1 px-2 rounded-0 fw-semibold d-flex align-items-center justify-content-center gap-1" onclick="previewUploadedPdf('fgSpec')" style="font-size: 10.5px;">
+                                                    <i class="bi bi-eye"></i> Preview
+                                                </button>
+                                                <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2 rounded-0 fw-semibold d-flex align-items-center justify-content-center gap-1" onclick="downloadUploadedPdf('fgSpec')" style="font-size: 10.5px; border-color: #CBD5E1;">
+                                                    <i class="bi bi-download"></i> Unduh
+                                                </button>
+                                                <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2 rounded-0 fw-semibold d-flex align-items-center justify-content-center gap-1" onclick="document.getElementById('inpFgSpecPdfHidden').click()" style="font-size: 10.5px; border-color: #CBD5E1;">
+                                                    <i class="bi bi-arrow-repeat"></i> Ganti
+                                                </button>
+                                                <button type="button" class="btn btn-sm btn-outline-danger py-1 px-2 rounded-0" onclick="removeUploadedPdf('fgSpec')" title="Hapus FG Spec PDF" style="font-size: 10.5px; border-color: #FCA5A5;">
+                                                    <i class="bi bi-trash3"></i>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </form>
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="px-4 py-2.5 d-flex justify-content-between align-items-center border-top" style="background-color: #FFFFFF; border-color: #CBD5E1 !important;">
+                <div class="d-flex align-items-center gap-1 text-secondary" style="font-size: 11px;">
+                    <i class="bi bi-shield-check text-success"></i> Standar Validasi Kualitas PT Yasulor Indonesia
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <button type="button" class="btn btn-sm bg-white border px-4 py-1.5 fw-semibold text-secondary rounded-0 shadow-sm" data-bs-dismiss="modal" style="font-size: 11.5px; border-color: #CBD5E1 !important;">
+                        Batal
+                    </button>
+                    <button type="button" class="btn btn-sm text-white px-4 py-1.5 fw-bold rounded-0 d-flex align-items-center gap-1 shadow-sm" id="btnSaveMaster" onclick="saveSpecMaster()" style="font-size: 11.5px; background-color: #0F172A; border: 1px solid #0F172A;">
+                        <i class="bi bi-check2"></i> Simpan Spec Code
+                    </button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<!-- =================================================================== -->
+<!-- SUB-MODAL 1: POLE CANVAS & PALETISASI A.6 (PERSIS POLE / FOTO 1)    -->
+<!-- =================================================================== -->
+<partial name="_PoleCanvasModal" />
+
+<!-- =================================================================== -->
+<!-- SUB-MODAL 2: INPUT TEST DATA A.7 (PERSIS POLE / FOTO 2)             -->
+<!-- =================================================================== -->
+<div class="modal fade" id="modalA7ItemForm" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 480px; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;">
+        <div class="modal-content border shadow-lg overflow-hidden rounded-0" style="border-color: #334155 !important;">
+            <!-- Top Bar -->
+            <div class="d-flex align-items-center justify-content-between px-3 py-2 text-white" style="background-color: #0F172A; border-bottom: 2px solid #0078D4;">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-clipboard-check text-white"></i>
+                    <span class="fw-bold text-white text-uppercase" style="font-size: 12.5px; letter-spacing: 0.3px;">TEST DATA INPUT (A.7)</span>
+                </div>
+                <button type="button" class="btn btn-sm p-0 border-0 text-white bg-transparent" data-bs-dismiss="modal" title="Tutup">
+                    <i class="bi bi-x-lg" style="font-size: 12px;"></i>
+                </button>
+            </div>
+
+            <!-- Body (Persis Foto 2) -->
+            <div class="p-4 bg-white">
+                <h5 class="fw-bold mb-4 text-uppercase" style="color: #1E3A8A; font-size: 15px; letter-spacing: 0.3px;">
+                    TEST DATA INPUT
+                </h5>
+
+                <!-- Test Type Dropdown (Persis Foto 2) -->
+                <div class="row align-items-center mb-3">
+                    <label class="col-4 fw-semibold text-dark mb-0" style="font-size: 13px;">Test Type:</label>
+                    <div class="col-8">
+                        <select class="form-select rounded-0" id="selA7Type" onchange="onA7TypeChange(this.value)" style="font-size: 13px; height: 36px; border-color: #CBD5E1;">
+                            <option value="JACOMEX">JACOMEX</option>
+                            <option value="VACCUM">VACCUM</option>
+                            <option value="TORSI">TORSI</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- JACOMEX FIELDS (Persis Foto 2) -->
+                <div id="grpA7Jacomex">
+                    <div class="row align-items-center mb-3">
+                        <label class="col-4 fw-normal text-dark mb-0" style="font-size: 13px;">Pressure (BAR):</label>
+                        <div class="col-8">
+                            <input type="text" class="form-control rounded-0" id="inpA7Pressure" value="1.5" style="font-size: 13px; height: 36px; border-color: #CBD5E1;" />
+                        </div>
+                    </div>
+                    <div class="row align-items-center mb-3">
+                        <label class="col-4 fw-normal text-dark mb-0" style="font-size: 13px;">Duration (Seconds):</label>
+                        <div class="col-8">
+                            <input type="text" class="form-control rounded-0" id="inpA7Duration" value="10" style="font-size: 13px; height: 36px; border-color: #CBD5E1;" />
+                        </div>
+                    </div>
+                </div>
+
+                <!-- VACCUM FIELDS -->
+                <div id="grpA7Vaccum" style="display: none;">
+                    <div class="row align-items-center mb-3">
+                        <label class="col-4 fw-normal text-dark mb-0" style="font-size: 13px;">Min Condition (BAR):</label>
+                        <div class="col-8">
+                            <input type="text" class="form-control rounded-0" id="inpA7MinCond" value="-0.75" style="font-size: 13px; height: 36px; border-color: #CBD5E1;" />
+                        </div>
+                    </div>
+                    <div class="row align-items-center mb-3">
+                        <label class="col-4 fw-normal text-dark mb-0" style="font-size: 13px;">Max Condition (BAR):</label>
+                        <div class="col-8">
+                            <input type="text" class="form-control rounded-0" id="inpA7MaxCond" value="-0.8" style="font-size: 13px; height: 36px; border-color: #CBD5E1;" />
+                        </div>
+                    </div>
+                    <div class="row align-items-center mb-3">
+                        <label class="col-4 fw-normal text-dark mb-0" style="font-size: 13px;">Min Duration (Seconds):</label>
+                        <div class="col-8">
+                            <input type="text" class="form-control rounded-0" id="inpA7MinDur" value="10" style="font-size: 13px; height: 36px; border-color: #CBD5E1;" />
+                        </div>
+                    </div>
+                    <div class="row align-items-center mb-3">
+                        <label class="col-4 fw-normal text-dark mb-0" style="font-size: 13px;">Max Duration (Seconds):</label>
+                        <div class="col-8">
+                            <input type="text" class="form-control rounded-0" id="inpA7MaxDur" value="15" style="font-size: 13px; height: 36px; border-color: #CBD5E1;" />
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TORSI FIELDS -->
+                <div id="grpA7Torsi" style="display: none;">
+                    <div class="row align-items-center mb-3">
+                        <label class="col-4 fw-normal text-dark mb-0" style="font-size: 13px;">Min (Kgf.cm):</label>
+                        <div class="col-8">
+                            <input type="text" class="form-control rounded-0" id="inpA7MinTorsi" value="9" style="font-size: 13px; height: 36px; border-color: #CBD5E1;" />
+                        </div>
+                    </div>
+                    <div class="row align-items-center mb-3">
+                        <label class="col-4 fw-normal text-dark mb-0" style="font-size: 13px;">Max (Kgf.cm):</label>
+                        <div class="col-8">
+                            <input type="text" class="form-control rounded-0" id="inpA7MaxTorsi" value="15" style="font-size: 13px; height: 36px; border-color: #CBD5E1;" />
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Description (Persis Foto 2) -->
+                <div class="mb-4">
+                    <label class="form-label fw-bold text-dark mb-1" style="font-size: 13px;">Description:</label>
+                    <textarea class="form-control rounded-0" id="inpA7Desc" rows="3" placeholder="Example: >>>6 pcs / 30 minutes" style="font-size: 13px; border-color: #CBD5E1; resize: none;"></textarea>
+                </div>
+
+                <!-- Footer Buttons (Persis Foto 2) -->
+                <div class="d-flex justify-content-end gap-2 pt-2">
+                    <button type="button" class="btn bg-white border fw-semibold rounded-0" data-bs-dismiss="modal" style="width: 140px; height: 38px; font-size: 12px; color: #334155; border-color: #CBD5E1 !important;">
+                        CANCEL
+                    </button>
+                    <button type="button" class="btn text-white fw-bold rounded-0 shadow-sm d-flex align-items-center justify-content-center gap-1" onclick="commitA7Item()" style="background-color: #0F172A; width: 160px; height: 38px; border: 1px solid #0F172A; font-size: 12px;">
+                        <i class="bi bi-check-lg"></i> SAVE DATA
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- =================================================================== -->
+<!-- SUB-MODAL 3: POPUP DETAIL DAFTAR KODE FG TERDAFTAR                  -->
+<!-- =================================================================== -->
+<div class="modal fade" id="modalAllFgList" tabindex="-1" aria-labelledby="modalAllFgTitle" aria-hidden="true">
+    <div class="modal-dialog modal-md modal-dialog-centered">
+        <div class="modal-content rounded-0 border shadow" style="border-color: #334155 !important;">
+            <div class="modal-header text-white py-2.5 px-3" style="background-color: #0F172A; border-bottom: 2px solid #0078D4;">
+                <h6 class="modal-title d-flex align-items-center mb-0 fw-bold" id="modalAllFgTitle" style="font-size: 13px;">
+                    <i class="bi bi-tags-fill me-2 text-white"></i>
+                    <span>DAFTAR KODE FG TERDAFTAR</span>
+                </h6>
+                <button type="button" class="btn btn-sm p-0 border-0 text-white bg-transparent" data-bs-dismiss="modal" aria-label="Close">
+                    <i class="bi bi-x-lg" style="font-size: 13px;"></i>
+                </button>
+            </div>
+            <div class="modal-body p-3">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <div>
+                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle fw-bold" id="fgModalSpecBadge" style="font-size: 12px;"></span>
+                        <span class="small text-muted ms-1" id="fgModalSpecName"></span>
+                    </div>
+                    <span class="badge bg-secondary" id="fgModalTotalCount">0 Kode FG</span>
+                </div>
+
+                <div class="search-box-container w-100 mb-2">
+                    <i class="bi bi-search search-box-icon"></i>
+                    <input type="text"
+                           class="search-box-input"
+                           id="fgModalSearchInput"
+                           placeholder="Filter kode FG di list..."
+                           oninput="onSearchFgModalList()" />
+                </div>
+
+                <div class="border p-2 bg-light rounded-0 d-flex flex-wrap gap-1" style="max-height: 280px; overflow-y: auto;" id="fgModalPillList">
+                    <!-- Pills injected via JS -->
+                </div>
+            </div>
+            <div class="modal-footer bg-light py-2 px-3 d-flex justify-content-between">
+                <button type="button" class="btn btn-sm btn-outline-primary rounded-0 d-flex align-items-center" onclick="copyAllFgModalCodes()">
+                    <i class="bi bi-clipboard me-1" id="btnCopyIcon"></i> <span id="btnCopyText">Copy Semua Kode FG</span>
+                </button>
+                <button type="button" class="btn btn-sm btn-secondary rounded-0 px-3" data-bs-dismiss="modal">
+                    Tutup
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/pole-canvas-editor.js"></script>
+    <script>
+        // Form In-Memory State
+        let formA6Data = {
+            outerBox: '',
+            layers: '',
+            fg: '',
+            pcsPerBox: '',
+            note: '',
+            image: null,
+            sceneState: null
+        };
+        let formA7List = [];
+        let editingA7Index = -1;
+        let formPalletPdf = { name: '', data: '' };
+        let formFgSpecPdf = { name: '', data: '' };
+        let currentModalFgList = [];
+
+        // Stacked Bootstrap 5 Modals z-index elevation and backdrop fix
+        document.addEventListener('show.bs.modal', function (event) {
+            const shownModals = document.querySelectorAll('.modal.show');
+            const zIndex = 1055 + (10 * shownModals.length);
+            event.target.style.zIndex = zIndex;
+            setTimeout(() => {
+                const backdrops = document.querySelectorAll('.modal-backdrop');
+                if (backdrops.length > 0) {
+                    backdrops[backdrops.length - 1].style.zIndex = zIndex - 5;
+                }
+            }, 10);
+        });
+
+        document.addEventListener('hidden.bs.modal', function () {
+            if (document.querySelectorAll('.modal.show').length > 0) {
+                document.body.classList.add('modal-open');
+            }
+        });
+
+        // Initialize POLE Canvas Editor (Persis POLE / Foto 1)
+        document.addEventListener('DOMContentLoaded', () => {
+            if (window.PoleCanvasEditor) {
+                window.PoleCanvasEditor.init({
+                    onAlert: (t, m) => alert(m),
+                    onSave: (res) => {
+                        const sec = res.sectionData || {};
+                        formA6Data.outerBox = sec.outerBox || '';
+                        formA6Data.layers = sec.layers || '';
+                        formA6Data.fg = sec.fg || '';
+                        formA6Data.note = sec.note || '';
+                        formA6Data.image = sec.imageDataUrl || null;
+                        formA6Data.sceneState = sec.sceneState || null;
+
+                        const ob = parseFloat(formA6Data.outerBox) || 0;
+                        const lay = parseFloat(formA6Data.layers) || 0;
+                        const total = parseFloat(formA6Data.fg) || 0;
+                        if (ob * lay > 0 && total > 0) {
+                            const pcs = total / (ob * lay);
+                            formA6Data.pcsPerBox = Number.isInteger(pcs) ? String(pcs) : pcs.toFixed(1);
+                        }
+
+                        renderA6View();
+                    }
+                });
+            }
+        });
+
+        // Toggle expand/collapse FG codes in table row (Persis Foto 1 & Versi Asli Next.js)
+        function toggleFgList(specId, remainingCount) {
+            const extraBadges = document.querySelectorAll('.fg-extra-' + specId);
+            const btn = document.getElementById('btnToggleFg_' + specId);
+            if (!btn || extraBadges.length === 0) return;
+
+            const isExpanded = btn.getAttribute('data-expanded') === 'true';
+            if (isExpanded) {
+                extraBadges.forEach(el => el.classList.add('d-none'));
+                btn.textContent = `+${remainingCount} lainnya (Lihat Semua)`;
+                btn.title = 'Tampilkan semua Kode FG di baris ini';
+                btn.setAttribute('data-expanded', 'false');
+            } else {
+                extraBadges.forEach(el => el.classList.remove('d-none'));
+                btn.textContent = '▲ Sembunyikan';
+                btn.title = 'Sembunyikan sebagian';
+                btn.setAttribute('data-expanded', 'true');
+            }
+        }
+
+        // Live table search
+        function onSearchSpecTable() {
+            const q = (document.getElementById('specSearchInput').value || '').trim().toLowerCase();
+            const rows = document.querySelectorAll('.spec-row');
+            let visibleCount = 0;
+
+            rows.forEach(r => {
+                const searchStr = r.getAttribute('data-search') || '';
+                if (!q || searchStr.includes(q)) {
+                    r.style.display = '';
+                    visibleCount++;
+                } else {
+                    r.style.display = 'none';
+                }
+            });
+
+            const emptyRow = document.getElementById('emptyRow');
+            if (emptyRow) {
+                emptyRow.style.display = visibleCount === 0 ? '' : 'none';
+            }
+            document.getElementById('tableSummaryCount').textContent = `Menampilkan ${visibleCount} master Spec Code`;
+            document.getElementById('footerCount').textContent = `Total Master: ${visibleCount} Spec Code`;
+        }
+
+        // Parse batch FG input
+        function parseFgInput(text) {
+            if (!text || !text.trim()) return { codes: [], count: 0, dups: 0 };
+            const rawTokens = [];
+            const lines = text.split(/[\r\n]+/);
+
+            lines.forEach(line => {
+                const trimmed = line.trim();
+                if (!trimmed) return;
+                if (trimmed.includes('\t')) {
+                    const cols = trimmed.split('\t').map(c => c.trim()).filter(Boolean);
+                    const fgCol = cols.find(c => c.length >= 5 || c.startsWith('G') || c.startsWith('g')) || cols[0];
+                    if (fgCol) {
+                        const sub = fgCol.split(/[,;]+/).map(s => s.trim().toUpperCase()).filter(Boolean);
+                        rawTokens.push(...sub);
+                    }
+                } else {
+                    const sub = trimmed.split(/[,;\s]+/).map(s => s.trim().toUpperCase()).filter(Boolean);
+                    rawTokens.push(...sub);
+                }
+            });
+
+            const unique = Array.from(new Set(rawTokens));
+            return {
+                codes: unique,
+                count: unique.length,
+                dups: Math.max(0, rawTokens.length - unique.length)
+            };
+        }
+
+        function onFgTextareaInput() {
+            const val = document.getElementById('txtFgCodes').value;
+            const parsed = parseFgInput(val);
+
+            const badgeCount = document.getElementById('fgCountBadge');
+            const emptyHelp = document.getElementById('fgEmptyHelp');
+            const dupsBadge = document.getElementById('fgDupsBadge');
+            const linkHelp = document.getElementById('fgLinkHelp');
+            const actionBtns = document.getElementById('fgQuickActionBtns');
+
+            if (parsed.count > 0) {
+                badgeCount.textContent = `✓ ${parsed.count} Kode FG unik terdaftar`;
+                badgeCount.classList.remove('d-none');
+                emptyHelp.classList.add('d-none');
+                linkHelp.classList.remove('d-none');
+                actionBtns.classList.remove('d-none');
+                actionBtns.classList.add('d-flex');
+            } else {
+                badgeCount.classList.add('d-none');
+                emptyHelp.classList.remove('d-none');
+                linkHelp.classList.add('d-none');
+                actionBtns.classList.add('d-none');
+                actionBtns.classList.remove('d-flex');
+            }
+
+            if (parsed.dups > 0) {
+                dupsBadge.textContent = `<i class="bi bi-info-circle me-1"></i>${parsed.dups} duplikat otomatis dibersihkan`;
+                dupsBadge.classList.remove('d-none');
+            } else {
+                dupsBadge.classList.add('d-none');
+            }
+        }
+
+        function formatFgTextarea(mode) {
+            const val = document.getElementById('txtFgCodes').value;
+            const parsed = parseFgInput(val);
+            if (parsed.codes.length === 0) return;
+
+            if (mode === 'lines') {
+                document.getElementById('txtFgCodes').value = parsed.codes.join('\n');
+            } else {
+                document.getElementById('txtFgCodes').value = parsed.codes.join(', ');
+            }
+            onFgTextareaInput();
+        }
+
+        function clearFgList() {
+            document.getElementById('txtFgCodes').value = '';
+            onFgTextareaInput();
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        // Render Section A.6 in Main Modal (Persis POLE / Foto 1 -> Foto 4)
+        function renderA6View() {
+            const emptyView = document.getElementById('a6EmptyView');
+            const filledView = document.getElementById('a6FilledView');
+            const imgWrapper = document.getElementById('imgA6Wrapper');
+            const imgPreview = document.getElementById('imgA6Preview');
+            const fallbackInfo = document.getElementById('a6FallbackInfo');
+
+            const hasImage = !!formA6Data.image;
+            const hasNumbers = (formA6Data.outerBox && formA6Data.outerBox !== '0') ||
+                               (formA6Data.layers && formA6Data.layers !== '0') ||
+                               (formA6Data.fg && formA6Data.fg !== '0');
+
+            if (!hasImage && !hasNumbers) {
+                emptyView.classList.remove('d-none');
+                filledView.classList.add('d-none');
+                return;
+            }
+
+            emptyView.classList.add('d-none');
+            filledView.classList.remove('d-none');
+
+            if (hasImage) {
+                imgPreview.src = formA6Data.image;
+                imgWrapper.classList.remove('d-none');
+                if (fallbackInfo) fallbackInfo.classList.add('d-none');
+            } else {
+                imgPreview.src = '';
+                imgWrapper.classList.add('d-none');
+                if (fallbackInfo) {
+                    fallbackInfo.classList.remove('d-none');
+                    document.getElementById('lblA6OuterBox').textContent = formA6Data.outerBox || '0';
+                    document.getElementById('lblA6Layers').textContent = formA6Data.layers || '0';
+                    document.getElementById('lblA6TotalFg').textContent = formA6Data.fg || '0';
+                    const noteBox = document.getElementById('boxA6Note');
+                    if (formA6Data.note && formA6Data.note.trim()) {
+                        document.getElementById('lblA6Note').textContent = formA6Data.note;
+                        noteBox.classList.remove('d-none');
+                    } else {
+                        noteBox.classList.add('d-none');
+                    }
+                }
+            }
+        }
+
+        // Buka POLE Canvas Editor Modal (Persis POLE / Foto 1)
+        function openA6Modal() {
+            if (!window.PoleCanvasEditor) {
+                alert('Editor POLE Canvas belum siap.');
+                return;
+            }
+            window.PoleCanvasEditor.open({
+                sectionKey: 'A.6',
+                sectionTitle: 'A.6. Paletisasi',
+                modalTitlePrefix: 'POLE DATA INPUT',
+                isPaletload: true,
+                dims: { width: 640, height: 175 },
+                existingData: {
+                    imageDataUrl: formA6Data.image,
+                    outerBox: formA6Data.outerBox,
+                    layers: formA6Data.layers,
+                    fg: formA6Data.fg,
+                    note: formA6Data.note || '',
+                    sceneState: formA6Data.sceneState
+                },
+                specA6Data: null,
+                isBiphaseDoc: false
+            });
+        }
+
+        function clearA6Data() {
+            formA6Data = { outerBox: '', layers: '', fg: '', pcsPerBox: '', note: '', image: null, sceneState: null };
+            renderA6View();
+        }
+
+        // Render Section A.7 in Main Modal (Persis POLE / Foto 4)
+        function getA7DisplayText(item) {
+            const t = (item.type || '').toUpperCase();
+            let text = '';
+            if (t === 'VACCUM') {
+                text = `>> Test Vaccum sampai dengan kondisi ${item.minCondition || '-0.75'} s/d ${item.maxCondition || '-0.8'} bar dan tahan selama ${item.minDuration || '10'}-${item.maxDuration || '15'} detik`;
+            } else if (t === 'TORSI') {
+                text = `>> Torque Check, Standar T0 : Min/Max ${item.minTorsi || '9'}-${item.maxTorsi || '15'} Kgf.cm`;
+            } else {
+                text = `>> TEST JACOMEX PRESSURE ${item.pressure || '1.5'} BAR SELAMA ${item.duration || '10'} DETIK`;
+            }
+            if (item.description && item.description.trim()) {
+                text += ` ${item.description.trim()}`;
+            }
+            return text;
+        }
+
+        function renderA7View() {
+            const emptyView = document.getElementById('a7EmptyView');
+            const filledView = document.getElementById('a7FilledView');
+            const listCont = document.getElementById('a7ItemListContainer');
+
+            if (!formA7List || formA7List.length === 0) {
+                emptyView.classList.remove('d-none');
+                filledView.classList.add('d-none');
+                listCont.innerHTML = '';
+                return;
+            }
+
+            emptyView.classList.add('d-none');
+            filledView.classList.remove('d-none');
+
+            let html = '';
+            formA7List.forEach((item, idx) => {
+                const text = getA7DisplayText(item);
+                html += `
+                    <div class="d-flex align-items-center gap-2 mb-1">
+                        <span class="fw-bold text-black select-text" style="font-size: 11.5px; line-height: 1.25; cursor: pointer;" onclick="openA7ItemModal(${idx})" title="Klik untuk edit">${escapeHtml(text)}</span>
+                        <button type="button" 
+                                class="btn-a7-del-circle"
+                                onclick="deleteA7Item(${idx})" 
+                                title="Hapus test">
+                            ✕
+                        </button>
+                    </div>
+                `;
+            });
+            listCont.innerHTML = html;
+        }
+
+        function onAddEditTestClick() {
+            const existingTypes = formA7List.map(x => (x.type || '').toUpperCase());
+            let defaultType = 'JACOMEX';
+            if (!existingTypes.includes('JACOMEX')) defaultType = 'JACOMEX';
+            else if (!existingTypes.includes('VACCUM')) defaultType = 'VACCUM';
+            else if (!existingTypes.includes('TORSI')) defaultType = 'TORSI';
+            openA7ItemModal(defaultType);
+        }
+
+        // Buka Sub-modal Input Test Data A.7 (Persis POLE / Foto 2)
+        function openA7ItemModal(indexOrType = 'JACOMEX') {
+            if (typeof indexOrType === 'number') {
+                editingA7Index = indexOrType;
+                const item = formA7List[editingA7Index];
+                if (item) {
+                    const t = item.type || 'JACOMEX';
+                    document.getElementById('selA7Type').value = t;
+                    onA7TypeChange(t);
+                    document.getElementById('inpA7Pressure').value = item.pressure || '1.5';
+                    document.getElementById('inpA7Duration').value = item.duration || '10';
+                    document.getElementById('inpA7MinCond').value = item.minCondition || '-0.75';
+                    document.getElementById('inpA7MaxCond').value = item.maxCondition || '-0.8';
+                    document.getElementById('inpA7MinDur').value = item.minDuration || '10';
+                    document.getElementById('inpA7MaxDur').value = item.maxDuration || '15';
+                    document.getElementById('inpA7MinTorsi').value = item.minTorsi || '9';
+                    document.getElementById('inpA7MaxTorsi').value = item.maxTorsi || '15';
+                    document.getElementById('inpA7Desc').value = item.description || '';
+                }
+            } else {
+                editingA7Index = -1;
+                const type = (indexOrType || 'JACOMEX').toUpperCase();
+                document.getElementById('selA7Type').value = type;
+                onA7TypeChange(type);
+                document.getElementById('inpA7Pressure').value = '1.5';
+                document.getElementById('inpA7Duration').value = '10';
+                document.getElementById('inpA7MinCond').value = '-0.75';
+                document.getElementById('inpA7MaxCond').value = '-0.8';
+                document.getElementById('inpA7MinDur').value = '10';
+                document.getElementById('inpA7MaxDur').value = '15';
+                document.getElementById('inpA7MinTorsi').value = '9';
+                document.getElementById('inpA7MaxTorsi').value = '15';
+                document.getElementById('inpA7Desc').value = '';
+            }
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('modalA7ItemForm')).show();
+        }
+
+        function onA7TypeChange(val) {
+            const t = val.toUpperCase();
+            document.getElementById('grpA7Jacomex').style.display = t === 'JACOMEX' ? 'block' : 'none';
+            document.getElementById('grpA7Vaccum').style.display = t === 'VACCUM' ? 'block' : 'none';
+            document.getElementById('grpA7Torsi').style.display = t === 'TORSI' ? 'block' : 'none';
+        }
+
+        function commitA7Item() {
+            const type = document.getElementById('selA7Type').value.toUpperCase();
+            const desc = document.getElementById('inpA7Desc').value.trim();
+
+            const item = {
+                type: type,
+                pressure: document.getElementById('inpA7Pressure').value.trim(),
+                duration: document.getElementById('inpA7Duration').value.trim(),
+                minCondition: document.getElementById('inpA7MinCond').value.trim(),
+                maxCondition: document.getElementById('inpA7MaxCond').value.trim(),
+                minDuration: document.getElementById('inpA7MinDur').value.trim(),
+                maxDuration: document.getElementById('inpA7MaxDur').value.trim(),
+                minTorsi: document.getElementById('inpA7MinTorsi').value.trim(),
+                maxTorsi: document.getElementById('inpA7MaxTorsi').value.trim(),
+                description: desc
+            };
+
+            if (editingA7Index >= 0 && editingA7Index < formA7List.length) {
+                formA7List[editingA7Index] = item;
+            } else {
+                const existingIdx = formA7List.findIndex(x => (x.type || '').toUpperCase() === type);
+                if (existingIdx >= 0) {
+                    formA7List[existingIdx] = item;
+                } else {
+                    formA7List.push(item);
+                }
+            }
+
+            renderA7View();
+            bootstrap.Modal.getInstance(document.getElementById('modalA7ItemForm')).hide();
+        }
+
+        function deleteA7Item(idx) {
+            formA7List.splice(idx, 1);
+            renderA7View();
+        }
+
+        // Section PDF Handlers in Main Modal
+        function onPdfFileSelected(e, type) {
+            const file = e.target.files?.[0];
+            if (!file) return;
+
+            if (!file.name.toLowerCase().endsWith('.pdf') && file.type !== 'application/pdf') {
+                alert('Hanya file PDF yang diperbolehkan (.pdf)!');
+                e.target.value = '';
+                return;
+            }
+
+            if (file.size > 30 * 1024 * 1024) {
+                alert('Ukuran file PDF maksimal 30MB!');
+                e.target.value = '';
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                if (type === 'pallet') {
+                    formPalletPdf = { name: file.name, data: evt.target.result };
+                } else {
+                    formFgSpecPdf = { name: file.name, data: evt.target.result };
+                }
+                updatePdfCardsView();
+            };
+            reader.readAsDataURL(file);
+            e.target.value = '';
+        }
+
+        function updatePdfCardsView() {
+            // Pallet Card
+            const palletEmpty = document.getElementById('boxPalletEmpty');
+            const palletUploaded = document.getElementById('boxPalletUploaded');
+            const palletStatus = document.getElementById('badgePalletStatus');
+
+            if (formPalletPdf && formPalletPdf.name) {
+                palletEmpty.classList.add('d-none');
+                palletUploaded.classList.remove('d-none');
+                palletStatus.innerHTML = '<span class="badge rounded-0" style="background-color: #ECFDF5; color: #065F46; border: 1px solid #A7F3D0; font-size: 10px; font-weight: 600;">✓ Terunggah</span>';
+                document.getElementById('lblPalletFilename').textContent = formPalletPdf.name;
+                document.getElementById('lblPalletFilename').title = formPalletPdf.name;
+            } else {
+                palletEmpty.classList.remove('d-none');
+                palletUploaded.classList.add('d-none');
+                palletStatus.innerHTML = '<span class="badge rounded-0" style="background-color: #F1F5F9; color: #475569; border: 1px solid #CBD5E1; font-size: 9.5px; font-weight: 600; padding: 2px 7px;">Belum ada file</span>';
+            }
+
+            // FG Spec Card
+            const fgSpecEmpty = document.getElementById('boxFgSpecEmpty');
+            const fgSpecUploaded = document.getElementById('boxFgSpecUploaded');
+            const fgSpecStatus = document.getElementById('badgeFgSpecStatus');
+
+            if (formFgSpecPdf && formFgSpecPdf.name) {
+                fgSpecEmpty.classList.add('d-none');
+                fgSpecUploaded.classList.remove('d-none');
+                fgSpecStatus.innerHTML = '<span class="badge rounded-0" style="background-color: #ECFDF5; color: #065F46; border: 1px solid #A7F3D0; font-size: 10px; font-weight: 600;">✓ Terunggah</span>';
+                document.getElementById('lblFgSpecFilename').textContent = formFgSpecPdf.name;
+                document.getElementById('lblFgSpecFilename').title = formFgSpecPdf.name;
+            } else {
+                fgSpecEmpty.classList.remove('d-none');
+                fgSpecUploaded.classList.add('d-none');
+                fgSpecStatus.innerHTML = '<span class="badge rounded-0" style="background-color: #F1F5F9; color: #475569; border: 1px solid #CBD5E1; font-size: 9.5px; font-weight: 600; padding: 2px 7px;">Belum ada file</span>';
+            }
+        }
+
+        function removeUploadedPdf(type) {
+            if (type === 'pallet') {
+                formPalletPdf = { name: '', data: '' };
+            } else {
+                formFgSpecPdf = { name: '', data: '' };
+            }
+            updatePdfCardsView();
+        }
+
+        function previewUploadedPdf(type) {
+            const pdf = type === 'pallet' ? formPalletPdf : formFgSpecPdf;
+            if (!pdf || !pdf.data) return;
+            openPdfInNewTab(pdf.data, pdf.name);
+        }
+
+        function downloadUploadedPdf(type) {
+            const pdf = type === 'pallet' ? formPalletPdf : formFgSpecPdf;
+            if (!pdf || !pdf.data) return;
+            downloadPdfFile(pdf.data, pdf.name);
+        }
+
+        function openPdfInNewTab(dataUri, filename) {
+            if (!dataUri) return;
+            try {
+                const parts = dataUri.split(',');
+                const base64 = parts[1] || parts[0];
+                const byteCharacters = atob(base64);
+                const byteNumbers = new Array(byteCharacters.length);
+                for (let i = 0; i < byteCharacters.length; i++) {
+                    byteNumbers[i] = byteCharacters.charCodeAt(i);
+                }
+                const byteArray = new Uint8Array(byteNumbers);
+                const blob = new Blob([byteArray], { type: 'application/pdf' });
+                const blobUrl = URL.createObjectURL(blob);
+                window.open(blobUrl, '_blank');
+            } catch (e) {
+                const win = window.open();
+                if (win) {
+                    win.document.write(`<html><head><title>${filename || 'PDF Preview'}</title></head><body style="margin:0"><embed width="100%" height="100%" src="${dataUri}" type="application/pdf"></body></html>`);
+                }
+            }
+        }
+
+        function downloadPdfFile(dataUri, filename) {
+            if (!dataUri) return;
+            const a = document.createElement('a');
+            a.href = dataUri;
+            a.download = filename || 'document.pdf';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+        }
+
+        // Open Modal: Tambah Spec Code (Persis Foto 2)
+        function openCreateModal() {
+            document.getElementById('modalSpecCodeTitle').innerHTML = 'TAMBAH SPEC CODE';
+            document.getElementById('editMasterId').value = '';
+            document.getElementById('inpSpecCode').value = '';
+            document.getElementById('inpSpecCode').readOnly = false;
+            document.getElementById('txtFgCodes').value = '';
+            onFgTextareaInput();
+
+            formA6Data = { outerBox: '', layers: '', fg: '', pcsPerBox: '', note: '', image: null, sceneState: null };
+            renderA6View();
+
+            formA7List = [];
+            renderA7View();
+
+            formPalletPdf = { name: '', data: '' };
+            formFgSpecPdf = { name: '', data: '' };
+            updatePdfCardsView();
+
+            new bootstrap.Modal(document.getElementById('modalSpecCodeForm')).show();
+        }
+
+        // Open Modal: Edit Spec Code (Persis Foto 3)
+        async function openEditModalById(id) {
+            try {
+                const res = await fetch(`/api/speccode/${id}`);
+                if (!res.ok) {
+                    alert('Gagal mengambil data spec code');
+                    return;
+                }
+                const data = await res.json();
+
+                document.getElementById('modalSpecCodeTitle').innerHTML = `EDIT SPEC CODE: ${data.specCode}`;
+                document.getElementById('editMasterId').value = data.id || '';
+                document.getElementById('inpSpecCode').value = data.specCode || '';
+
+                // FG Codes
+                const fgTokens = (data.fgCodes || '').split(/[,;\s\n\r]+/).map(s => s.trim().toUpperCase()).filter(Boolean);
+                const uniqueFgs = Array.from(new Set(fgTokens));
+                document.getElementById('txtFgCodes').value = uniqueFgs.join('\n');
+                onFgTextareaInput();
+
+                // A.6
+                formA6Data = { outerBox: '', layers: '', fg: '', pcsPerBox: '', note: '', image: null, sceneState: null };
+                if (data.a6DataJson) {
+                    try {
+                        const a6 = typeof data.a6DataJson === 'string' ? JSON.parse(data.a6DataJson) : data.a6DataJson;
+                        formA6Data.outerBox = a6.outerBox || a6.paletloadOuterBox || '';
+                        formA6Data.layers = a6.layers || a6.paletloadLayers || '';
+                        formA6Data.fg = a6.fg || a6.paletloadFg || '';
+                        formA6Data.pcsPerBox = a6.pcsPerBox || '';
+                        formA6Data.note = a6.note || '';
+                        formA6Data.image = a6.imageDataUrl || a6.paletloadImageData || null;
+                        formA6Data.sceneState = a6.sceneState || null;
+                    } catch (e) { }
+                }
+                renderA6View();
+
+                // A.7
+                formA7List = [];
+                if (data.a7DataJson) {
+                    try {
+                        const a7 = typeof data.a7DataJson === 'string' ? JSON.parse(data.a7DataJson) : data.a7DataJson;
+                        formA7List = Array.isArray(a7) ? a7 : (a7.data || []);
+                    } catch (e) { }
+                }
+                renderA7View();
+
+                // PDF
+                formPalletPdf = { name: data.palletPdfName || '', data: data.palletPdfData || '' };
+                formFgSpecPdf = { name: data.fgSpecPdfName || '', data: data.fgSpecPdfData || '' };
+                updatePdfCardsView();
+
+                new bootstrap.Modal(document.getElementById('modalSpecCodeForm')).show();
+            } catch (err) {
+                alert('Terjadi kesalahan saat memuat data: ' + err.message);
+            }
+        }
+
+        // Save Master Spec Code
+        async function saveSpecMaster() {
+            const specCode = document.getElementById('inpSpecCode').value.trim().toUpperCase();
+            if (!specCode) {
+                alert('SPEC CODE wajib diisi!');
+                document.getElementById('inpSpecCode').focus();
+                return;
+            }
+
+            const idVal = document.getElementById('editMasterId').value;
+            const parsedFg = parseFgInput(document.getElementById('txtFgCodes').value);
+            const fgCodesJoined = parsedFg.codes.join(', ');
+
+            // Construct A.6 JSON
+            let a6DataJson = null;
+            if (formA6Data.outerBox || formA6Data.layers || formA6Data.fg || formA6Data.image) {
+                a6DataJson = JSON.stringify({
+                    outerBox: formA6Data.outerBox,
+                    layers: formA6Data.layers,
+                    fg: formA6Data.fg,
+                    pcsPerBox: formA6Data.pcsPerBox,
+                    note: formA6Data.note || '',
+                    paletloadOuterBox: formA6Data.outerBox,
+                    paletloadLayers: formA6Data.layers,
+                    paletloadFg: formA6Data.fg,
+                    imageDataUrl: formA6Data.image,
+                    paletloadImageData: formA6Data.image,
+                    sceneState: formA6Data.sceneState || null
+                });
+            }
+
+            // Construct A.7 JSON
+            const a7DataJson = formA7List.length > 0 ? JSON.stringify(formA7List) : null;
+
+            const payload = {
+                id: idVal ? parseInt(idVal) : null,
+                specCode: specCode,
+                specName: null,
+                fgCodes: fgCodesJoined,
+                a6DataJson: a6DataJson,
+                a7DataJson: a7DataJson,
+                palletPdfName: formPalletPdf.name || null,
+                palletPdfData: formPalletPdf.data || null,
+                fgSpecPdfName: formFgSpecPdf.name || null,
+                fgSpecPdfData: formFgSpecPdf.data || null,
+                createdBy: '@Model.CurrentUsername'
+            };
+
+            const btnSave = document.getElementById('btnSaveMaster');
+            btnSave.disabled = true;
+            btnSave.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Menyimpan...';
+
+            try {
+                const res = await fetch('/api/speccode', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!res.ok) {
+                    const err = await res.json();
+                    throw new Error(err.message || 'Gagal menyimpan data');
+                }
+
+                bootstrap.Modal.getInstance(document.getElementById('modalSpecCodeForm')).hide();
+                window.location.reload();
+            } catch (err) {
+                alert('Gagal menyimpan Spec Code: ' + err.message);
+                btnSave.disabled = false;
+                btnSave.innerHTML = '<i class="bi bi-check2 fs-6"></i> Simpan Spec Code';
+            }
+        }
+
+        async function deleteSpecMaster(id, specCode) {
+            if (!confirm(`Apakah Anda yakin ingin menghapus Master Spec Code "${specCode}"?\nSemua pemetaan template untuk kode ini akan terhapus!`)) {
+                return;
+            }
+
+            try {
+                const res = await fetch(`/api/speccode/${id}`, { method: 'DELETE' });
+                if (!res.ok) {
+                    const err = await res.json();
+                    throw new Error(err.message || 'Gagal menghapus');
+                }
+                window.location.reload();
+            } catch (err) {
+                alert('Gagal menghapus: ' + err.message);
+            }
+        }
+
+        // Popup all FG Codes
+        async function openAllFgModal(specCode, specName, id) {
+            document.getElementById('fgModalSpecBadge').textContent = specCode;
+            document.getElementById('fgModalSpecName').textContent = specName || '';
+            document.getElementById('fgModalSearchInput').value = '';
+
+            try {
+                const res = await fetch(`/api/speccode/${id}`);
+                if (!res.ok) return;
+                const data = await res.json();
+
+                const tokens = (data.fgCodes || '').split(/[,;\s\n\r]+/).map(s => s.trim().toUpperCase()).filter(Boolean);
+                currentModalFgList = Array.from(new Set(tokens));
+
+                renderModalFgPills(currentModalFgList);
+                document.getElementById('fgModalTotalCount').textContent = `${currentModalFgList.length} Kode FG`;
+
+                new bootstrap.Modal(document.getElementById('modalAllFgList')).show();
+            } catch (err) {
+                alert('Gagal memuat rincian FG');
+            }
+        }
+
+        function renderModalFgPills(list) {
+            const container = document.getElementById('fgModalPillList');
+            if (list.length === 0) {
+                container.innerHTML = '<span class="text-muted small fst-italic">Tidak ada Kode FG yang cocok.</span>';
+                return;
+            }
+            let html = '';
+            list.forEach(fg => {
+                html += `<span class="fg-badge-pill">${fg}</span>`;
+            });
+            container.innerHTML = html;
+        }
+
+        function onSearchFgModalList() {
+            const q = (document.getElementById('fgModalSearchInput').value || '').trim().toUpperCase();
+            if (!q) {
+                renderModalFgPills(currentModalFgList);
+                return;
+            }
+            const filtered = currentModalFgList.filter(x => x.includes(q));
+            renderModalFgPills(filtered);
+        }
+
+        function copyAllFgModalCodes() {
+            if (currentModalFgList.length === 0) return;
+            const text = currentModalFgList.join('\n');
+            navigator.clipboard.writeText(text).then(() => {
+                const icon = document.getElementById('btnCopyIcon');
+                const textSpan = document.getElementById('btnCopyText');
+                icon.className = 'bi bi-check-lg me-1 text-success';
+                textSpan.textContent = 'Berhasil Dicopy!';
+                setTimeout(() => {
+                    icon.className = 'bi bi-clipboard me-1';
+                    textSpan.textContent = 'Copy Semua Kode FG';
+                }, 2000);
+            });
+        }
+
+        function refreshTableData() {
+            window.location.reload();
+        }
+    </script>
+}

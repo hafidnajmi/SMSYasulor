@@ -1,0 +1,36 @@
+@* Reusable centered confirmation modal when exiting with unsaved changes *@
+<div class="modal fade" id="modalBackConfirm" tabindex="-1" aria-labelledby="modalBackConfirmTitle" aria-hidden="true" style="z-index: 1060;">
+    <div class="modal-dialog modal-dialog-centered im-confirm-dialog">
+        <div class="modal-content im-confirm-content">
+            <div class="im-confirm-header">
+                <div class="d-flex align-items-center" style="gap: 8px;">
+                    <i class="bi bi-square-fill" style="color: #0078D4; font-size: 13px; line-height: 1;" aria-hidden="true"></i>
+                    <span id="modalBackConfirmTitle" style="font-size: 12px; color: #000000;">Kembali</span>
+                </div>
+                <button type="button" class="im-confirm-close" data-bs-dismiss="modal" aria-label="Tutup">
+                    <i class="bi bi-x-lg" style="font-size: 11px;" aria-hidden="true"></i>
+                </button>
+            </div>
+
+            <div class="im-confirm-body">
+                <i class="bi bi-question-circle-fill flex-shrink-0" style="color: #0078D4; font-size: 46px; line-height: 1; margin-top: 2px;" aria-hidden="true"></i>
+                <div>
+                    <h2 class="im-confirm-title">Apakah Anda yakin ingin kembali?</h2>
+                    <p class="im-confirm-text">
+                        Semua perubahan yang belum disimpan akan dibatalkan dan data akan dikembalikan ke kondisi terakhir yang tersimpan.
+                    </p>
+                </div>
+            </div>
+
+            <div class="im-confirm-footer">
+                <button type="button" id="btnConfirmDiscardBack" class="btn-im-discard" onclick="discardChangesAndClose()">
+                    Ya, Batalkan Perubahan
+                </button>
+                <button type="button" id="btnStayOnPage" class="btn-im-stay" data-bs-dismiss="modal">
+                    Tetap di Halaman Ini
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+

@@ -5,6 +5,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>ROOT</AssemblyName>
+    <DefaultItemExcludes>$(DefaultItemExcludes);IM_DIGITAL\**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>
@@ -12,7 +13,7 @@
     <PackageReference Include="BCrypt.Net-Next" Version="4.2.0" />
     <PackageReference Include="ClosedXML" Version="0.105.1" />
     <PackageReference Include="Dapper" Version="2.1.35" />
-    <PackageReference Include="Serilog" Version="4.2.0" />
+    <PackageReference Include="Serilog" Version="4.4.0" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="9.0.3">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
@@ -21,11 +22,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="wwwroot\im-digital\IM_DIGITAL_FULL_PLUG_AND_PLAY\IM_DIGITAL_FULL_PLUG_AND_PLAY\IM_DIGITAL_FULL_PLUG_AND_PLAY\dotnet\PPI.IM.Domain\**\*.cs" Exclude="wwwroot\im-digital\**\obj\**;wwwroot\im-digital\**\bin\**" LinkBase="ImDomain" />
-    <Compile Include="wwwroot\im-digital\IM_DIGITAL_FULL_PLUG_AND_PLAY\IM_DIGITAL_FULL_PLUG_AND_PLAY\IM_DIGITAL_FULL_PLUG_AND_PLAY\dotnet\PPI.IM.Infrastructure\**\*.cs" Exclude="wwwroot\im-digital\**\obj\**;wwwroot\im-digital\**\bin\**" LinkBase="ImInfrastructure" />
-    <Compile Include="wwwroot\im-digital\IM_DIGITAL_FULL_PLUG_AND_PLAY\IM_DIGITAL_FULL_PLUG_AND_PLAY\IM_DIGITAL_FULL_PLUG_AND_PLAY\dotnet\PPI.IM.Application\**\*.cs" Exclude="wwwroot\im-digital\**\obj\**;wwwroot\im-digital\**\bin\**" LinkBase="ImApplication" />
-    <Compile Include="wwwroot\im-digital\IM_DIGITAL_FULL_PLUG_AND_PLAY\IM_DIGITAL_FULL_PLUG_AND_PLAY\IM_DIGITAL_FULL_PLUG_AND_PLAY\dotnet\PPI.IM.WebApi\Controllers\*.cs" LinkBase="ImControllers" />
-    <Compile Include="wwwroot\im-digital\IM_DIGITAL_FULL_PLUG_AND_PLAY\IM_DIGITAL_FULL_PLUG_AND_PLAY\IM_DIGITAL_FULL_PLUG_AND_PLAY\dotnet\PPI.IM.WebApi\Models\*.cs" LinkBase="ImModels" />
+    <ProjectReference Include="IM_DIGITAL\PPI.IM.Domain\PPI.IM.Domain.csproj" />
+    <ProjectReference Include="IM_DIGITAL\PPI.IM.Application\PPI.IM.Application.csproj" />
+    <ProjectReference Include="IM_DIGITAL\PPI.IM.Infrastructure\PPI.IM.Infrastructure.csproj" />
   </ItemGroup>
 
   <Target Name="CopyAsUPMSWeb" AfterTargets="Build;Publish">

@@ -82,13 +82,21 @@ namespace UPMS.Web.Controllers
 
         public async Task<IActionResult> Index()
         {
+            if (!await UPMS.Web.Helpers.RbacHelper.HasPermissionAsync(_db, User.Identity?.Name, u => u.CanEmailSettings))
+            {
+                return RedirectToAction("AccessDenied", "Account");
+            }
+
+            var rawPass = await GetSettingAsync("sender_password", "");
+            var rawPassRfq = await GetSettingAsync("sender_password_rfq", "");
+
             var vm = new EmailSettingsViewModel
             {
                 EmailEnabled = (await GetSettingAsync("email_enabled", "0")) == "1",
                 SmtpServer = await GetSettingAsync("smtp_server", "smtp.office365.com"),
                 SmtpPort = int.TryParse(await GetSettingAsync("smtp_port", "587"), out int p1) ? p1 : 587,
                 SenderEmail = await GetSettingAsync("sender_email", ""),
-                SenderPassword = await GetSettingAsync("sender_password", ""),
+                SenderPassword = string.IsNullOrEmpty(rawPass) ? "" : "••••••••",
                 ReceiverEmail = await GetSettingAsync("receiver_email", ""),
                 EnableLowStockAlert = (await GetSettingAsync("enable_low_stock_alert", "1")) == "1",
                 EnableDailyReportSchedule = (await GetSettingAsync("enable_daily_report_schedule", "0")) == "1",
@@ -96,7 +104,7 @@ namespace UPMS.Web.Controllers
                 SmtpServerRfq = await GetSettingAsync("smtp_server_rfq", "smtp.office365.com"),
                 SmtpPortRfq = int.TryParse(await GetSettingAsync("smtp_port_rfq", "587"), out int p2) ? p2 : 587,
                 SenderEmailRfq = await GetSettingAsync("sender_email_rfq", ""),
-                SenderPasswordRfq = await GetSettingAsync("sender_password_rfq", ""),
+                SenderPasswordRfq = string.IsNullOrEmpty(rawPassRfq) ? "" : "••••••••",
                 ReceiverEmailRfq = await GetSettingAsync("receiver_email_rfq", "")
             };
 
@@ -147,12 +155,17 @@ namespace UPMS.Web.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Save(EmailSettingsViewModel model)
         {
+            if (!await UPMS.Web.Helpers.RbacHelper.HasPermissionAsync(_db, User.Identity?.Name, u => u.CanEmailSettings))
+            {
+                return Forbid();
+            }
+
             await SetSettingAsync("email_enabled", model.EmailEnabled ? "1" : "0");
 
             await SetSettingAsync("smtp_server", model.SmtpServer?.Trim() ?? "");
             await SetSettingAsync("smtp_port", model.SmtpPort.ToString());
             await SetSettingAsync("sender_email", model.SenderEmail?.Trim() ?? "");
-            if (!string.IsNullOrWhiteSpace(model.SenderPassword))
+            if (!string.IsNullOrWhiteSpace(model.SenderPassword) && model.SenderPassword != "••••••••")
             {
                 await SetSettingAsync("sender_password", model.SenderPassword.Trim());
             }
@@ -163,7 +176,7 @@ namespace UPMS.Web.Controllers
             await SetSettingAsync("smtp_server_rfq", model.SmtpServerRfq?.Trim() ?? "");
             await SetSettingAsync("smtp_port_rfq", model.SmtpPortRfq.ToString());
             await SetSettingAsync("sender_email_rfq", model.SenderEmailRfq?.Trim() ?? "");
-            if (!string.IsNullOrWhiteSpace(model.SenderPasswordRfq))
+            if (!string.IsNullOrWhiteSpace(model.SenderPasswordRfq) && model.SenderPasswordRfq != "••••••••")
             {
                 await SetSettingAsync("sender_password_rfq", model.SenderPasswordRfq.Trim());
             }
@@ -176,20 +189,38 @@ namespace UPMS.Web.Controllers
         [HttpPost]
         public async Task<IActionResult> TestSmtpConnection(string server, int port, string email, string password)
         {
+            if (!await UPMS.Web.Helpers.RbacHelper.HasPermissionAsync(_db, User.Identity?.Name, u => u.CanEmailSettings))
+            {
+                return Forbid();
+            }
+
             if (string.IsNullOrWhiteSpace(server) || string.IsNullOrWhiteSpace(email))
             {
                 return Json(new { success = false, message = "Harap isi SMTP Server dan Email Pengirim." });
             }
 
+            int[] allowedPorts = { 25, 465, 587, 2525 };
+            if (!allowedPorts.Contains(port))
+            {
+                return Json(new { success = false, message = "Port SMTP tidak diizinkan. Gunakan port standar (25, 465, 587, atau 2525)." });
+            }
+
+            string trimmedServer = server.Trim();
+            var forbiddenHosts = new[] { "127.0.0.1", "localhost", "169.254.169.254", "0.0.0.0", "::1" };
+            if (forbiddenHosts.Any(h => string.Equals(trimmedServer, h, StringComparison.OrdinalIgnoreCase)) || trimmedServer.StartsWith("10.") || trimmedServer.StartsWith("192.168."))
+            {
+                return Json(new { success = false, message = "Host SMTP internal / loopback tidak diizinkan." });
+            }
+
             string passToUse = password;
-            if (string.IsNullOrWhiteSpace(passToUse))
+            if (string.IsNullOrWhiteSpace(passToUse) || passToUse == "••••••••")
             {
                 passToUse = await GetSettingAsync("sender_password", "");
             }
 
             try
             {
-                using var client = new SmtpClient(server.Trim(), port)
+                using var client = new SmtpClient(trimmedServer, port)
                 {
                     Credentials = new NetworkCredential(email.Trim(), passToUse),
                     EnableSsl = true,
@@ -208,6 +239,10 @@ namespace UPMS.Web.Controllers
         [HttpPost]
         public async Task<IActionResult> SendTestReport(string? server, int? port, string? sender, string? pass, string? receiver)
         {
+            if (!await UPMS.Web.Helpers.RbacHelper.HasPermissionAsync(_db, User.Identity?.Name, u => u.CanEmailSettings))
+            {
+                return Forbid();
+            }
             if (string.IsNullOrWhiteSpace(server)) server = await GetSettingAsync("smtp_server", "smtp.office365.com");
             int portToUse = (port.HasValue && port.Value > 0) ? port.Value : (int.TryParse(await GetSettingAsync("smtp_port", "587"), out int p) ? p : 587);
             if (string.IsNullOrWhiteSpace(sender)) sender = await GetSettingAsync("sender_email", "");

@@ -1,0 +1,148 @@
+@page "/im-digital/login"
+@model PPI.IM.WebApi.Pages.LoginModel
+@{
+    ViewData["Title"] = "Sign In";
+}
+
+<style>
+    .login-back-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        color: #005A9E;
+        text-decoration: none;
+        font-size: 13px;
+        font-weight: 400 !important;
+        background: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
+        padding: 0;
+        transition: color 0.15s ease-in-out;
+    }
+
+    .login-back-link:hover {
+        color: #003A66;
+        text-decoration: underline;
+    }
+
+    .login-back-link:focus,
+    .login-back-link:active {
+        color: #002D50;
+        outline: none;
+        box-shadow: none;
+    }
+
+    .login-back-link i {
+        font-size: 13px;
+        transition: transform 0.15s ease-in-out;
+    }
+
+    .login-back-link:hover i {
+        transform: translateX(-3px);
+    }
+</style>
+
+<div class="min-vh-100 d-flex align-items-center justify-content-center p-3" style="background-color: #F4F6F9;">
+    <div class="login-card rounded-0">
+        <!-- Top Back Link to Main Portal (SMS / IM Digital) -->
+        <div class="mb-3 text-start">
+            <a href="/" class="login-back-link" title="Kembali ke menu utama pemilihan sistem (SMS / IM Digital)">
+                <i class="bi bi-arrow-left"></i>
+                <span>Kembali ke Menu Utama</span>
+            </a>
+        </div>
+
+        <!-- Logo Header -->
+        <div class="text-center mb-3">
+            <img src="/images/IM Digital Logo.png?v=3" asp-append-version="true" alt="Instruksi Mutu Digital" class="login-logo mb-3" />
+            <p class="text-secondary small mb-4 px-2" style="font-size: 13px; line-height: 1.5; font-weight: 400;">
+                Sign in to your account to access the document system.
+            </p>
+        </div>
+
+        <!-- Alert Error Message -->
+        @if (!string.IsNullOrEmpty(Model.ErrorMessage))
+        {
+            <div class="alert alert-danger py-2 px-3 small d-flex align-items-center mb-3 rounded-0" role="alert" style="font-size: 12px; font-weight: 400;">
+                <i class="bi bi-exclamation-triangle-fill me-2 flex-shrink-0" style="font-size: 14px;"></i>
+                <div>@Model.ErrorMessage</div>
+            </div>
+        }
+
+        <!-- Form Login -->
+        <form method="post" autocomplete="off">
+            @Html.AntiForgeryToken()
+
+            <!-- Username Field -->
+            <div class="mb-3">
+                <label for="usernameInput" class="form-label" style="font-weight: 500; font-size: 13px;">Username</label>
+                <div class="input-group">
+                    <span class="input-group-text bg-white text-secondary border-end-0 rounded-0" style="border-color: #8A8886;">
+                        <i class="bi bi-person"></i>
+                    </span>
+                    <input type="text"
+                           class="form-control border-start-0 ps-1 rounded-0"
+                           id="usernameInput"
+                           name="Username"
+                           value="@Model.Username"
+                           required
+                           autofocus
+                           placeholder="Masukkan username" />
+                </div>
+            </div>
+
+            <!-- Password Field -->
+            <div class="mb-4">
+                <label for="passwordInput" class="form-label" style="font-weight: 500; font-size: 13px;">Password</label>
+                <div class="input-group">
+                    <span class="input-group-text bg-white text-secondary border-end-0 rounded-0" style="border-color: #8A8886;">
+                        <i class="bi bi-lock"></i>
+                    </span>
+                    <input type="password"
+                           class="form-control border-start-0 border-end-0 ps-1 rounded-0"
+                           id="passwordInput"
+                           name="Password"
+                           required
+                           placeholder="Masukkan password" />
+                    <button type="button"
+                            class="input-group-text bg-white text-secondary border-start-0 rounded-0"
+                            style="border-color: #8A8886; cursor: pointer;"
+                            id="btnTogglePassword"
+                            title="Tampilkan / Sembunyikan Password">
+                        <i class="bi bi-eye" id="eyeIcon"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Submit Button -->
+            <div class="d-grid mb-3">
+                <button type="submit" class="btn btn-primary-custom rounded-0 py-2">
+                    <i class="bi bi-box-arrow-in-right me-1"></i> Sign In
+                </button>
+            </div>
+        </form>
+
+        <!-- Version Footer -->
+        <div class="text-center mt-3 text-muted small" style="font-size: 11px; letter-spacing: 0.5px; font-weight: 400;">
+            IM DIGITAL VERSI 1.8
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.getElementById('btnTogglePassword').addEventListener('click', function () {
+            const pwd = document.getElementById('passwordInput');
+            const eye = document.getElementById('eyeIcon');
+            if (pwd.type === 'password') {
+                pwd.type = 'text';
+                eye.classList.remove('bi-eye');
+                eye.classList.add('bi-eye-slash');
+            } else {
+                pwd.type = 'password';
+                eye.classList.remove('bi-eye-slash');
+                eye.classList.add('bi-eye');
+            }
+        });
+    </script>
+}

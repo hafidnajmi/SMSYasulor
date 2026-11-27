@@ -69,6 +69,7 @@ else
 
 // Add services to the container.
 builder.Services.AddControllersWithViews();
+builder.Services.AddRazorPages();
 
 // Connection string reads dynamically from:
 // 1. Environment variable 'DATABASE_URL' / 'POSTGRES_CONNECTION_STRING' (cloud PaaS)
@@ -132,7 +133,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.LoginPath = "/Account/Login";
         options.AccessDeniedPath = "/Account/AccessDenied";
 
-        options.ExpireTimeSpan = TimeSpan.FromHours(4);
+        options.ExpireTimeSpan = TimeSpan.FromHours(8);
         options.SlidingExpiration = true;
         options.Cookie.MaxAge = TimeSpan.FromHours(8);
 
@@ -140,6 +141,41 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
         options.Cookie.SameSite = SameSiteMode.Lax;
         options.Cookie.Name = "UPMS.Auth";
+
+        options.Events.OnRedirectToLogin = context =>
+        {
+            if (context.Request.Path.StartsWithSegments("/api"))
+            {
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                return Task.CompletedTask;
+            }
+            if (context.Request.Path.StartsWithSegments("/im-digital"))
+            {
+                context.Response.Redirect("/im-digital/login?ReturnUrl=" + Uri.EscapeDataString(context.Request.Path + context.Request.QueryString));
+            }
+            else
+            {
+                context.Response.Redirect(context.RedirectUri);
+            }
+            return Task.CompletedTask;
+        };
+        options.Events.OnRedirectToAccessDenied = context =>
+        {
+            if (context.Request.Path.StartsWithSegments("/api"))
+            {
+                context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                return Task.CompletedTask;
+            }
+            if (context.Request.Path.StartsWithSegments("/im-digital"))
+            {
+                context.Response.Redirect("/im-digital/login");
+            }
+            else
+            {
+                context.Response.Redirect(context.RedirectUri);
+            }
+            return Task.CompletedTask;
+        };
     });
 
 // AUTH-006: Rate limiting (IP-based, using AspNetCoreRateLimit)
@@ -156,6 +192,18 @@ builder.Services.Configure<IpRateLimitOptions>(options =>
             Endpoint = "POST:/Account/Login",
             Period = "15m",
             Limit = 20  // max 20 login attempts per 15 minutes per IP
+        },
+        new RateLimitRule
+        {
+            Endpoint = "POST:/im-digital/login",
+            Period = "5m",
+            Limit = 15  // max 15 login attempts per 5 minutes per IP (Brute-force protection)
+        },
+        new RateLimitRule
+        {
+            Endpoint = "*:/api/users*",
+            Period = "1m",
+            Limit = 60  // max 60 API requests per minute per IP
         }
     };
 });
@@ -175,12 +223,15 @@ builder.Services.AddScoped<IExcelExportService, ExcelExportService>();
 // Configure CORS for Next.js frontend / SPA
 builder.Services.AddCors(options =>
 {
-    options.AddPolicy("AllowAllOrigins",
-        policy => policy
-            .SetIsOriginAllowed(_ => true)
+    options.AddPolicy("AllowAllOrigins", policy =>
+    {
+        var configuredOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
+            ?? new[] { "http://localhost:3000", "http://localhost:5182", "https://localhost:5182" };
+        policy.WithOrigins(configuredOrigins)
             .AllowAnyMethod()
             .AllowAnyHeader()
-            .AllowCredentials());
+            .AllowCredentials();
+    });
 });
 
 // Configure IM Digital DI Services
@@ -208,13 +259,13 @@ if (!string.IsNullOrWhiteSpace(rawCloudConn))
     }
 }
 
-// Fallback to Dewa Cloud host if not running locally
+// Fallback to local PostgreSQL if not running on Cloud
 if (string.IsNullOrWhiteSpace(imDbConfig.Server) || imDbConfig.Server == "YOUR_DB_HOST")
 {
-    imDbConfig.Server = "node79737-sms-yasulor.user.cloudjkt01.com";
+    imDbConfig.Server = "localhost";
     imDbConfig.Port = 5432;
     imDbConfig.Database = "IM-Digital";
-    imDbConfig.Username = "webadmin";
+    imDbConfig.Username = "postgres";
     imDbConfig.SslMode = "Prefer";
 }
 
@@ -228,15 +279,16 @@ if (string.IsNullOrWhiteSpace(imDbConfig.Password) && !string.IsNullOrWhiteSpace
         {
             imDbConfig.Password = npgsqlBuilder.Password;
         }
-        if (!string.IsNullOrWhiteSpace(npgsqlBuilder.Host) && (imDbConfig.Server == "node79737-sms-yasulor.user.cloudjkt01.com" || imDbConfig.Server == "YOUR_DB_HOST"))
+        if (!string.IsNullOrWhiteSpace(npgsqlBuilder.Host))
         {
             imDbConfig.Server = npgsqlBuilder.Host;
             imDbConfig.Port = npgsqlBuilder.Port > 0 ? npgsqlBuilder.Port : 5432;
         }
-        if (!string.IsNullOrWhiteSpace(npgsqlBuilder.Username) && (imDbConfig.Username == "webadmin" || imDbConfig.Username == "YOUR_DB_USER"))
+        if (!string.IsNullOrWhiteSpace(npgsqlBuilder.Username))
         {
             imDbConfig.Username = npgsqlBuilder.Username;
         }
+        imDbConfig.Database = "IM-Digital";
     }
     catch { }
 }
@@ -265,10 +317,34 @@ var forwardedOptions = new ForwardedHeadersOptions
 };
 forwardedOptions.KnownIPNetworks.Clear();
 forwardedOptions.KnownProxies.Clear();
+forwardedOptions.KnownProxies.Add(System.Net.IPAddress.Loopback);
+forwardedOptions.KnownProxies.Add(System.Net.IPAddress.IPv6Loopback);
 app.UseForwardedHeaders(forwardedOptions);
 
+// Global Security Headers Middleware (OWASP ASVS & Dewacloud Hardening)
+app.Use(async (context, next) =>
+{
+    context.Response.OnStarting(() =>
+    {
+        context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+        context.Response.Headers["X-Frame-Options"] = "SAMEORIGIN";
+        context.Response.Headers["X-XSS-Protection"] = "1; mode=block";
+        context.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+        return Task.CompletedTask;
+    });
+    await next();
+});
+
 // Configure the HTTP request pipeline.
-app.UseDeveloperExceptionPage();
+if (app.Environment.IsDevelopment())
+{
+    app.UseDeveloperExceptionPage();
+}
+else
+{
+    app.UseExceptionHandler("/Home/Error");
+    app.UseHsts();
+}
 
 app.UseDefaultFiles();
 
@@ -332,9 +408,10 @@ app.UseAuthorization();
 
 app.MapControllerRoute(
     name: "default",
-    pattern: "{controller=Dashboard}/{action=Index}/{id?}");
+    pattern: "{controller=Portal}/{action=Index}/{id?}");
 
 app.MapControllers();
+app.MapRazorPages();
 
 // Run IM Digital DB initialization asynchronously on background startup
 _ = Task.Run(async () =>

@@ -1,0 +1,753 @@
+@page "/dashboard/filling-history"
+@model PPI.IM.WebApi.Pages.FillingHistoryModel
+@{
+    Layout = "Shared/_DashboardLayout";
+    ViewData["Title"] = "Filling History";
+    ViewData["ActiveMenu"] = "FILLING HISTORY";
+}
+@Html.AntiForgeryToken()
+
+<style>
+    /* Uniform Segoe UI typography & sharp enterprise borders matching DATA IM & UP */
+    body, button, input, select, textarea, table {
+        font-family: var(--im-font-family, 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif) !important;
+    }
+
+    .banner-history {
+        background-color: #EAA700;
+        color: #FFFFFF;
+        padding: 12px 18px;
+        border-radius: 0 !important;
+        margin-bottom: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+
+    .banner-history .banner-title {
+        font-size: 14px;
+        font-weight: 700;
+        color: #FFFFFF;
+        text-transform: uppercase;
+        margin-bottom: 2px;
+    }
+
+    .banner-history .banner-desc {
+        font-size: 12px;
+        color: #FFFFFF;
+        opacity: 0.95;
+        margin-bottom: 0;
+    }
+
+    /* Search Box serasi 100% dengan DATA IM */
+    .search-box-container {
+        border: 1px solid #CBD5E1 !important;
+        border-radius: 0 !important;
+        background-color: #FFFFFF;
+        height: 38px;
+        padding: 0 16px;
+        display: flex;
+        align-items: center;
+        transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+    }
+
+    .search-box-container:focus-within {
+        border-color: #0078D4 !important;
+        box-shadow: 0 0 0 1px #0078D4 !important;
+    }
+
+    .search-box-container .search-box-icon {
+        font-size: 14px;
+        color: #64748B;
+        margin-right: 12px;
+        flex-shrink: 0;
+        display: inline-flex;
+        align-items: center;
+    }
+
+    .search-box-container .search-box-input {
+        border: none !important;
+        outline: none !important;
+        box-shadow: none !important;
+        background: transparent !important;
+        font-size: 12.5px;
+        color: #1E293B;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+    }
+
+    .search-box-container .search-box-input::placeholder {
+        color: #94A3B8;
+        font-size: 12px;
+    }
+
+    /* Font, ukuran, ketebalan & warna tabel serasi 100% dengan DATA IM (Foto 2) */
+    .im-table {
+        font-size: 12px;
+        color: #323130;
+    }
+
+    .im-table th {
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+        color: #605E5C;
+        background-color: #FAF9F8;
+        padding: 9px 12px;
+        border-bottom: 1px solid #EDEBE9;
+        white-space: nowrap;
+        vertical-align: middle;
+    }
+
+    .im-table td {
+        font-size: 12px;
+        color: #323130;
+        padding: 9px 12px;
+        border-bottom: 1px solid #EDEBE9;
+        vertical-align: middle;
+    }
+
+    .im-table tbody tr {
+        transition: background-color 0.1s ease-in-out;
+    }
+
+    .im-table tbody tr:hover td {
+        background-color: #F8FAFC;
+    }
+
+    .btn-view-timeline {
+        background-color: #FFFFFF;
+        color: #323130;
+        border: 1px solid #8A8886;
+        border-radius: 0;
+        font-size: 11.5px;
+        font-weight: 600;
+        padding: 3px 10px;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        transition: background-color 0.12s ease-in-out;
+    }
+
+    .btn-view-timeline:hover {
+        background-color: #F3F2F1;
+        color: #0078D4;
+        border-color: #0078D4;
+    }
+
+    .tl-table th {
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.3px;
+        color: #605E5C;
+        background-color: #FAF9F8;
+        padding: 9px 12px;
+        border-bottom: 1px solid #EDEBE9;
+        white-space: nowrap;
+    }
+
+    .tl-table td {
+        font-size: 12px;
+        color: #323130;
+        padding: 9px 12px;
+        border-bottom: 1px solid #F3F2F1;
+        vertical-align: middle;
+    }
+
+    .tl-sub-row td {
+        background-color: #F8FAFC;
+        font-size: 11.5px;
+        padding: 6px 12px;
+    }
+</style>
+
+<div class="p-3 w-100 d-print-none" style="background-color: #F8FAFC;">
+
+    <!-- 1. Header Banner Kuning (Serasi Launch CO & UP) -->
+    <div class="banner-history shadow-sm rounded-0">
+        <div>
+            <div class="banner-title d-flex align-items-center">
+                <i class="bi bi-clock-history me-2" aria-hidden="true"></i>
+                <span>FILLING HISTORY &mdash; RIWAYAT PENGISIAN DOKUMEN</span>
+            </div>
+            <p class="banner-desc">Pantau status dan alur pengisian seluruh divisi secara terpusat dan real-time.</p>
+        </div>
+    </div>
+
+    <!-- 2. Card Container Putih (Serasi 100% dengan DATA IM Foto 2) -->
+    <div class="bg-white border rounded-0 p-3 shadow-sm mb-3" style="border-color: #EDEBE9 !important;">
+
+        <!-- Search Box + Total Dokumen -->
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+            <div class="search-box-container flex-grow-1">
+                <i class="bi bi-search search-box-icon" aria-hidden="true"></i>
+                <input type="text"
+                       id="searchHistoryInput"
+                       class="search-box-input"
+                       placeholder="Cari nama produk, kode FG, kode SF, no. FLA, atau alasan revisi..."
+                       oninput="filterHistory()"
+                       autocomplete="off" />
+            </div>
+            <div class="text-secondary flex-shrink-0" style="font-size: 12px;">
+                Total Dokumen: <strong id="totalHistoryCount" class="text-dark">0</strong>
+            </div>
+        </div>
+
+        <!-- Table (Font, Ukuran, Tebal, & Warna Persis DATA IM Foto 2) -->
+        <div class="table-responsive" style="border: 1px solid #EDEBE9;">
+            <table class="table im-table table-hover align-middle mb-0 w-100">
+                <thead>
+                    <tr>
+                        <th class="ps-3">Nama Produk</th>
+                        <th style="width: 115px;">Kode FG</th>
+                        <th style="width: 100px;">Kode SF</th>
+                        <th style="width: 220px;">No. FLA</th>
+                        <th style="width: 110px;">Tanggal Issue</th>
+                        <th style="width: 130px;">Alasan Revisi</th>
+                        <th style="width: 165px;">Progres Divisi</th>
+                        <th class="text-center" style="width: 115px;">Status</th>
+                        <th class="text-center pe-3" style="width: 95px;">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody id="historyTableBody">
+                    <tr>
+                        <td colspan="9" class="text-center py-4 text-secondary">
+                            <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
+                            Memuat riwayat pengisian dokumen...
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Footer Bar di dalam Card Container (Persis DATA IM Foto 2) -->
+        <div class="d-flex justify-content-between align-items-center pt-3 mt-3 border-top text-secondary" style="font-size: 11px;">
+            <span id="footerHistoryCount">0 dokumen di FILLING HISTORY</span>
+            <span>IM DIGITAL VERSI 1.8</span>
+        </div>
+
+    </div>
+
+</div>
+
+<!-- Modal Detail Timeline Pengisian (Mendukung Sub-Divisi & Export Excel) -->
+<div class="modal fade" id="modalTimeline" tabindex="-1" aria-labelledby="tlDocTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-xl" style="max-width: 920px;">
+        <div class="modal-content rounded-0 border-0 shadow">
+            <div class="modal-header py-2.5 px-4 bg-light border-bottom">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-clock-history text-primary" aria-hidden="true"></i>
+                    <h6 class="modal-title fw-bold text-dark mb-0" id="tlDocTitle" style="font-size: 13.5px;">Division Filling History Timeline</h6>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup" style="font-size: 11px;"></button>
+            </div>
+            <div class="modal-body p-4 bg-white">
+                <!-- Info Bar + Download Excel -->
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 pb-2 border-bottom">
+                    <div class="d-flex flex-wrap align-items-center gap-4" style="font-size: 12px; color: #323130;">
+                        <span><strong class="text-secondary">Kode FG:</strong> <span id="tlInfoFg" class="fw-semibold text-dark">-</span></span>
+                        <span><strong class="text-secondary">Nama Produk:</strong> <span id="tlInfoProduct" class="fw-semibold text-dark">-</span></span>
+                    </div>
+                    <button type="button"
+                            id="btnDownloadExcel"
+                            class="btn btn-sm text-white fw-semibold rounded-0 d-inline-flex align-items-center gap-1 px-3 py-1"
+                            style="background-color: #107C41; font-size: 12px;"
+                            onclick="downloadCurrentTimelineExcel()">
+                        <i class="bi bi-file-earmark-excel" aria-hidden="true"></i>
+                        <span>Download Excel</span>
+                    </button>
+                </div>
+
+                <!-- Container Riwayat Pemulihan / Revisi (Accordion) -->
+                <div id="tlRestoreHistoryContainer" class="d-none mb-3"></div>
+
+                <!-- Timeline Table -->
+                <div class="table-responsive" style="max-height: 400px; overflow-y: auto; border: 1px solid #EDEBE9;">
+                    <table class="table tl-table align-middle mb-0 w-100">
+                        <thead class="sticky-top">
+                            <tr>
+                                <th style="width: 210px;">Divisi</th>
+                                <th style="width: 120px;">Status</th>
+                                <th style="width: 185px;">Diisi / Ditandatangani</th>
+                                <th style="width: 150px;">Waktu Submit</th>
+                                <th>Komentar</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tlTableBody">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer py-2 px-4 bg-light border-top">
+                <button type="button" class="btn btn-sm btn-outline-secondary rounded-0 px-4" style="font-size: 12px;" data-bs-dismiss="modal">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let historyDocs = [];
+    let activeTimelineDocId = null;
+    let expandedDivisions = { 'POLE': true };
+    let bsModalTl = null;
+    let autoRefreshTimer = null;
+
+    document.addEventListener("DOMContentLoaded", function () {
+        const modalEl = document.getElementById('modalTimeline');
+        if (modalEl) {
+            bsModalTl = new bootstrap.Modal(modalEl);
+            modalEl.addEventListener('hidden.bs.modal', function () {
+                activeTimelineDocId = null;
+            });
+        }
+
+        loadHistoryData(true);
+
+        // Ringan: auto-refresh tiap 5 detik hanya saat tab browser aktif
+        autoRefreshTimer = setInterval(function () {
+            if (!document.hidden) {
+                loadHistoryData(false);
+            }
+        }, 5000);
+
+        window.addEventListener('refresh_im_data', function () {
+            loadHistoryData(false);
+        });
+    });
+
+    async function loadHistoryData(showSpinner) {
+        const tbody = document.getElementById('historyTableBody');
+        if (showSpinner && tbody) {
+            tbody.innerHTML = '<tr><td colspan="9" class="text-center py-4 text-secondary"><div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>Memuat riwayat pengisian dokumen...</td></tr>';
+        }
+        try {
+            const resp = await fetch('/api/im/filling-history', { credentials: 'include' });
+            if (!resp.ok) throw new Error('Gagal memuat data');
+            historyDocs = await resp.json();
+            renderHistoryTable(historyDocs);
+            filterHistory();
+
+            // Jika modal timeline sedang terbuka, sinkronkan datanya secara real-time
+            if (activeTimelineDocId !== null) {
+                const updated = historyDocs.find(x => x.id === activeTimelineDocId);
+                if (updated) renderTimelineTable(updated);
+            }
+        } catch (err) {
+            console.error(err);
+            if (showSpinner && tbody) {
+                tbody.innerHTML = '<tr><td colspan="9" class="text-center py-4 text-danger"><i class="bi bi-exclamation-triangle me-1"></i>Gagal memuat riwayat pengisian.</td></tr>';
+            }
+        }
+    }
+
+    function getProgressColor(filled, total) {
+        const pct = total > 0 ? (filled / total) : 0;
+        if (pct >= 1) return '#107C41';
+        if (pct >= 0.66) return '#0078D4';
+        if (pct >= 0.33) return '#D97706';
+        return '#DC2626';
+    }
+
+    function renderHistoryTable(docs) {
+        const tbody = document.getElementById('historyTableBody');
+        if (!tbody) return;
+        tbody.innerHTML = '';
+
+        if (!docs || docs.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="9" class="text-center py-5 text-secondary"><i class="bi bi-inbox fs-4 d-block mb-2 opacity-50"></i>Tidak ada dokumen riwayat pengisian.</td></tr>';
+            updateCounters(0);
+            return;
+        }
+
+        const fragment = document.createDocumentFragment();
+        docs.forEach(d => {
+            const tr = document.createElement('tr');
+            tr.className = 'history-row cursor-pointer';
+            tr.setAttribute('data-search', `${d.fgCode || ''} ${d.productName || ''} ${d.sfCode || ''} ${d.flaNo || ''} ${d.alasanRevisi || ''}`.toLowerCase());
+            tr.onclick = () => openTimelineModal(d.id);
+
+            const total = d.totalDivisions || 1;
+            const filled = d.filledCount || 0;
+            const percent = Math.min(100, Math.round((filled / total) * 100));
+            const isFull = filled >= total;
+            const barColor = getProgressColor(filled, total);
+
+            tr.innerHTML = `
+                <td class="ps-3 fw-semibold text-dark text-uppercase text-truncate" style="max-width: 240px;" title="${escapeHtml(d.productName || '')}">
+                    ${escapeHtml(d.productName || '-')}
+                </td>
+                <td class="text-secondary text-uppercase">${escapeHtml(d.fgCode || '-')}</td>
+                <td class="text-secondary text-uppercase">${escapeHtml(d.sfCode || '-')}</td>
+                <td class="text-secondary text-uppercase text-truncate" style="max-width: 220px;" title="${escapeHtml(d.flaNo || '')}">
+                    ${escapeHtml(d.flaNo || '-')}
+                </td>
+                <td class="text-secondary">${escapeHtml(d.issueDate || '-')}</td>
+                <td class="text-secondary text-truncate" style="max-width: 130px;" title="${escapeHtml(d.alasanRevisi || '')}">
+                    ${escapeHtml(d.alasanRevisi || '-')}
+                </td>
+                <td>
+                    <div class="d-flex align-items-center gap-2">
+                        <div class="progress flex-grow-1" style="height: 6px; border-radius: 3px; background-color: #E2E8F0;">
+                            <div class="progress-bar" role="progressbar" style="width: ${percent}%; background-color: ${barColor};"></div>
+                        </div>
+                        <span class="fw-semibold" style="font-size: 11px; color: ${barColor}; min-width: 26px; text-align: right;">${filled}/${total}</span>
+                    </div>
+                </td>
+                <td class="text-center">
+                    <span class="badge ${isFull ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-warning-subtle text-warning border border-warning-subtle'}" style="font-size: 11px; padding: 3px 8px; font-weight: 600;">
+                        ${isFull ? 'Completed' : 'In Progress'}
+                    </span>
+                </td>
+                <td class="text-center pe-3">
+                    <button type="button" class="btn-view-timeline" onclick="event.stopPropagation(); openTimelineModal(${Number(d.id)})">
+                        <i class="bi bi-eye" aria-hidden="true"></i>
+                        <span>View</span>
+                    </button>
+                </td>
+            `;
+            fragment.appendChild(tr);
+        });
+
+        tbody.appendChild(fragment);
+        updateCounters(docs.length);
+    }
+
+    function updateCounters(count) {
+        const topCount = document.getElementById('totalHistoryCount');
+        const footerCount = document.getElementById('footerHistoryCount');
+        if (topCount) topCount.textContent = count;
+        if (footerCount) footerCount.textContent = `${count} dokumen di FILLING HISTORY`;
+    }
+
+    function filterHistory() {
+        const input = document.getElementById('searchHistoryInput');
+        const query = (input ? input.value : '').trim().toLowerCase();
+        const rows = document.querySelectorAll('.history-row');
+        let visible = 0;
+
+        rows.forEach(r => {
+            const search = (r.getAttribute('data-search') || '').toLowerCase();
+            if (!query || search.includes(query)) {
+                r.style.display = '';
+                visible++;
+            } else {
+                r.style.display = 'none';
+            }
+        });
+
+        updateCounters(visible);
+    }
+
+    function openTimelineModal(docId) {
+        const doc = historyDocs.find(x => x.id === docId);
+        if (!doc) return;
+
+        activeTimelineDocId = docId;
+        document.getElementById('tlDocTitle').textContent = 'Division Filling History Timeline';
+        document.getElementById('tlInfoFg').textContent = doc.fgCode || '-';
+        document.getElementById('tlInfoProduct').textContent = doc.productName || '-';
+
+        renderTimelineTable(doc);
+        if (bsModalTl) bsModalTl.show();
+    }
+
+    function toggleSubDivisions(divName) {
+        expandedDivisions[divName] = expandedDivisions[divName] === false ? true : false;
+        const doc = historyDocs.find(x => x.id === activeTimelineDocId);
+        if (doc) renderTimelineTable(doc);
+    }
+
+    function renderRestoreHistoryBanner(doc) {
+        const container = document.getElementById('tlRestoreHistoryContainer');
+        if (!container) return;
+
+        const history = doc.restoreHistory || [];
+        if (!Array.isArray(history) || history.length === 0) {
+            container.innerHTML = '';
+            container.classList.add('d-none');
+            return;
+        }
+
+        container.classList.remove('d-none');
+        const latest = history[0];
+        const olderCount = history.length - 1;
+
+        let olderHtml = '';
+        if (olderCount > 0) {
+            const olderItems = history.slice(1).map((item, idx) => `
+                <div class="p-2 border rounded-0" style="background-color: #FEF3C7; font-size: 11px; border-color: #FDE68A !important;">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="fw-semibold text-dark">#${history.length - 1 - idx} &bull; ${escapeHtml(item.mode || 'Revisi')}</span>
+                        <span class="text-secondary">${escapeHtml(item.restoredAt || '-')}</span>
+                    </div>
+                    <div class="text-secondary mb-1">
+                        Dipulihkan oleh: <strong class="text-dark">${escapeHtml(item.restoredByName || item.restoredBy || '-')}</strong>
+                    </div>
+                    <div class="text-dark fst-italic">
+                        Alasan: &ldquo;${escapeHtml(item.reason || '-')}&rdquo;
+                    </div>
+                </div>
+            `).join('');
+
+            olderHtml = `
+                <div class="mt-2 text-end">
+                    <button type="button" class="btn btn-link p-0 text-decoration-none fw-semibold d-inline-flex align-items-center gap-1" 
+                            style="font-size: 11px; color: #B45309;" 
+                            onclick="toggleOlderRestoreHistory()">
+                        <i class="bi bi-chevron-down" id="iconOlderRestore"></i>
+                        <span id="textOlderRestore">Lihat ${olderCount} riwayat pemulihan sebelumnya</span>
+                    </button>
+                </div>
+                <div id="boxOlderRestore" class="d-none mt-2 pt-2 border-top border-warning-subtle d-flex flex-column gap-2">
+                    ${olderItems}
+                </div>
+            `;
+        }
+
+        container.innerHTML = `
+            <div class="p-3 border-start border-4 border-warning rounded-0 shadow-xs" 
+                 style="background-color: #FFFBEB; border-color: #F59E0B !important; border-top: 1px solid #FEF3C7; border-right: 1px solid #FEF3C7; border-bottom: 1px solid #FEF3C7;">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1.5">
+                    <div class="d-flex align-items-center gap-1.5 fw-bold" style="color: #92400E; font-size: 12.5px;">
+                        <i class="bi bi-arrow-counterclockwise fs-6"></i>
+                        <span>RIWAYAT PEMULIHAN / REVISI DOKUMEN</span>
+                        ${history.length > 1 ? `<span class="badge rounded-pill fw-medium ms-1" style="background-color: #FEF3C7; color: #92400E; font-size: 10px; border: 1px solid #FDE68A;">Terbaru (#${history.length})</span>` : ''}
+                    </div>
+                    <span class="badge fw-medium px-2 py-1" style="background-color: #FEF3C7; color: #B45309; border: 1px solid #FDE68A; font-size: 11px;">
+                        ${escapeHtml(latest.mode || 'Revisi')}
+                    </span>
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-3 text-secondary small mb-2" style="font-size: 11.5px;">
+                    <span>Waktu: <strong class="text-dark">${escapeHtml(latest.restoredAt || '-')}</strong></span>
+                    <span>&bull;</span>
+                    <span>Dipulihkan Oleh: <strong class="text-dark">${escapeHtml(latest.restoredByName || latest.restoredBy || '-')}</strong></span>
+                </div>
+                <div class="p-2 border rounded-0" style="background-color: #FFFFFF; font-size: 12px; border-color: #FDE68A !important;">
+                    <div class="fw-semibold text-secondary small mb-0.5" style="font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.3px;">Alasan Pemulihan / Revisi:</div>
+                    <div class="text-dark fst-italic" style="line-height: 1.4;">&ldquo;${escapeHtml(latest.reason || '-')}&rdquo;</div>
+                </div>
+                ${olderHtml}
+            </div>
+        `;
+    }
+
+    function toggleOlderRestoreHistory() {
+        const box = document.getElementById('boxOlderRestore');
+        const icon = document.getElementById('iconOlderRestore');
+        const text = document.getElementById('textOlderRestore');
+        if (!box) return;
+
+        const isHidden = box.classList.contains('d-none');
+        if (isHidden) {
+            box.classList.remove('d-none');
+            if (icon) {
+                icon.classList.remove('bi-chevron-down');
+                icon.classList.add('bi-chevron-up');
+            }
+            if (text) text.textContent = 'Sembunyikan riwayat sebelumnya';
+        } else {
+            box.classList.add('d-none');
+            if (icon) {
+                icon.classList.remove('bi-chevron-up');
+                icon.classList.add('bi-chevron-down');
+            }
+            const doc = historyDocs.find(x => x.id === activeTimelineDocId);
+            const count = (doc && doc.restoreHistory) ? (doc.restoreHistory.length - 1) : 0;
+            if (text) text.textContent = `Lihat ${count} riwayat pemulihan sebelumnya`;
+        }
+    }
+
+    function renderTimelineTable(doc) {
+        renderRestoreHistoryBanner(doc);
+        const tbody = document.getElementById('tlTableBody');
+        if (!tbody) return;
+
+        const timeline = doc.timeline || [];
+        if (timeline.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-secondary">Tidak ada data timeline untuk dokumen ini.</td></tr>';
+            return;
+        }
+
+        let html = '';
+        timeline.forEach(item => {
+            const hasSub = Array.isArray(item.subDivisions) && item.subDivisions.length > 0;
+            const isExpanded = expandedDivisions[item.division] !== false;
+            const subFilled = hasSub ? item.subDivisions.filter(s => s.isFilled).length : 0;
+
+            let statusHtml = '<span class="fw-semibold" style="color: #DC2626;">Not Filled</span>';
+            if (item.isFilled) {
+                statusHtml = '<span class="fw-semibold" style="color: #107C41;">Filled</span>';
+            } else if (hasSub && subFilled > 0) {
+                statusHtml = '<span class="fw-semibold" style="color: #D97706;">Partially Filled</span>';
+            }
+
+            const divCell = hasSub
+                ? `<button type="button" class="btn btn-link p-0 text-decoration-none d-inline-flex align-items-center gap-1 fw-semibold text-dark" style="font-size: 12px;" onclick="toggleSubDivisions('${escapeJsAttr(item.division)}')">
+                       <i class="bi ${isExpanded ? 'bi-chevron-down text-primary' : 'bi-chevron-right text-secondary'}" aria-hidden="true"></i>
+                       <span>${escapeHtml(item.division)}</span>
+                       <span class="badge ms-1 fw-medium" style="font-size: 10px; background-color: #EFF6FF; color: #0078D4; border: 1px solid #BFDBFE; border-radius: 2px;">${subFilled}/${item.subDivisions.length} Bagian</span>
+                   </button>`
+                : `<span class="fw-medium text-dark">${escapeHtml(item.division)}</span>`;
+
+            const filledByHtml = (item.filledBy && item.filledBy !== '-')
+                ? `<div class="d-flex align-items-center gap-2"><span class="rounded-circle d-inline-block flex-shrink-0" style="width: 6px; height: 6px; background-color: #107C41;"></span><span class="text-truncate" style="max-width: 170px;" title="${escapeHtml(item.filledBy)}">${escapeHtml(item.filledBy)}</span></div>`
+                : '<span class="text-muted">&ndash;</span>';
+
+            html += `
+                <tr class="${hasSub ? 'bg-light bg-opacity-50' : ''}">
+                    <td>${divCell}</td>
+                    <td>${statusHtml}</td>
+                    <td>${filledByHtml}</td>
+                    <td class="text-secondary">${escapeHtml(item.submissionTime || '-')}</td>
+                    <td class="text-secondary">${(item.comments && item.comments !== '-') ? escapeHtml(item.comments) : '&ndash;'}</td>
+                </tr>
+            `;
+
+            if (hasSub && isExpanded) {
+                item.subDivisions.forEach(sub => {
+                    const subBadge = sub.isFilled
+                        ? '<span class="badge fw-semibold px-2 py-1" style="font-size: 10px; background-color: #DCFCE7; color: #107C41; border-radius: 2px;">Filled</span>'
+                        : '<span class="badge fw-semibold px-2 py-1" style="font-size: 10px; background-color: #FEE2E2; color: #DC2626; border-radius: 2px;">Not Filled</span>';
+                    const subFilledBy = (sub.filledBy && sub.filledBy !== '-')
+                        ? `<div class="d-flex align-items-center gap-2"><span class="rounded-circle d-inline-block flex-shrink-0" style="width: 6px; height: 6px; background-color: #107C41;"></span><span>${escapeHtml(sub.filledBy)}</span></div>`
+                        : '<span class="text-muted">&ndash;</span>';
+
+                    html += `
+                        <tr class="tl-sub-row">
+                            <td class="ps-4 text-secondary fw-medium">
+                                <i class="bi bi-arrow-return-right text-primary me-1" aria-hidden="true"></i>${escapeHtml(sub.division)}
+                            </td>
+                            <td>${subBadge}</td>
+                            <td>${subFilledBy}</td>
+                            <td class="text-secondary">${escapeHtml(sub.submissionTime || '-')}</td>
+                            <td class="text-secondary">${(sub.comments && sub.comments !== '-') ? escapeHtml(sub.comments) : '&ndash;'}</td>
+                        </tr>
+                    `;
+                });
+            }
+        });
+
+        tbody.innerHTML = html;
+    }
+
+    // Export Excel aman (XML-escaped + proteksi Excel Formula Injection)
+    function safeExcelCell(value) {
+        let s = String(value ?? '-');
+        // Proteksi OWASP CSV/Excel Formula Injection jika diawali = + @@ (kecuali tanda "-" tunggal)
+        if (/^[=+@@]/.test(s) || (s.length > 1 && s.startsWith('-'))) {
+            s = "'" + s;
+        }
+        return s
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&apos;');
+    }
+
+    function downloadCurrentTimelineExcel() {
+        const doc = historyDocs.find(x => x.id === activeTimelineDocId);
+        if (!doc) return;
+
+        const title = `Division Filling History: ${doc.productName || ''} (${doc.fgCode || ''})`;
+        const headers = ['Division', 'Status', 'Filled / Signed By', 'Submission Time', 'Comments'];
+        const rows = [];
+
+        (doc.timeline || []).forEach(t => {
+            rows.push([
+                t.division || '-',
+                t.status || (t.isFilled ? 'Filled' : 'Not Filled'),
+                (t.filledBy && t.filledBy !== '-') ? t.filledBy : '-',
+                t.submissionTime || '-',
+                t.comments || '-'
+            ]);
+            if (Array.isArray(t.subDivisions) && t.subDivisions.length > 0) {
+                t.subDivisions.forEach(sub => {
+                    rows.push([
+                        `   -> ${sub.division || '-'}`,
+                        sub.status || (sub.isFilled ? 'Filled' : 'Not Filled'),
+                        (sub.filledBy && sub.filledBy !== '-') ? sub.filledBy : '-',
+                        sub.submissionTime || '-',
+                        sub.comments || '-'
+                    ]);
+                });
+            }
+        });
+
+        let restoreExcelRows = '';
+        if (Array.isArray(doc.restoreHistory) && doc.restoreHistory.length > 0) {
+            const latest = doc.restoreHistory[0];
+            restoreExcelRows += `
+   <Row ss:Height="20"><Cell ss:MergeAcross="4" ss:StyleID="Default"><Data ss:Type="String">Riwayat Pemulihan: ${safeExcelCell(latest.mode || 'Revisi')} | Tanggal: ${safeExcelCell(latest.restoredAt || '-')} | Oleh: ${safeExcelCell(latest.restoredByName || latest.restoredBy || '-')}</Data></Cell></Row>
+   <Row ss:Height="20"><Cell ss:MergeAcross="4" ss:StyleID="Default"><Data ss:Type="String">Alasan Pemulihan: "${safeExcelCell(latest.reason || '-')}"</Data></Cell></Row>`;
+            if (doc.restoreHistory.length > 1) {
+                doc.restoreHistory.slice(1).forEach((item, idx) => {
+                    restoreExcelRows += `
+   <Row ss:Height="18"><Cell ss:MergeAcross="4" ss:StyleID="Default"><Data ss:Type="String">   [Sebelumnya #${doc.restoreHistory.length - 1 - idx}] ${safeExcelCell(item.restoredAt || '-')} - ${safeExcelCell(item.mode || 'Revisi')} | Oleh: ${safeExcelCell(item.restoredByName || item.restoredBy || '-')} | Alasan: "${safeExcelCell(item.reason || '-')}"</Data></Cell></Row>`;
+                });
+            }
+            restoreExcelRows += `\n   <Row ss:Height="8"/>`;
+        }
+
+        const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
+ xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+ <Styles>
+  <Style ss:ID="Default" ss:Name="Normal"><Alignment ss:Vertical="Center"/><Font ss:FontName="Segoe UI" ss:Size="11" ss:Color="#000000"/></Style>
+  <Style ss:ID="Title"><Font ss:FontName="Segoe UI" ss:Size="14" ss:Bold="1" ss:Color="#201F1E"/><Alignment ss:Horizontal="Left" ss:Vertical="Center"/></Style>
+  <Style ss:ID="Header"><Font ss:FontName="Segoe UI" ss:Size="11" ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#107C41" ss:Pattern="Solid"/><Alignment ss:Horizontal="Center" ss:Vertical="Center"/></Style>
+  <Style ss:ID="CellLeft"><Alignment ss:Horizontal="Left" ss:Vertical="Center"/></Style>
+  <Style ss:ID="CellCenter"><Alignment ss:Horizontal="Center" ss:Vertical="Center"/></Style>
+  <Style ss:ID="CellFilled"><Alignment ss:Horizontal="Center" ss:Vertical="Center"/><Font ss:FontName="Segoe UI" ss:Bold="1" ss:Color="#107C41"/></Style>
+  <Style ss:ID="CellNotFilled"><Alignment ss:Horizontal="Center" ss:Vertical="Center"/><Font ss:FontName="Segoe UI" ss:Bold="1" ss:Color="#DC2626"/></Style>
+ </Styles>
+ <Worksheet ss:Name="History">
+  <Table>
+   <Column ss:Width="180"/><Column ss:Width="110"/><Column ss:Width="180"/><Column ss:Width="150"/><Column ss:Width="240"/>
+   <Row ss:Height="24"><Cell ss:MergeAcross="4" ss:StyleID="Title"><Data ss:Type="String">${safeExcelCell(title)}</Data></Cell></Row>
+   <Row ss:Height="10"/>${restoreExcelRows}
+   <Row ss:Height="24">${headers.map(h => `<Cell ss:StyleID="Header"><Data ss:Type="String">${safeExcelCell(h)}</Data></Cell>`).join('')}</Row>
+   ${rows.map(r => `<Row ss:Height="22">
+    <Cell ss:StyleID="CellLeft"><Data ss:Type="String">${safeExcelCell(r[0])}</Data></Cell>
+    <Cell ss:StyleID="${r[1] === 'Filled' ? 'CellFilled' : 'CellNotFilled'}"><Data ss:Type="String">${safeExcelCell(r[1])}</Data></Cell>
+    <Cell ss:StyleID="CellLeft"><Data ss:Type="String">${safeExcelCell(r[2])}</Data></Cell>
+    <Cell ss:StyleID="CellCenter"><Data ss:Type="String">${safeExcelCell(r[3])}</Data></Cell>
+    <Cell ss:StyleID="CellLeft"><Data ss:Type="String">${safeExcelCell(r[4])}</Data></Cell>
+   </Row>`).join('')}
+  </Table>
+ </Worksheet>
+</Workbook>`;
+
+        const blob = new Blob([xml], { type: 'application/vnd.ms-excel;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        const safeFg = (doc.fgCode || '-').replace(/[\\/*?:"<>|]/g, '').trim();
+        const safeProd = (doc.productName || '-').replace(/[\\/*?:"<>|]/g, '').trim();
+        link.download = `Division Filling History ${safeFg} ${safeProd}.xls`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+    }
+
+    function escapeHtml(text) {
+        if (text === null || text === undefined) return '';
+        return String(text)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#039;");
+    }
+
+    function escapeJsAttr(text) {
+        return String(text || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    }
+</script>

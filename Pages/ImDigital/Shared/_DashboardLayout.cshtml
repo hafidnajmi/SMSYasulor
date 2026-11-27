@@ -1,0 +1,439 @@
+@using System.Security.Claims
+@{
+    var username = User.Identity?.Name ?? "admin";
+    var fullName = User.FindFirst(ClaimTypes.GivenName)?.Value ?? username;
+    var role = User.FindFirst(ClaimTypes.Role)?.Value ?? "ADMIN";
+    var initials = username.Length >= 2 ? username.Substring(0, 2).ToUpper() : "AD";
+    var activePage = ViewData["ActiveMenu"] as string ?? "LAUNCH CO";
+
+    var isAdmin = role.Equals("ADMIN", StringComparison.OrdinalIgnoreCase);
+    var allowedDivisions = (User.FindFirst("AllowedDivisions")?.Value ?? "")
+        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    bool HasAccess(string div) => isAdmin || allowedDivisions.Contains(div, StringComparer.OrdinalIgnoreCase);
+
+    var showGeneral = HasAccess("HISTORI PENGISIAN") || HasAccess("LIHAT IM") || HasAccess("DATA IM");
+    var showDataInput = HasAccess("LAUNCH CO") || HasAccess("UP") || HasAccess("POLE") || HasAccess("MSC ADM") || HasAccess("IQ") || HasAccess("INPUT SPEC CODE") || HasAccess("SPEC CODE & PDF");
+    var showAssignment = HasAccess("UP FILLING SPV") || HasAccess("UP FILLING MANAGER") || HasAccess("PACKAGING & POLE") || HasAccess("HEAD LAB");
+
+    // Division pending counts can be passed from ViewData or defaults
+    var pendingCounts = ViewData["PendingCounts"] as Dictionary<string, int> ?? new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+    int GetCount(string key) => pendingCounts.TryGetValue(key, out var count) ? count : 0;
+}
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - INSTRUKSI MUTU DIGITAL</title>
+    <link rel="icon" type="image/png" href="/images/IM Digital Logo.png?v=3" />
+
+    <!-- Bootstrap 5 CSS & Icons (Local) -->
+    <link rel="stylesheet" href="/im-digital/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="/im-digital/css/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="/im-digital/css/site.css" asp-append-version="true" />
+
+    <style>
+        /* ========================================================================= */
+        /* SOLID HIGH-CONTRAST STATUS BADGES (IM DIGITAL)                           */
+        /* Non-transparent, high contrast colors matching industrial standards     */
+        /* ========================================================================= */
+        .badge.bg-warning-subtle,
+        .badge.bg-warning,
+        .badge.text-warning,
+        .badge-im-warning,
+        .badge-status-warning {
+            background-color: #C2410C !important; /* Solid Deep Orange */
+            color: #FFFFFF !important;
+            border: 1px solid #9A3412 !important;
+            font-weight: 700 !important;
+            letter-spacing: 0.3px;
+            border-radius: 0 !important;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+        }
+
+        .badge.bg-success-subtle,
+        .badge.bg-success,
+        .badge.text-success,
+        .badge-im-success,
+        .badge-status-success {
+            background-color: #107C41 !important; /* Solid Forest Green */
+            color: #FFFFFF !important;
+            border: 1px solid #0B5C30 !important;
+            font-weight: 700 !important;
+            letter-spacing: 0.3px;
+            border-radius: 0 !important;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+        }
+
+        .badge.bg-danger-subtle,
+        .badge.bg-danger,
+        .badge.text-danger,
+        .badge-im-danger,
+        .badge-status-danger {
+            background-color: #DC2626 !important; /* Solid Crisp Red */
+            color: #FFFFFF !important;
+            border: 1px solid #B91C1C !important;
+            font-weight: 700 !important;
+            letter-spacing: 0.3px;
+            border-radius: 0 !important;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+        }
+
+        .badge.bg-primary-subtle,
+        .badge.bg-primary,
+        .badge.text-primary,
+        .badge-im-primary,
+        .badge-status-primary {
+            background-color: #0078D4 !important; /* Solid Enterprise Blue */
+            color: #FFFFFF !important;
+            border: 1px solid #005A9E !important;
+            font-weight: 700 !important;
+            letter-spacing: 0.3px;
+            border-radius: 0 !important;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+        }
+
+        .badge.bg-secondary,
+        .badge.bg-secondary-subtle,
+        .badge.bg-light.text-secondary,
+        .badge-im-secondary,
+        .badge-status-secondary {
+            background-color: #475569 !important; /* Solid Slate Gray */
+            color: #FFFFFF !important;
+            border: 1px solid #334155 !important;
+            font-weight: 700 !important;
+            letter-spacing: 0.3px;
+            border-radius: 0 !important;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+        }
+
+        /* Force high-contrast text color when Bootstrap utility classes are combined */
+        .badge.bg-warning-subtle.text-warning,
+        .badge.bg-success-subtle.text-success,
+        .badge.bg-danger-subtle.text-danger,
+        .badge.bg-primary-subtle.text-primary,
+        .badge.bg-light.text-secondary {
+            color: #FFFFFF !important;
+        }
+    </style>
+</head>
+<body class="overflow-hidden">
+
+    <!-- 1. Top Header Bar -->
+    <header class="dashboard-header d-flex align-items-center justify-content-between px-3" style="height: 54px;">
+        <!-- Left: Logo -->
+        <div class="d-flex align-items-center gap-3">
+            <a href="/im-digital/dashboard" class="d-flex align-items-center text-decoration-none" title="Instruksi Mutu Digital">
+                <img src="/images/IM Digital Logo.png?v=4" alt="IM Digital Logo" class="header-logo" style="height: 42px; width: auto; object-fit: contain;" />
+            </a>
+        </div>
+
+        <!-- Right Action: Refresh Button -->
+        <div class="d-flex align-items-center">
+            <button type="button" class="btn btn-sm btn-primary-custom rounded-0 d-flex align-items-center" onclick="window.location.reload();" title="Refresh Halaman">
+                <i class="bi bi-arrow-clockwise me-1"></i> Refresh
+            </button>
+        </div>
+    </header>
+
+    <!-- 2. Main Container with Sidebar -->
+    <div class="d-flex position-relative" style="height: calc(100vh - 54px); overflow: hidden;">
+
+        <!-- Slide Menu Toggle Button (Persis Foto ke-2) -->
+        <button type="button"
+                id="btnToggleSidebar"
+                class="sidebar-toggle-btn"
+                onclick="toggleSidebar()"
+                title="Sembunyikan / Tampilkan Menu Navigasi">
+            <i class="bi bi-chevron-left" id="toggleIcon"></i>
+        </button>
+
+        <!-- Left Sidebar Navigation (Matching Photo 2) -->
+        <aside class="sidebar-wrapper" id="sidebar">
+
+            <!-- User Profile Card -->
+            <div class="sidebar-user">
+                <div class="user-avatar-circle">
+                    @initials
+                </div>
+                <div class="user-info">
+                    <div class="user-name" title="@fullName">@username</div>
+                    <div class="user-role">@role</div>
+                </div>
+            </div>
+
+            <!-- Scrollable Navigation Items -->
+            <div class="flex-grow-1 overflow-auto py-2">
+
+                <!-- SECTION: GENERAL -->
+                @if (showGeneral)
+                {
+                    <div class="sidebar-section-title">General</div>
+                    @if (HasAccess("HISTORI PENGISIAN"))
+                    {
+                        <a href="/im-digital/dashboard/filling-history" class="sidebar-link @(activePage == "FILLING HISTORY" ? "active" : "")">
+                            <div class="d-flex align-items-center">
+                                <i class="bi bi-clock-history"></i>
+                                <span>Filling History</span>
+                            </div>
+                        </a>
+                    }
+                    @if (HasAccess("LIHAT IM") || HasAccess("DATA IM"))
+                    {
+                        <a href="/im-digital/dashboard/divisions/DATA IM" class="sidebar-link @(activePage == "DATA IM" ? "active" : "")">
+                            <div class="d-flex align-items-center">
+                                <i class="bi bi-file-earmark-text"></i>
+                                <span>Data IM</span>
+                            </div>
+                        </a>
+                    }
+                }
+
+                <!-- SECTION: DATA INPUT -->
+                @if (showDataInput)
+                {
+                    <div class="sidebar-section-title mt-2">Data Input</div>
+                    @if (HasAccess("LAUNCH CO"))
+                    {
+                        <a href="/im-digital/dashboard" class="sidebar-link @(activePage == "LAUNCH CO" ? "active" : "")">
+                            <div class="d-flex align-items-center">
+                                <i class="bi bi-rocket-takeoff"></i>
+                                <span>Launch CO</span>
+                            </div>
+                        </a>
+                    }
+                    @if (HasAccess("UP"))
+                    {
+                        <a href="/im-digital/dashboard/divisions/UP" class="sidebar-link @(activePage == "UP" ? "active" : "")" data-sidebar-division="UP">
+                            <div class="d-flex align-items-center">
+                                <i class="bi bi-sliders"></i>
+                                <span>UP</span>
+                            </div>
+                            <span class="badge-pending @(GetCount("UP") > 0 ? "" : "d-none")">@GetCount("UP")</span>
+                        </a>
+                    }
+                    @if (HasAccess("POLE"))
+                    {
+                        <a href="/im-digital/dashboard/divisions/POLE" class="sidebar-link @(activePage == "POLE" ? "active" : "")" data-sidebar-division="POLE">
+                            <div class="d-flex align-items-center">
+                                <i class="bi bi-clipboard-check"></i>
+                                <span>POLE</span>
+                            </div>
+                            <span class="badge-pending @(GetCount("POLE") > 0 ? "" : "d-none")">@GetCount("POLE")</span>
+                        </a>
+                    }
+                    @if (HasAccess("MSC ADM"))
+                    {
+                        <a href="/im-digital/dashboard/divisions/MSC ADM" class="sidebar-link @(activePage == "MSC ADM" ? "active" : "")" data-sidebar-division="MSC ADM">
+                            <div class="d-flex align-items-center">
+                                <i class="bi bi-building"></i>
+                                <span>MSC ADM</span>
+                            </div>
+                            <span class="badge-pending @(GetCount("MSC ADM") > 0 ? "" : "d-none")">@GetCount("MSC ADM")</span>
+                        </a>
+                    }
+                    @if (HasAccess("IQ"))
+                    {
+                        <a href="/im-digital/dashboard/divisions/IQ" class="sidebar-link @(activePage == "IQ" ? "active" : "")" data-sidebar-division="IQ">
+                            <div class="d-flex align-items-center">
+                                <svg class="bi bi-flask" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+                                    <path d="M4.5 0a.5.5 0 0 0 0 1H5v5.36L.503 13.717A1.5 1.5 0 0 0 1.783 16h12.434a1.5 1.5 0 0 0 1.28-2.282L11 6.359V1h.5a.5.5 0 0 0 0-1zM10 2H9a.5.5 0 0 0 0 1h1v1H9a.5.5 0 0 0 0 1h1v1H9a.5.5 0 0 0 0 1h1.22l.61 1H10a.5.5 0 1 0 0 1h1.442l.611 1H11a.5.5 0 1 0 0 1h1.664l.611 1H12a.5.5 0 1 0 0 1h1.886l.758 1.24a.5.5 0 0 1-.427.76H1.783a.5.5 0 0 1-.427-.76l4.57-7.48A.5.5 0 0 0 6 6.5V1h4z"/>
+                                </svg>
+                                <span>IQ</span>
+                            </div>
+                            <span class="badge-pending @(GetCount("IQ") > 0 ? "" : "d-none")">@GetCount("IQ")</span>
+                        </a>
+                    }
+                    @if (HasAccess("INPUT SPEC CODE"))
+                    {
+                        <a href="/im-digital/dashboard/spec-code" class="sidebar-link @(activePage == "INPUT SPEC CODE" ? "active" : "")">
+                            <div class="d-flex align-items-center">
+                                <i class="bi bi-upc-scan"></i>
+                                <span>Input Spec Code</span>
+                            </div>
+                        </a>
+                    }
+                    @if (HasAccess("SPEC CODE & PDF"))
+                    {
+                        <a href="/im-digital/dashboard/spec-code-pdf" class="sidebar-link @(activePage == "SPEC CODE & PDF" ? "active" : "")">
+                            <div class="d-flex align-items-center">
+                                <i class="bi bi-file-earmark-pdf"></i>
+                                <span>Spec Code & PDF</span>
+                            </div>
+                        </a>
+                    }
+                }
+
+                <!-- SECTION: ASSIGNMENT & OTHER -->
+                @if (showAssignment)
+                {
+                    <div class="sidebar-section-title mt-2">Assignment & Other</div>
+                    @if (HasAccess("UP FILLING SPV"))
+                    {
+                        <a href="/im-digital/dashboard/divisions/UP FILLING SPV" class="sidebar-link @(activePage == "UP FILLING SPV" ? "active" : "")" data-sidebar-division="UP FILLING SPV">
+                            <div class="d-flex align-items-center">
+                                <i class="bi bi-person-check"></i>
+                                <span>UP Filling SPV</span>
+                            </div>
+                            <span class="badge-pending @(GetCount("UP FILLING SPV") > 0 ? "" : "d-none")">@GetCount("UP FILLING SPV")</span>
+                        </a>
+                    }
+                    @if (HasAccess("UP FILLING MANAGER"))
+                    {
+                        <a href="/im-digital/dashboard/divisions/UP FILLING MANAGER" class="sidebar-link @(activePage == "UP FILLING MANAGER" ? "active" : "")" data-sidebar-division="UP FILLING MANAGER">
+                            <div class="d-flex align-items-center">
+                                <i class="bi bi-person-badge"></i>
+                                <span>UP Filling Manager</span>
+                            </div>
+                            <span class="badge-pending @(GetCount("UP FILLING MANAGER") > 0 ? "" : "d-none")">@GetCount("UP FILLING MANAGER")</span>
+                        </a>
+                    }
+                    @if (HasAccess("PACKAGING & POLE"))
+                    {
+                        <a href="/im-digital/dashboard/divisions/PACKAGING & POLE" class="sidebar-link @(activePage == "PACKAGING & POLE" ? "active" : "")" data-sidebar-division="PACKAGING & POLE">
+                            <div class="d-flex align-items-center">
+                                <i class="bi bi-box-seam"></i>
+                                <span>Packaging & Pole</span>
+                            </div>
+                            <span class="badge-pending @(GetCount("PACKAGING & POLE") > 0 ? "" : "d-none")">@GetCount("PACKAGING & POLE")</span>
+                        </a>
+                    }
+                    @if (HasAccess("HEAD LAB"))
+                    {
+                        <a href="/im-digital/dashboard/divisions/HEAD LAB" class="sidebar-link @(activePage == "HEAD LAB" ? "active" : "")" data-sidebar-division="HEAD LAB">
+                            <div class="d-flex align-items-center">
+                                <i class="bi bi-clipboard2-pulse"></i>
+                                <span>Head Lab</span>
+                            </div>
+                            <span class="badge-pending @(GetCount("HEAD LAB") > 0 ? "" : "d-none")">@GetCount("HEAD LAB")</span>
+                        </a>
+                    }
+                }
+
+                <!-- SECTION: ADMINISTRATION (If Admin) -->
+                @if (isAdmin)
+                {
+                    <div class="sidebar-section-title mt-2">Administration</div>
+                    <a href="/im-digital/dashboard/admin/users" class="sidebar-link @(activePage == "USER MANAGEMENT" ? "active" : "")">
+                        <div class="d-flex align-items-center">
+                            <i class="bi bi-people"></i>
+                            <span>User Management</span>
+                        </div>
+                    </a>
+                }
+            </div>
+
+            <!-- Bottom: Logout / Back to Login -->
+            <div class="p-2 border-top" style="border-color: rgba(255, 255, 255, 0.1) !important;">
+                <a href="/im-digital/logout" class="sidebar-link text-white-50" style="font-size: 11px;">
+                    <div class="d-flex align-items-center">
+                        <i class="bi bi-box-arrow-left"></i>
+                        <span>Back to Login</span>
+                    </div>
+                </a>
+            </div>
+        </aside>
+
+        <!-- Right Main Workspace -->
+        <main class="flex-grow-1 overflow-auto @(activePage == "UP" || activePage == "POLE" || activePage == "MSC ADM" || activePage == "IQ" || activePage == "INPUT SPEC CODE" || activePage == "SPEC CODE & PDF" || activePage == "UP FILLING SPV" || activePage == "UP FILLING MANAGER" || activePage == "PACKAGING & POLE" || activePage == "HEAD LAB" || activePage == "DATA IM" || activePage == "FILLING HISTORY" ? "p-0" : "p-3")" style="background-color: #F8FAFC;">
+            @RenderBody()
+        </main>
+    </div>
+
+    <!-- Bootstrap 5 JS Bundle -->
+    <script src="/im-digital/js/bootstrap.bundle.min.js"></script>
+
+    <!-- Slide Menu Toggle Script -->
+    <script>
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const btn = document.getElementById('btnToggleSidebar');
+            const icon = document.getElementById('toggleIcon');
+            if (!sidebar || !btn || !icon) return;
+
+            sidebar.classList.toggle('collapsed');
+            btn.classList.toggle('collapsed');
+
+            if (sidebar.classList.contains('collapsed')) {
+                icon.classList.remove('bi-chevron-left');
+                icon.classList.add('bi-chevron-right');
+                localStorage.setItem('im_sidebar_collapsed', 'true');
+            } else {
+                icon.classList.remove('bi-chevron-right');
+                icon.classList.add('bi-chevron-left');
+                localStorage.setItem('im_sidebar_collapsed', 'false');
+            }
+        }
+
+        // Restore collapsed state on page load
+        document.addEventListener('DOMContentLoaded', function () {
+            if (localStorage.getItem('im_sidebar_collapsed') === 'true') {
+                const sidebar = document.getElementById('sidebar');
+                const btn = document.getElementById('btnToggleSidebar');
+                const icon = document.getElementById('toggleIcon');
+                if (sidebar && btn && icon) {
+                    sidebar.classList.add('collapsed');
+                    btn.classList.add('collapsed');
+                    icon.classList.remove('bi-chevron-left');
+                    icon.classList.add('bi-chevron-right');
+                }
+            }
+        });
+
+        // Dynamic Realtime Sidebar Pending Counts (Matching Next.js Dashboard Layout)
+        window.updateSidebarPendingCounts = function(counts) {
+            if (!counts) return;
+            const normalized = {};
+            Object.entries(counts).forEach(([k, v]) => {
+                normalized[String(k).trim().toUpperCase()] = Number(v) || 0;
+            });
+
+            document.querySelectorAll('[data-sidebar-division]').forEach(link => {
+                const divKey = (link.getAttribute('data-sidebar-division') || '').trim().toUpperCase();
+                if (!(divKey in normalized)) return;
+                const val = normalized[divKey];
+                let badge = link.querySelector('.badge-pending');
+                if (!badge && val > 0) {
+                    badge = document.createElement('span');
+                    badge.className = 'badge-pending';
+                    link.appendChild(badge);
+                }
+                if (badge) {
+                    badge.textContent = String(val);
+                    if (val > 0) {
+                        badge.classList.remove('d-none');
+                        badge.style.display = '';
+                    } else {
+                        badge.classList.add('d-none');
+                        badge.style.display = 'none';
+                    }
+                }
+            });
+        };
+
+        window.refreshSidebarPendingCounts = async function() {
+            try {
+                const res = await fetch('/api/im/pending-counts');
+                if (res.ok) {
+                    const data = await res.json();
+                    window.updateSidebarPendingCounts(data);
+                }
+            } catch (err) {
+                console.warn('Gagal memuat pending counts:', err);
+            }
+        };
+
+        window.addEventListener('refresh_im_data', function() {
+            window.refreshSidebarPendingCounts();
+        });
+
+        // Polling interval 5s otomatis persis Next.js
+        setInterval(function() {
+            window.refreshSidebarPendingCounts();
+        }, 5000);
+    </script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>
+

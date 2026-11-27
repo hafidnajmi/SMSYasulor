@@ -1,0 +1,1195 @@
+@page "/im-digital/dashboard/divisions/UP FILLING MANAGER"
+@model PPI.IM.WebApi.Pages.Divisions.UpFillingManagerModel
+@{
+    Layout = "~/Pages/ImDigital/Shared/_DashboardLayout.cshtml";
+    ViewData["Title"] = "UP FILLING MANAGER";
+    ViewData["ActiveMenu"] = "UP FILLING MANAGER";
+}
+@Html.AntiForgeryToken()
+
+<style>
+    /* Uniform Segoe UI typography and sharp enterprise borders matching UP & UP FILLING SPV */
+    body, button, input, select, textarea, table {
+        font-family: var(--im-font-family, 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif) !important;
+    }
+
+    .nav-tabs-custom {
+        display: flex;
+        gap: 8px;
+    }
+
+    .nav-tabs-custom .nav-link {
+        border: none;
+        border-bottom: 2px solid transparent;
+        color: #64748B;
+        font-size: 13px;
+        font-weight: 600;
+        padding: 6px 12px;
+        background: transparent;
+        border-radius: 0;
+        transition: all 0.15s ease-in-out;
+    }
+
+    .nav-tabs-custom .nav-link:hover {
+        color: #0078D4;
+        border-bottom-color: #CBD5E1;
+    }
+
+    .nav-tabs-custom .nav-link.active {
+        color: #0078D4;
+        border-bottom-color: #0078D4;
+        background: transparent;
+    }
+
+    .tab-badge {
+        font-size: 11px;
+        font-weight: 700;
+        padding: 1px 6px;
+        border-radius: 10px;
+        margin-left: 6px;
+        background-color: #E2E8F0;
+        color: #475569;
+    }
+
+    .nav-link.active .tab-badge {
+        background-color: #DBEAFE;
+        color: #1D4ED8;
+    }
+
+    /* Print styling matching UP, POLE, MSC ADM, IQ, UP FILLING SPV */
+    @@media print {
+        #mgrTableView,
+        #topActionBar,
+        #bottomDocFooterBar {
+            display: none !important;
+        }
+        #mgrDetailView {
+            display: block !important;
+            overflow: visible !important;
+            height: auto !important;
+            width: 100% !important;
+        }
+        #mgrCanvasWrapper {
+            overflow: visible !important;
+            padding: 0 !important;
+            background: #FFFFFF !important;
+        }
+        #im-print-area {
+            box-shadow: none !important;
+            margin: 0 auto !important;
+        }
+    }
+</style>
+
+<!-- ============================================================= -->
+<!-- VIEW 1: DAFTAR DOKUMEN UP FILLING MANAGER                     -->
+<!-- ============================================================= -->
+<div id="mgrTableView" class="p-3 d-print-none">
+
+    <!-- Header Banner Biru Royal (Serasi dengan UP & UP FILLING SPV Foto 2) -->
+    <div class="banner-up shadow-sm rounded-0" style="background-color: #0078D4;">
+        <div>
+            <div class="banner-title d-flex align-items-center">
+                <i class="bi bi-person-badge me-2" aria-hidden="true"></i>
+                <span>UP FILLING MANAGER</span>
+            </div>
+            <p class="banner-desc">Pilih Instruksi Mutu yang ingin Anda verifikasi atau lihat.</p>
+        </div>
+    </div>
+
+    <!-- Container Card (Persis UP & UP FILLING SPV Foto 2) -->
+    <div class="bg-white border shadow-sm p-3" style="border-radius: 0; border-color: #EDEBE9 !important;">
+
+        <!-- Status Tabs & Search Box -->
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2 border-bottom pb-2">
+            <ul class="nav nav-tabs-custom border-bottom-0" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active" id="tabPendingBtn" type="button" role="tab" onclick="switchTab('pending')">
+                        Menunggu Tanda Tangan <span class="tab-badge" id="badgePending">@Model.PendingCount</span>
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="tabCompletedBtn" type="button" role="tab" onclick="switchTab('completed')">
+                        Sudah Ditandatangani <span class="tab-badge" id="badgeCompleted">@Model.CompletedCount</span>
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="tabAllBtn" type="button" role="tab" onclick="switchTab('all')">
+                        Semua <span class="tab-badge" id="badgeAll">@Model.AllCount</span>
+                    </button>
+                </li>
+            </ul>
+
+            <!-- Instant Search Box di Kanan (Serasi dengan UP & UP FILLING SPV Foto 3) -->
+            <div class="search-box-container" style="width: 380px; max-width: 100%;">
+                <i class="bi bi-search search-box-icon"></i>
+                <input type="text"
+                       id="searchInput"
+                       class="search-box-input"
+                       autocomplete="off"
+                       autocorrect="off"
+                       autocapitalize="off"
+                       spellcheck="false"
+                       placeholder="Cari produk, kode FG, SF..."
+                       aria-label="Cari produk, kode FG, SF"
+                       oninput="filterDocuments()" />
+            </div>
+        </div>
+
+        <!-- Tabel 7 Kolom (Sesuai Permintaan: Nama Produk, Kode FG, Kode SF, No. FLA, Tanggal Issue, Status Divisi, Aksi - Spacing Rapi & Tidak Mepet) -->
+        <div class="table-responsive table-scroll-container">
+            <table class="table table-hover align-middle mb-0 im-table im-table-uniform" id="tableUpFillingManager">
+                <colgroup>
+                    <col style="width: 25%; min-width: 220px;" />
+                    <col style="width: 120px;" />
+                    <col style="width: 110px;" />
+                    <col style="width: 26%; min-width: 220px;" />
+                    <col style="width: 120px;" />
+                    <col style="width: 120px;" />
+                    <col style="width: 190px;" />
+                </colgroup>
+                <thead>
+                    <tr>
+                        <th class="ps-3">Nama Produk</th>
+                        <th>Kode FG</th>
+                        <th>Kode SF</th>
+                        <th>No. FLA</th>
+                        <th>Tanggal Issue</th>
+                        <th class="text-center">Status Divisi</th>
+                        <th class="text-center pe-3" style="width: 190px;">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody id="mgrTableBody">
+                    @if (!Model.AllDocs.Any())
+                    {
+                        <tr id="emptyRow">
+                            <td colspan="7" class="text-center py-5 text-secondary">
+                                <i class="bi bi-inbox fs-3 d-block mb-2 opacity-50"></i>
+                                Tidak ada dokumen Instruksi Mutu yang ditemukan.
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        foreach (var doc in Model.AllDocs)
+                        {
+                            string category = doc.IsSigned ? "completed" : "pending";
+                            string searchText = $"{doc.ImCode} {doc.Description} {doc.KodeSf} {doc.NoFla}".ToLowerInvariant();
+                            string rowStyle = doc.IsSigned ? "display: none;" : "";
+
+                            <tr class="mgr-doc-row cursor-pointer"
+                                data-id="@doc.Id"
+                                data-category="@category"
+                                data-search="@searchText"
+                                style="@rowStyle"
+                                onclick="openDocument(@doc.Id, false)">
+                                <td class="ps-3 fw-semibold text-dark text-truncate" style="max-width: 260px;" title="@doc.Description">
+                                    @doc.Description
+                                </td>
+                                <td class="text-secondary fw-semibold">@doc.ImCode</td>
+                                <td class="text-secondary">@(string.IsNullOrWhiteSpace(doc.KodeSf) ? "-" : doc.KodeSf)</td>
+                                <td class="text-secondary text-truncate" style="max-width: 240px;" title="@doc.NoFla">
+                                    @(string.IsNullOrWhiteSpace(doc.NoFla) ? "-" : doc.NoFla)
+                                </td>
+                                <td class="text-secondary">@(string.IsNullOrWhiteSpace(doc.TglIssue) ? "-" : doc.TglIssue)</td>
+                                <td class="text-center mgr-status-cell">
+                                    @if (doc.IsSigned)
+                                    {
+                                        <span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size: 11px; padding: 3px 8px; font-weight: 600;">Signed</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-warning-subtle text-warning border border-warning-subtle" style="font-size: 11px; padding: 3px 8px; font-weight: 600;">Not Filled</span>
+                                    }
+                                </td>
+                                <td class="text-center pe-3" onclick="event.stopPropagation();">
+                                    <div class="d-inline-flex align-items-center justify-content-center" style="gap: 8px;">
+                                        <button type="button"
+                                                class="btn btn-sm btn-action-open btn-action-im"
+                                                onclick="openDocument(@doc.Id, false)"
+                                                title="Buka Lembar IM untuk verifikasi UP FILLING MANAGER">
+                                            Open
+                                        </button>
+                                        <button type="button"
+                                                class="btn btn-sm btn-action-pdf btn-action-im"
+                                                onclick="openDocument(@doc.Id, true)"
+                                                title="Pratinjau &amp; Cetak PDF">
+                                            <i class="bi bi-file-earmark-pdf" style="font-size: 12px; line-height: 1;"></i>
+                                            <span>PDF</span>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Footer Bar di dalam Card (Persis UP & UP FILLING SPV Foto 2) -->
+        <div class="d-flex justify-content-between align-items-center mt-3 pt-2 border-top text-secondary small" style="font-size: 11px;">
+            <span>Menampilkan <strong id="visibleCount">@Model.PendingCount</strong> dokumen di <span id="currentStatusLabel">Menunggu Tanda Tangan</span></span>
+            <span>IM DIGITAL Versi 1.8</span>
+        </div>
+
+    </div>
+
+</div>
+
+<!-- ============================================================= -->
+<!-- VIEW 2: DETAIL LEMBAR IM DIGITAL & VERIFIKASI TANDA TANGAN    -->
+<!-- (STANDAR KANVAS TUNGGAL SERASI DENGAN UP & UP FILLING SPV)    -->
+<!-- ============================================================= -->
+<div id="mgrDetailView" class="flex-column h-100 w-100" style="display: none;">
+
+    <!-- Top Action Toolbar (Persis Foto 2: Back, Save & Close, Product Title & FG Badge) -->
+    <div id="topActionBar" class="px-4 py-2 border-bottom bg-white d-flex align-items-center justify-content-between flex-shrink-0 shadow-sm print-hidden w-100" style="border-color: #E2E8F0 !important;">
+        <div class="d-flex align-items-center gap-2">
+            <button type="button"
+                    id="btnMgrBackToolbar"
+                    class="btn btn-sm btn-toolbar-back px-3 py-1"
+                    onclick="confirmCloseDocument()">
+                <i class="bi bi-arrow-left me-1"></i>Back
+            </button>
+            <button type="button"
+                    id="btnSaveMgrData"
+                    class="btn btn-sm btn-toolbar-save px-3 py-1 d-inline-flex align-items-center shadow-sm"
+                    onclick="saveAndCloseDocument()">
+                <i class="bi bi-save me-1"></i>Save &amp; Close
+            </button>
+            <span id="saveStatusIndicator" class="ms-2" style="font-size: 11.5px;">
+                <span class="fw-semibold d-none" id="signSavedBadge" style="color: #0D9488; font-size: 12px;"><i class="bi bi-check-all me-1" style="font-size: 15px; vertical-align: -1px;"></i>Tanda tangan terverifikasi</span>
+            </span>
+        </div>
+        <div class="d-flex align-items-center gap-2 text-truncate" style="max-width: 600px; font-size: 12px; color: #64748B;">
+            <span id="matchedSpecBadge" class="badge rounded-0 fw-semibold px-2 py-1 d-none" style="background-color: #DBEAFE; color: #1E3A8A; border: 1px solid #93C5FD; font-size: 11px;"></span>
+            <span id="topDetailProductName" class="fw-semibold text-dark text-truncate" style="font-size: 13px;">-</span>
+            <span id="topDetailFgCode" class="badge rounded-1 fw-medium px-2 py-1 text-secondary" style="background-color: #E2E8F0; font-size: 11px;">-</span>
+        </div>
+    </div>
+
+    <!-- Scrollable Paper Container (A4 Landscape 1400x1020 Sesuai UP, POLE, MSC ADM, IQ, UP FILLING SPV) -->
+    <div id="mgrCanvasWrapper" class="flex-grow-1 overflow-auto p-4 custom-scrollbar" style="background-color: #F8FAFC;">
+        
+        <!-- Multi-FLA Warning Banner -->
+        <div id="mgrMultiFlaWarning" class="d-none print-hidden mx-auto mb-3 p-2 border bg-warning-subtle text-warning-emphasis fw-medium" style="width: 1400px; font-size: 12.5px; border-radius: 0;">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i>
+            <strong>Perhatian:</strong> Dokumen ini memiliki lebih dari 1 No. FLA (<span id="mgrMultiFlaCount">0</span> FLA). <strong>Divisi UP &amp; UP FILLING SPV harus menyelesaikan data terlebih dahulu</strong> sebelum verifikasi Manager.
+        </div>
+
+        <div id="im-print-area" class="bg-white mx-auto shadow-sm" style="width: 1400px; max-width: 1400px; height: 1020px; display: flex; flex-direction: column; flex-shrink: 0; border: 1px solid #000000; padding: 30px; box-shadow: 0 10px 30px rgba(0,0,0,0.15); box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; font-size: 12px; color: #000000;">
+
+            <div class="border border-dark im-sheet-frame d-flex flex-column position-relative" style="flex: 1 1 0%; min-height: 0;">
+
+                <!-- Header Grid Row 1 (10 Kolom) -->
+                <div class="grid-cols-10 text-center fw-bold position-relative" style="font-size: 11px; z-index: 20;">
+                    <div class="p-1 bg-white d-flex align-items-center justify-content-center border-end border-dark" style="grid-column: span 2;">
+                        PT YASULOR INDONESIA
+                    </div>
+                    <div class="border-end border-dark d-flex flex-column align-items-center justify-content-center position-relative" style="grid-column: span 6; background-color: #CCECFF; min-height: 22px;">
+                        <div class="fw-bold">INSTRUKSI MUTU</div>
+                        <div id="hdrKategoriBadge" class="position-absolute start-50 translate-middle-x text-white fw-bold align-items-center justify-content-center shadow-sm" style="background-color: #444444; bottom: -22px; height: 22px; padding: 0 21px; font-size: 10px; z-index: 20; white-space: nowrap; display: none;"></div>
+                    </div>
+                    <div id="hdrKodeFg" class="p-1 text-uppercase d-flex align-items-center justify-content-center fw-bold" style="grid-column: span 1;">-</div>
+                    <div id="hdrLineType" class="border-start border-dark p-1 d-flex align-items-center justify-content-center text-center fw-bold text-uppercase" style="grid-column: span 1; line-height: 1.1;">BOTTLE LINE</div>
+                </div>
+
+                <!-- Header Grid Row 2 (Doc Info + UP Line Column) -->
+                <div class="grid-cols-10 border-top border-bottom border-dark position-relative" style="z-index: 10;">
+                    <div class="d-flex flex-column justify-content-center" style="grid-column: span 9; min-height: 65px; padding: 6px 12px;">
+                        <div id="hdrProductName" class="fw-bold text-uppercase" style="font-size: 13px; color: #0078D4; margin-bottom: 4px;">-</div>
+                        <div class="d-flex w-100" style="font-size: 12px; font-weight: normal; color: #000000;">
+                            <div style="width: 50%; display: grid; grid-template-columns: 55px 10px 1fr; row-gap: 4px;">
+                                <div>Kode FG</div><div>:</div><div id="hdrMetaKodeFg" class="text-uppercase">-</div>
+                                <div>Kode SF</div><div>:</div><div id="hdrMetaKodeSf" class="text-uppercase">-</div>
+                                <div>No. Fla</div><div>:</div><div id="hdrMetaNoFla" class="text-uppercase">-</div>
+                            </div>
+                            <div style="width: 50%; display: grid; grid-template-columns: 100px 10px 1fr; row-gap: 4px;">
+                                <div>Tanggal Issue</div><div>:</div><div id="hdrMetaTglIssue">-</div>
+                                <div>Alasan Revisi</div><div>:</div><div id="hdrMetaAlasanRevisi">-</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Cell under Line Type: UP Line & Nozzle (Read-Only) -->
+                    <div class="p-0 d-flex flex-column align-items-center justify-content-center border-start border-dark position-relative" style="grid-column: span 1; min-height: 65px;">
+                        <div id="upLineUnconfirmed" class="w-100 h-100 d-flex align-items-center justify-content-center p-2 bg-white text-muted text-center" style="font-size: 9px; font-style: italic;">
+                            Belum diisi UP
+                        </div>
+                        <div id="upLineConfirmed" class="w-100 h-100 flex-column align-items-center justify-content-center position-relative p-1" style="background-color: #FDE047; display: none !important;">
+                            <div id="upLineDisplayText" class="fw-bold text-center" style="color: #1E3A8A; font-size: 15px; line-height: 1.1;">-</div>
+                            <div id="upNozzleDisplayText" class="fw-bold text-center mt-1" style="color: #1E3A8A; font-size: 9.5px;">JUMLAH NOZZLE -</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Two-Column Sheet Body (50% Left / 50% Right) -->
+                <div class="d-flex w-100 position-relative im-two-col-body" style="flex: 1 1 0%; min-height: 0;">
+
+                    <!-- LEFT COLUMN (50%): A.1, A.2, A.3, Volume FG, A.4 QC Tolerance -->
+                    <div class="d-flex flex-column border-end border-dark" style="width: 50%; flex-shrink: 0; min-height: 0;">
+                        <div class="fw-bold text-center border-bottom border-dark d-flex align-items-center justify-content-center" style="background-color: #FFB300; height: 20px; font-size: 11px; flex-shrink: 0; line-height: 1; overflow: hidden;">
+                            A. Spesifikasi FG
+                        </div>
+
+                        <!-- A.1 / A.2 / A.3 Appearance Sections (Read-Only) -->
+                        <div id="secAppearanceContainer" class="d-flex flex-column" style="flex: 1 1 0%; min-height: 0;"></div>
+
+                        <!-- Volume FG Row -->
+                        <div id="secVolumeFgBar" class="border-top border-dark px-2 d-flex align-items-center justify-content-between" style="background-color: #EAEFE3; height: 22px; font-size: 9px; font-style: italic; color: #555555; flex-shrink: 0;">
+                            <div class="d-flex align-items-center">
+                                <span>Volume FG</span>
+                                <span id="viewVolumeFgText" class="fst-normal fw-bold text-dark ms-4" style="font-size: 10px;"></span>
+                            </div>
+                        </div>
+
+                        <!-- A.4 Header Bar + Rincian Perhitungan Button -->
+                        <div id="secA4HeaderBar" class="px-2 text-white fw-bold d-flex align-items-center justify-content-between border-top border-dark" style="background-color: #C0504D; height: 18px; font-size: 10px; flex-shrink: 0; line-height: 1; overflow: hidden;">
+                            <span id="a4HeaderTitle">A.4. Berat</span>
+                            <div class="d-flex align-items-center gap-1 print-hidden">
+                                <button type="button"
+                                        class="btn btn-sm d-flex align-items-center text-dark fw-bold border-0 shadow-sm"
+                                        style="background-color: #FFE082; color: #3E2723; font-size: 8px; padding: 1px 6px; border-radius: 2px; height: 16px;"
+                                        onclick="openCalculationModal()"
+                                        title="Klik untuk melihat rumus &amp; rincian perhitungan A.4">
+                                    <i class="bi bi-info-circle me-1" aria-hidden="true"></i>Rincian Perhitungan
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- A.4 Readonly QC Table -->
+                        <div id="secA4Content" class="d-flex flex-column w-100 text-dark" style="flex-shrink: 0;"></div>
+                    </div>
+
+                    <!-- RIGHT COLUMN (50%): A.6, A.7, Batch Number, Quality Surveillance, Validation -->
+                    <div class="d-flex flex-column justify-content-between" style="width: 50%; flex-shrink: 0; min-height: 0;">
+                        <div class="flex-grow-1 d-flex flex-column" style="min-height: 0;">
+                            <div class="d-flex align-items-center px-1 border-bottom border-dark fw-bold" style="background-color: #FFB300; color: #1E3A8A; height: 14px; font-size: 9px; flex-shrink: 0; line-height: 1; overflow: hidden;">
+                                <span>A.6. Paletisasi</span>
+                            </div>
+                            <div id="viewA6Content" style="background-color: #EAEFE3; height: 190px; font-size: 11px; flex-shrink: 0;"></div>
+
+                            <div class="d-flex align-items-center px-1 border-top border-bottom border-dark fw-bold text-uppercase" style="background-color: #FFB300; color: #1E3A8A; height: 14px; font-size: 9px; flex-shrink: 0; line-height: 1; overflow: hidden;">
+                                <span>A.7. VACCUM / JACOMEX / TORSI</span>
+                            </div>
+                            <div id="viewA7Content" style="background-color: #EAEFE3; height: 60px; font-size: 11px; flex-shrink: 0;"></div>
+
+                            <div class="border-top border-dark d-flex align-items-start bg-white position-relative" style="height: 80px; flex-shrink: 0;">
+                                <div class="flex-grow-1 px-2 pt-1 position-relative">
+                                    <div class="fw-bold text-dark text-decoration-underline" style="font-size: 10px;">BATCH NUMBER FORMAT</div>
+                                    <div id="viewBatchFormatContent" class="text-dark mt-1" style="font-size: 10px; line-height: 1.3;"></div>
+                                </div>
+                                <div class="fw-bold text-center d-flex align-items-center justify-content-center p-2 border-start border-bottom border-dark text-uppercase flex-shrink-0" style="background-color: #85D3F2; color: #1E3A8A; width: 180px; height: 60px; font-size: 14px; line-height: 1.2;">
+                                    PASTIKAN BATCH NO.<br />ADA DAN BENAR
+                                </div>
+                            </div>
+
+                            <div id="viewQualitySurveillanceArea" class="flex-grow-1 d-flex flex-column bg-white text-secondary fw-bold border-top border-dark" style="min-height: 100px; font-size: 12px; color: #64748B;">
+                                <div class="d-flex align-items-center justify-content-center w-100 h-100">No Quality Surveillance data available yet</div>
+                            </div>
+                        </div>
+
+                        <!-- VALIDATION Block (Persis Standar: Black Bar + 4 Kolom) -->
+                        <div class="w-100 flex-shrink-0">
+                            <div class="text-white text-center fw-bold border-top border-bottom border-dark text-uppercase" style="background-color: #000000; font-size: 10px; padding: 1px 6px;">
+                                VALIDATION
+                            </div>
+                            <div class="bg-white text-center py-1 px-2 grid-cols-4" style="font-size: 9px; min-height: 80px;">
+                                <!-- Slot 1: UP Filling Spv (Readonly) -->
+                                <div id="sigSlotUpSpv" class="d-flex flex-column justify-content-between align-items-center"></div>
+
+                                <!-- Slot 2: UP Filling Manager (ACTIVE INTERACTIVE SLOT) -->
+                                <div id="sigSlotUpMgr" class="d-flex flex-column justify-content-between align-items-center"></div>
+
+                                <!-- Slot 3: PACKAGING & POLE (Readonly) -->
+                                <div id="sigSlotPkgPole" class="d-flex flex-column justify-content-between align-items-center"></div>
+
+                                <!-- Slot 4: Quality Lab Manager (Readonly) -->
+                                <div id="sigSlotHeadLab" class="d-flex flex-column justify-content-between align-items-center"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Center Vertical Divider (1px solid black) -->
+                    <div class="position-absolute top-0 bottom-0" style="left: 50%; width: 1px; background-color: #000000; z-index: 30; pointer-events: none;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom Status Bar -->
+    <div id="bottomDocFooterBar" class="d-flex justify-content-between align-items-center px-4 py-2 text-secondary bg-white border-top flex-shrink-0 print-hidden" style="font-size: 11px;">
+        <span id="bottomDocFooter">Dokumen - (UP FILLING MANAGER)</span>
+        <span>IM DIGITAL Versi 1.8</span>
+    </div>
+
+</div>
+
+<!-- ============================================================= -->
+<!-- MODAL: VERIFIKASI PASSWORD TANDA TANGAN DIGITAL               -->
+<!-- (STANDAR KEAMANAN INTERNASIONAL 21 CFR PART 11 / ISO)         -->
+<!-- ============================================================= -->
+<div class="modal fade" id="signPasswordModal" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 420px;">
+        <div class="modal-content shadow-lg border border-secondary" style="border-radius: 0; font-family: 'Segoe UI', sans-serif;">
+            <div class="modal-header bg-light border-bottom py-2 px-3">
+                <h6 class="modal-title fw-bold text-dark d-flex align-items-center" style="font-size: 13px;">
+                    <i class="bi bi-shield-lock-fill text-primary me-2"></i>Konfirmasi Tanda Tangan Digital
+                </h6>
+                <button type="button" class="btn-close" style="font-size: 10px;" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-3">
+                <div class="mb-3 text-secondary" style="font-size: 11.5px; line-height: 1.4;">
+                    Anda akan menandatangani dokumen ini secara resmi sebagai:
+                    <div class="mt-1 p-2 bg-light border text-dark fw-bold d-flex justify-content-between align-items-center">
+                        <span id="modalSignerFullNameDisplay">-</span>
+                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle" id="modalSignerUsernameDisplay" style="font-size: 10px;">-</span>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold text-dark" style="font-size: 11.5px;">Masukkan Kata Sandi Anda:</label>
+                    <input type="password"
+                           id="signModalPasswordInput"
+                           class="form-control form-control-sm rounded-0"
+                           placeholder="Ketik password login..."
+                           style="border-color: #CBD5E1; font-size: 12px;"
+                           onkeydown="if(event.key === 'Enter') confirmAndSubmitSign()" />
+                    <div id="signPasswordErrorMsg" class="text-danger small mt-1 d-none" style="font-size: 11px;"></div>
+                </div>
+                <div class="alert alert-info py-1 px-2 mb-0 d-flex align-items-center" style="font-size: 10px; border-radius: 0;">
+                    <i class="bi bi-info-circle me-1.5 flex-shrink-0"></i>
+                    <span>Sesuai standar audit internasional (ISO/21 CFR Part 11), re-autentikasi password diperlukan untuk setiap tanda tangan elektronik.</span>
+                </div>
+            </div>
+            <div class="modal-footer bg-light border-top py-2 px-3 d-flex justify-content-end gap-2">
+                <button type="button" class="btn btn-sm btn-outline-secondary rounded-0 px-3" data-bs-dismiss="modal" style="font-size: 11.5px;">Batal</button>
+                <button type="button" id="btnSubmitSign" class="btn btn-sm btn-primary rounded-0 px-4 fw-semibold" style="font-size: 11.5px;" onclick="confirmAndSubmitSign()">
+                    Konfirmasi &amp; Tanda Tangani
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================================= -->
+<!-- MODAL: HAPUS / BATALKAN TANDA TANGAN (ADMIN ONLY)             -->
+<!-- ============================================================= -->
+<div class="modal fade" id="deleteSignModal" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 400px;">
+        <div class="modal-content shadow-lg border border-danger" style="border-radius: 0; font-family: 'Segoe UI', sans-serif;">
+            <div class="modal-header bg-danger text-white py-2 px-3">
+                <h6 class="modal-title fw-bold d-flex align-items-center" style="font-size: 13px;">
+                    <i class="bi bi-exclamation-triangle-fill me-2"></i>Batalkan Tanda Tangan
+                </h6>
+                <button type="button" class="btn-close btn-close-white" style="font-size: 10px;" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-3">
+                <p class="text-dark mb-0" style="font-size: 12px; line-height: 1.4;">
+                    Apakah Anda yakin ingin <strong>membatalkan / menghapus</strong> tanda tangan digital UP FILLING MANAGER pada dokumen ini?
+                </p>
+                <div class="text-muted small mt-2" style="font-size: 11px;">
+                    Tindakan ini akan mengembalikan status dokumen menjadi <em>Menunggu Tanda Tangan</em>.
+                </div>
+            </div>
+            <div class="modal-footer bg-light border-top py-2 px-3 d-flex justify-content-end gap-2">
+                <button type="button" class="btn btn-sm btn-outline-secondary rounded-0 px-3" data-bs-dismiss="modal" style="font-size: 11.5px;">Tidak</button>
+                <button type="button" id="btnConfirmDeleteSign" class="btn btn-sm btn-danger rounded-0 px-3 fw-semibold" style="font-size: 11.5px;" onclick="confirmDeleteSign()">
+                    Ya, Batalkan
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- SHARED MODALS (SESUAI DENGAN STANDAR UP & UP FILLING SPV) -->
+@await Html.PartialAsync("Shared/_PoleCanvasModal")
+@await Html.PartialAsync("Shared/_QcCalculationModal")
+@await Html.PartialAsync("Shared/_BackConfirmModal")
+@await Html.PartialAsync("Shared/_AlertModal")
+
+<!-- SCRIPTS: im-sheet-shared.js dan Logic Terpadu -->
+<script src="/im-digital/js/im-sheet-shared.js" asp-append-version="true"></script>
+
+<script>
+    const MGR_BASE_URL = window.location.pathname;
+    const isAdmin = @(Model.IsAdmin ? "true" : "false");
+    const currentUsername = '@Model.CurrentUsername';
+    const currentFullName = '@Model.CurrentFullName';
+
+    const authorizedSigners = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
+        Model.AuthorizedSigners.Select(u => new { username = u.Username, fullName = u.FullName ?? u.Username })
+    ));
+
+    let currentTab = 'pending';
+    let currentDocId = 0;
+    let sheetState = null;
+    let openedPurelyForPdf = false;
+    let hasUnsavedChanges = false;
+    let initialWasSigned = false;
+    let pendingSignAction = null; // { type: 'sign', signerUsername, signerName, signedBy, signedAt } | { type: 'delete' }
+
+    function getCsrfToken() {
+        const el = document.querySelector('input[name="__RequestVerificationToken"]');
+        return el ? el.value : '';
+    }
+
+    function escapeHtml(str) {
+        if (!str) return '';
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function setText(id, val) {
+        const el = document.getElementById(id);
+        if (el) el.textContent = (val !== null && val !== undefined && String(val).trim() !== '') ? String(val) : '-';
+    }
+
+    // =========================================================================
+    // 1. FILTER TABS & SEARCH
+    // =========================================================================
+    function switchTab(tab) {
+        currentTab = tab;
+        document.getElementById('tabPendingBtn').classList.toggle('active', tab === 'pending');
+        document.getElementById('tabCompletedBtn').classList.toggle('active', tab === 'completed');
+        document.getElementById('tabAllBtn').classList.toggle('active', tab === 'all');
+
+        const label = tab === 'pending' ? 'Menunggu Tanda Tangan' :
+                      tab === 'completed' ? 'Sudah Ditandatangani' : 'Semua';
+        document.getElementById('currentStatusLabel').textContent = label;
+
+        filterDocuments();
+    }
+
+    function filterDocuments() {
+        const query = (document.getElementById('searchInput')?.value || '').trim().toLowerCase();
+        const rows = document.querySelectorAll('.mgr-doc-row');
+        let visibleCount = 0;
+
+        rows.forEach(row => {
+            const cat = row.getAttribute('data-category');
+            const search = row.getAttribute('data-search') || '';
+            const matchesTab = (currentTab === 'all') || (cat === currentTab);
+            const matchesSearch = !query || search.includes(query);
+
+            if (matchesTab && matchesSearch) {
+                row.style.display = '';
+                visibleCount++;
+            } else {
+                row.style.display = 'none';
+            }
+        });
+
+        const visEl = document.getElementById('visibleCount');
+        if (visEl) visEl.textContent = String(visibleCount);
+
+        const emptyRow = document.getElementById('emptyRow');
+        if (emptyRow) emptyRow.style.display = visibleCount === 0 ? '' : 'none';
+    }
+
+    // =========================================================================
+    // 2. OPEN DOCUMENT & RENDER STANDARD UNIFIED SHEET
+    // =========================================================================
+    async function openDocument(id, isPdfExport) {
+        currentDocId = id;
+        openedPurelyForPdf = !!isPdfExport;
+
+        try {
+            const res = await fetch(`${MGR_BASE_URL}?handler=DocumentDetails&id=${id}`);
+            if (!res.ok) {
+                showAlert('Peringatan', 'Gagal memuat rincian dokumen.');
+                return;
+            }
+
+            const payload = await res.json();
+            if (!payload.success || !payload.document) {
+                showAlert('Peringatan', payload.message || 'Dokumen tidak ditemukan.');
+                return;
+            }
+
+            // Gunakan reconstructSheetState standar persis seperti UP & UP FILLING SPV
+            sheetState = ImSheetShared.reconstructSheetState(payload);
+
+            // Reset status perubahan belum tersimpan & catat kondisi awal tanda tangan dari database
+            hasUnsavedChanges = false;
+            pendingSignAction = null;
+            initialWasSigned = false;
+            const initMgrDiv = (sheetState.divisionsList || []).find(d => (d.division || '').toUpperCase() === 'UP FILLING MANAGER');
+            if (initMgrDiv && initMgrDiv.dataJson) {
+                try {
+                    const p = JSON.parse(initMgrDiv.dataJson);
+                    initialWasSigned = !!(p && (p.signed === true || p.signed === 'true' || (p.status && String(p.status).toUpperCase() === 'FILLED' && (p.signedBy || p.signerName))));
+                } catch { }
+            }
+
+            renderDocumentSheet();
+
+            document.getElementById('mgrTableView').style.display = 'none';
+            document.getElementById('mgrDetailView').style.display = 'flex';
+
+            if (isPdfExport) {
+                setTimeout(() => exportPdf(true), 350);
+            }
+        } catch (err) {
+            console.error('Error in openDocument:', err);
+            showAlert('Peringatan', 'Terjadi kesalahan saat membuka dokumen.');
+        }
+    }
+
+    function renderDocumentSheet() {
+        if (!sheetState || !sheetState.doc) return;
+        const { doc, matchedSpec, upFormData, isUpConfirmed, isUpPrerequisiteMet, flaCount, qcResult, qcFillingData, divisionsList, poleData, a7List, isLipEye } = sheetState;
+
+        // Multi-FLA Warning
+        const multiFlaWarnEl = document.getElementById('mgrMultiFlaWarning');
+        if (multiFlaWarnEl) {
+            if (!isUpPrerequisiteMet) {
+                const cntEl = document.getElementById('mgrMultiFlaCount');
+                if (cntEl) cntEl.textContent = String(flaCount || 0);
+                multiFlaWarnEl.classList.remove('d-none');
+            } else {
+                multiFlaWarnEl.classList.add('d-none');
+            }
+        }
+
+        // Header info
+        setText('topDetailProductName', doc.description);
+        setText('topDetailFgCode', doc.imCode);
+        setText('hdrKodeFg', doc.imCode);
+        setText('hdrLineType', upFormData.lineType || doc.jenisLine || 'BOTTLE LINE');
+        setText('hdrProductName', doc.description);
+        setText('hdrMetaKodeFg', doc.imCode);
+        setText('hdrMetaKodeSf', doc.kodeSf || '-');
+        setText('hdrMetaTglIssue', doc.tglIssue || '-');
+        setText('hdrMetaAlasanRevisi', doc.alasanRevisi || '-');
+
+        const specBadge = document.getElementById('matchedSpecBadge');
+        if (specBadge) {
+            if (matchedSpec) {
+                specBadge.textContent = `Spec: ${matchedSpec.specCode}${matchedSpec.specName ? ' - ' + matchedSpec.specName : ''}`;
+                specBadge.classList.remove('d-none');
+            } else {
+                specBadge.textContent = '';
+                specBadge.classList.add('d-none');
+            }
+        }
+
+        const flaEl = document.getElementById('hdrMetaNoFla');
+        if (flaEl) {
+            ImSheetShared.renderMultilineFla(flaEl, doc.noFla);
+        }
+
+        const katBadge = document.getElementById('hdrKategoriBadge');
+        if (katBadge) {
+            if (upFormData.kategori && upFormData.kategori !== 'Non Kategori') {
+                katBadge.textContent = upFormData.kategori;
+                katBadge.style.setProperty('display', 'flex', 'important');
+            } else {
+                katBadge.style.setProperty('display', 'none', 'important');
+            }
+        }
+
+        // UP Line Confirmed Display
+        const unconfEl = document.getElementById('upLineUnconfirmed');
+        const confEl = document.getElementById('upLineConfirmed');
+        if (isUpConfirmed) {
+            if (unconfEl) unconfEl.style.setProperty('display', 'none', 'important');
+            if (confEl) {
+                confEl.style.setProperty('display', 'flex', 'important');
+                setText('upLineDisplayText', (upFormData.lines || []).join(', ') || '-');
+                setText('upNozzleDisplayText', `JUMLAH NOZZLE ${upFormData.nozzles || '-'}`);
+            }
+        } else {
+            if (unconfEl) unconfEl.style.setProperty('display', 'flex', 'important');
+            if (confEl) confEl.style.setProperty('display', 'none', 'important');
+        }
+
+        const footerEl = document.getElementById('bottomDocFooter');
+        if (footerEl) {
+            footerEl.textContent = `Dokumen ${doc.imCode || '-'} (UP FILLING MANAGER)`;
+        }
+
+        // Appearance sections (Readonly)
+        const appContainer = document.getElementById('secAppearanceContainer');
+        if (appContainer) {
+            appContainer.innerHTML = ImSheetShared.renderAppearanceSectionsHtml({
+                poleData,
+                isLipEye,
+                editableKey: null
+            });
+        }
+
+        // Readonly QC Weight Section
+        ImSheetShared.renderReadonlyQcSection({
+            qcResult,
+            qcFillingData,
+            doc,
+            lineType: upFormData.lineType,
+            secA4Container: document.getElementById('secA4Content'),
+            secA4Header: document.getElementById('secA4HeaderBar'),
+            secA4Title: document.getElementById('a4HeaderTitle'),
+            volumeFgRow: document.getElementById('secVolumeFgBar'),
+            volumeFgValueEl: document.getElementById('viewVolumeFgText'),
+            onCalcClickName: 'openCalculationModal'
+        });
+
+        // A.6 & A.7 (Readonly)
+        const a6El = document.getElementById('viewA6Content');
+        if (a6El) {
+            a6El.innerHTML = ImSheetShared.renderAppearanceBoxHtml({
+                sectionKey: 'A.6',
+                sectionTitle: 'A.6. Paletisasi',
+                secData: poleData['A.6'],
+                isPaletload: true,
+                isEditable: false
+            });
+        }
+
+        const a7El = document.getElementById('viewA7Content');
+        if (a7El) {
+            a7El.style.backgroundColor = '#EAEFE3';
+            a7El.innerHTML = ImSheetShared.renderReadonlyA7BoxHtml(a7List);
+        }
+
+        // Batch Number Format, Quality Surveillance, and Signature Slots (SPV, Packaging & Pole, Head Lab)
+        ImSheetShared.renderOtherDivisions(divisionsList, {
+            batchEl: document.getElementById('viewBatchFormatContent'),
+            qsEl: document.getElementById('viewQualitySurveillanceArea'),
+            sigMap: {
+                'UP FILLING SPV': { elementId: 'sigSlotUpSpv', topLabel: 'Prepared by', defaultName: 'UP Filling Spv', bottomTitle: 'UP Filling Spv' },
+                'PACKAGING & POLE': { elementId: 'sigSlotPkgPole', topLabel: 'Reviewed by', defaultName: 'Daniel A', bottomTitle: 'PACKAGING & POLE' },
+                'HEAD LAB': { elementId: 'sigSlotHeadLab', topLabel: 'Approved by', defaultName: 'Nia Indriyani', bottomTitle: 'Quality Lab Manager' }
+            }
+        });
+
+        // Active Slot 2: UP FILLING MANAGER (Tanda tangan atau tombol + Add Sign)
+        renderManagerSignatureSlot();
+    }
+
+    // =========================================================================
+    // QC CALCULATION DETAIL MODAL (READ-ONLY INSPEKSI OLEH UP FILLING MANAGER)
+    // =========================================================================
+    function openCalculationModal() {
+        if (!sheetState || typeof window.openQcDetailModal !== 'function') return;
+        const { doc, upFormData, qcFillingData, qcResult } = sheetState;
+        const isSachet = (upFormData?.lineType || '').trim().toUpperCase() === 'SACHET LINE';
+        const flaCount = ImSheetShared.getFlaCount(doc ? doc.noFla : '');
+        const curTemplate = qcFillingData?.templateIm || (qcResult ? qcResult.type : (flaCount > 1 ? 'Duo' : 'Normal'));
+        const isMultiPhase = ['Duo', 'Biphase', 'LipEye', 'LIP EYE MAKE UP REMOVER'].includes(curTemplate) || flaCount > 1;
+        const modalTemplate = (isSachet && !isMultiPhase) ? 'Sachet' : curTemplate;
+
+        window.openQcDetailModal({
+            qcFillingData: qcFillingData || {},
+            qcResult: qcResult || null,
+            productName: doc ? (doc.description || doc.productName || '') : '',
+            imCode: doc ? (doc.imCode || '') : '',
+            templateType: modalTemplate
+        });
+    }
+
+    // =========================================================================
+    // 3. RENDER ACTIVE SLOT 2 (UP FILLING MANAGER)
+    // =========================================================================
+    function renderManagerSignatureSlot() {
+        const slot = document.getElementById('sigSlotUpMgr');
+        if (!slot) return;
+
+        const findDiv = name => (sheetState?.divisionsList || []).find(d => (d.division || '').toUpperCase() === name.toUpperCase());
+        const mgrDiv = findDiv('UP FILLING MANAGER');
+        let mgrData = null;
+        if (mgrDiv && mgrDiv.dataJson) {
+            try { mgrData = JSON.parse(mgrDiv.dataJson); } catch { }
+        }
+
+        const isSigned = mgrData && (mgrData.signed === true || mgrData.signed === 'true' || (mgrData.status && String(mgrData.status).toUpperCase() === 'FILLED' && (mgrData.signedBy || mgrData.signerName)));
+
+        if (isSigned) {
+            const signerName = mgrData.signerName || mgrData.signedFullName || mgrData.signedBy || 'Ari Nugroho';
+            const nameParts = signerName.trim().split(/\s+/);
+            const splitName = nameParts.length > 1
+                ? `${escapeHtml(nameParts[0])}<br>${escapeHtml(nameParts.slice(1).join(' '))}`
+                : escapeHtml(signerName);
+            const d = new Date(mgrData.signedAt || new Date().toISOString());
+            const pad = n => String(n).padStart(2, '0');
+            const ds = `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())}`;
+            const ts = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())} +07'00'`;
+
+            let deleteBtn = '';
+            if (isAdmin) {
+                deleteBtn = `<button type="button" onclick="openDeleteSignModal()" class="position-absolute text-white border-0 shadow-sm" style="top: -4px; right: -4px; width: 14px; height: 14px; padding: 0; font-size: 9px; line-height: 1; border-radius: 50% !important; background-color: #DC2626; display: flex; align-items: center; justify-content: center; z-index: 10; cursor: pointer;" title="Batalkan tanda tangan">&times;</button>`;
+            }
+
+            slot.innerHTML = `
+                <div class="d-flex flex-column align-items-center justify-content-between h-100 w-100 position-relative" style="min-height: 80px;">
+                    ${deleteBtn}
+                    <div class="text-dark fw-normal" style="font-size: 9px; margin-bottom: 2px;">Prepared by</div>
+                    <div class="d-flex align-items-center justify-content-center gap-1 w-100 px-1 my-auto">
+                        <div class="fw-bold fst-italic text-end flex-grow-1" style="font-size: 11px; line-height: 1.1; color: #111827;">${splitName}</div>
+                        <div class="text-start fst-italic flex-grow-1" style="font-size: 7px; line-height: 1.1; color: #4B5563;">
+                            <div>Digitally signed</div>
+                            <div>by ${escapeHtml(signerName)}</div>
+                            <div class="mt-1">Date: ${escapeHtml(ds)}</div>
+                            <div>${escapeHtml(ts)}</div>
+                        </div>
+                    </div>
+                    <div class="fw-bold text-black" style="font-size: 8px;">(Ari Nugroho)</div>
+                    <div class="text-secondary" style="font-size: 7px;">UP Filling manager</div>
+                </div>`;
+            document.getElementById('signSavedBadge')?.classList.remove('d-none');
+        } else {
+            let userOptions = '';
+            // Default selection: Ari Nugroho if exists, or current logged-in user if in list
+            const defaultUser = authorizedSigners.find(u => (u.fullName || '').toLowerCase().includes('ari') || u.username.toLowerCase() === 'ari') ||
+                                authorizedSigners.find(u => u.username === currentUsername) ||
+                                (authorizedSigners.length > 0 ? authorizedSigners[0] : null);
+
+            authorizedSigners.forEach(u => {
+                const selected = defaultUser && (u.username === defaultUser.username) ? 'selected' : '';
+                userOptions += `<option value="${escapeHtml(u.username)}" ${selected}>${escapeHtml(u.fullName || u.username)}</option>`;
+            });
+
+            slot.innerHTML = `
+                <div class="d-flex flex-column align-items-center justify-content-between h-100 w-100" style="min-height: 80px;">
+                    <div class="text-dark fw-normal" style="font-size: 9px; margin-bottom: 2px;">Prepared by</div>
+                    <div class="d-flex flex-column align-items-center justify-content-center flex-grow-1 gap-1 my-auto">
+                        <button type="button"
+                                onclick="openSignModal()"
+                                class="btn text-white fw-bold shadow-sm"
+                                style="background-color: #1D4ED8; font-size: 10px; padding: 2px 16px; border-radius: 2px; border: none; cursor: pointer;">
+                            + Add Sign
+                        </button>
+                        <select id="selectManagerSigner" class="form-select form-select-sm text-center border px-1 py-0" style="width: 120px; height: 22px; font-size: 8px; font-weight: 500; border-color: #D1D5DB; border-radius: 2px; outline: none;">
+                            ${userOptions}
+                        </select>
+                    </div>
+                    <div class="text-secondary" style="font-size: 7px;">UP Filling manager</div>
+                </div>`;
+            document.getElementById('signSavedBadge')?.classList.add('d-none');
+        }
+    }
+
+    // =========================================================================
+    // 4. SIGN MODAL & VERIFY PASSWORD
+    // =========================================================================
+    function openSignModal() {
+        const selectElem = document.getElementById('selectManagerSigner');
+        const selectedUsername = selectElem ? selectElem.value : currentUsername;
+        const selectedUser = authorizedSigners.find(u => u.username === selectedUsername) || { username: selectedUsername, fullName: selectedUsername };
+
+        document.getElementById('modalSignerFullNameDisplay').textContent = selectedUser.fullName || selectedUser.username;
+        document.getElementById('modalSignerUsernameDisplay').textContent = selectedUser.username;
+        document.getElementById('signModalPasswordInput').value = '';
+        document.getElementById('signPasswordErrorMsg').classList.add('d-none');
+
+        const modal = new bootstrap.Modal(document.getElementById('signPasswordModal'));
+        modal.show();
+        setTimeout(() => { document.getElementById('signModalPasswordInput').focus(); }, 400);
+    }
+
+    async function confirmAndSubmitSign() {
+        const selectElem = document.getElementById('selectManagerSigner');
+        const selectedUsername = selectElem ? selectElem.value : currentUsername;
+        const passwordInput = document.getElementById('signModalPasswordInput');
+        const errorMsg = document.getElementById('signPasswordErrorMsg');
+        const password = passwordInput.value;
+
+        if (!password) {
+            errorMsg.textContent = 'Masukkan password terlebih dahulu.';
+            errorMsg.classList.remove('d-none');
+            passwordInput.focus();
+            return;
+        }
+
+        const btn = document.getElementById('btnSubmitSign');
+        const originalText = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Memverifikasi...';
+
+        try {
+            const res = await fetch(`${MGR_BASE_URL}?handler=VerifyAndSign`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'RequestVerificationToken': getCsrfToken()
+                },
+                body: JSON.stringify({
+                    imId: currentDocId,
+                    signerUsername: selectedUsername,
+                    password: password
+                })
+            });
+
+            const result = await res.json();
+            if (result.success) {
+                const modal = bootstrap.Modal.getInstance(document.getElementById('signPasswordModal'));
+                if (modal) modal.hide();
+
+                // Perbarui state lokal
+                let mgrDiv = (sheetState.divisionsList || []).find(d => (d.division || '').toUpperCase() === 'UP FILLING MANAGER');
+                const mgrData = {
+                    signed: true,
+                    status: 'FILLED',
+                    signedBy: result.signedBy,
+                    signerName: result.signerName,
+                    signedFullName: result.signerName,
+                    signedAt: result.signedAt
+                };
+
+                if (mgrDiv) {
+                    mgrDiv.dataJson = JSON.stringify(mgrData);
+                } else {
+                    sheetState.divisionsList.push({
+                        division: 'UP FILLING MANAGER',
+                        dataJson: JSON.stringify(mgrData)
+                    });
+                }
+
+                // Tanda tangan baru ditahan di state lokal (belum tersimpan di DB sampai klik Save & Close)
+                hasUnsavedChanges = true;
+                pendingSignAction = {
+                    type: 'sign',
+                    signerUsername: result.signedBy,
+                    signerName: result.signerName,
+                    signedBy: result.signedBy,
+                    signedAt: result.signedAt
+                };
+
+                renderManagerSignatureSlot();
+
+                const badge = document.getElementById('signSavedBadge');
+                if (badge) {
+                    badge.innerHTML = '<i class="bi bi-check-all me-1" style="font-size: 15px; vertical-align: -1px;"></i>Tanda tangan terverifikasi';
+                    badge.style.color = '#0D9488';
+                    badge.classList.remove('d-none');
+                }
+
+                showAlert('Informasi', 'Tanda tangan terverifikasi. Silakan klik Save & Close untuk menyimpan perubahan.', true);
+            } else {
+                errorMsg.textContent = result.message || 'Password salah atau gagal verifikasi.';
+                errorMsg.classList.remove('d-none');
+                passwordInput.focus();
+            }
+        } catch (err) {
+            console.error(err);
+            errorMsg.textContent = 'Terjadi kesalahan sistem saat memverifikasi tanda tangan.';
+            errorMsg.classList.remove('d-none');
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = originalText;
+        }
+    }
+
+    // =========================================================================
+    // 5. BATALKAN / HAPUS TANDA TANGAN (ADMIN ONLY - TERSIMPAN SAAT SAVE & CLOSE)
+    // =========================================================================
+    function openDeleteSignModal() {
+        const modal = new bootstrap.Modal(document.getElementById('deleteSignModal'));
+        modal.show();
+    }
+
+    function confirmDeleteSign() {
+        const modal = bootstrap.Modal.getInstance(document.getElementById('deleteSignModal'));
+        if (modal) modal.hide();
+
+        // Hapus data lokal terlebih dahulu; commit ke database hanya saat klik Save & Close
+        let mgrDiv = (sheetState.divisionsList || []).find(d => (d.division || '').toUpperCase() === 'UP FILLING MANAGER');
+        if (mgrDiv) {
+            mgrDiv.dataJson = JSON.stringify({ signed: false, status: 'NOT_FILLED' });
+        }
+
+        if (initialWasSigned) {
+            hasUnsavedChanges = true;
+            pendingSignAction = { type: 'delete' };
+        } else {
+            // Jika sebelumnya memang belum tersimpan di DB, kembali ke kondisi awal tanpa perubahan
+            hasUnsavedChanges = false;
+            pendingSignAction = null;
+        }
+
+        renderManagerSignatureSlot();
+
+        if (hasUnsavedChanges) {
+            const badge = document.getElementById('signSavedBadge');
+            if (badge) {
+                badge.innerHTML = '<i class="bi bi-exclamation-circle me-1" style="font-size: 14px; vertical-align: -1px;"></i>Tanda tangan dibatalkan, klik Save &amp; Close untuk menyimpan';
+                badge.style.color = '#DC2626';
+                badge.classList.remove('d-none');
+            }
+        }
+    }
+
+    // =========================================================================
+    // 6. BACK, SAVE & CLOSE, AND PRINT PDF
+    // =========================================================================
+    function confirmCloseDocument() {
+        if (hasUnsavedChanges) {
+            const modalEl = document.getElementById('modalBackConfirm');
+            if (modalEl && typeof bootstrap !== 'undefined') {
+                bootstrap.Modal.getOrCreateInstance(modalEl).show();
+                return;
+            }
+        }
+        closeDocument();
+    }
+
+    function discardChangesAndClose() {
+        const modalEl = document.getElementById('modalBackConfirm');
+        const modal = modalEl ? bootstrap.Modal.getInstance(modalEl) : null;
+        if (modal) modal.hide();
+        hasUnsavedChanges = false;
+        pendingSignAction = null;
+        closeDocument();
+    }
+
+    async function saveAndCloseDocument() {
+        if (!pendingSignAction) {
+            closeDocument();
+            return;
+        }
+
+        const btn = document.getElementById('btnSaveMgrData');
+        const origHtml = btn ? btn.innerHTML : '';
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Menyimpan...';
+        }
+
+        try {
+            if (pendingSignAction.type === 'sign') {
+                const res = await fetch(`${MGR_BASE_URL}?handler=CommitSign`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'RequestVerificationToken': getCsrfToken()
+                    },
+                    body: JSON.stringify({
+                        imId: currentDocId,
+                        signerUsername: pendingSignAction.signerUsername,
+                        signedAt: pendingSignAction.signedAt
+                    })
+                });
+                const result = await res.json();
+                if (!res.ok || !result.success) {
+                    showAlert('Peringatan', (result && result.message) || 'Gagal menyimpan tanda tangan UP FILLING MANAGER.');
+                    return;
+                }
+
+                // Perbarui baris tabel & counter hanya setelah berhasil tersimpan di database
+                const targetRow = document.querySelector(`.mgr-doc-row[data-id="${currentDocId}"]`);
+                if (targetRow && targetRow.getAttribute('data-category') !== 'completed') {
+                    targetRow.setAttribute('data-category', 'completed');
+                    const statusCell = targetRow.querySelector('.mgr-status-cell') || targetRow.querySelector('td:nth-child(6)');
+                    if (statusCell) {
+                        statusCell.innerHTML = '<span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size: 11px; padding: 3px 8px; font-weight: 600;">Signed</span>';
+                    }
+                    const pendingBadge = document.getElementById('badgePending');
+                    const completedBadge = document.getElementById('badgeCompleted');
+                    if (pendingBadge && completedBadge) {
+                        pendingBadge.textContent = Math.max(0, parseInt(pendingBadge.textContent || '0', 10) - 1);
+                        completedBadge.textContent = parseInt(completedBadge.textContent || '0', 10) + 1;
+                    }
+                }
+
+                hasUnsavedChanges = false;
+                pendingSignAction = null;
+                closeDocument();
+
+                if (result.pendingCounts && typeof window.updateSidebarPendingCounts === 'function') {
+                    window.updateSidebarPendingCounts(result.pendingCounts);
+                } else if (typeof window.refreshSidebarPendingCounts === 'function') {
+                    window.refreshSidebarPendingCounts();
+                } else {
+                    window.dispatchEvent(new Event('refresh_im_data'));
+                }
+
+                showAlert('Informasi', 'Tanda tangan UP FILLING MANAGER berhasil disimpan.', true);
+            } else if (pendingSignAction.type === 'delete') {
+                const res = await fetch(`${MGR_BASE_URL}?handler=DeleteSign`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'RequestVerificationToken': getCsrfToken()
+                    },
+                    body: JSON.stringify({ imId: currentDocId })
+                });
+                const result = await res.json();
+                if (!res.ok || !result.success) {
+                    showAlert('Peringatan', (result && result.message) || 'Gagal membatalkan tanda tangan UP FILLING MANAGER.');
+                    return;
+                }
+
+                const targetRow = document.querySelector(`.mgr-doc-row[data-id="${currentDocId}"]`);
+                if (targetRow && targetRow.getAttribute('data-category') !== 'pending') {
+                    targetRow.setAttribute('data-category', 'pending');
+                    const statusCell = targetRow.querySelector('.mgr-status-cell') || targetRow.querySelector('td:nth-child(6)');
+                    if (statusCell) {
+                        statusCell.innerHTML = '<span class="badge bg-warning-subtle text-warning border border-warning-subtle" style="font-size: 11px; padding: 3px 8px; font-weight: 600;">Not Filled</span>';
+                    }
+                    const pendingBadge = document.getElementById('badgePending');
+                    const completedBadge = document.getElementById('badgeCompleted');
+                    if (pendingBadge && completedBadge) {
+                        pendingBadge.textContent = parseInt(pendingBadge.textContent || '0', 10) + 1;
+                        completedBadge.textContent = Math.max(0, parseInt(completedBadge.textContent || '0', 10) - 1);
+                    }
+                }
+
+                hasUnsavedChanges = false;
+                pendingSignAction = null;
+                closeDocument();
+
+                if (result.pendingCounts && typeof window.updateSidebarPendingCounts === 'function') {
+                    window.updateSidebarPendingCounts(result.pendingCounts);
+                } else if (typeof window.refreshSidebarPendingCounts === 'function') {
+                    window.refreshSidebarPendingCounts();
+                } else {
+                    window.dispatchEvent(new Event('refresh_im_data'));
+                }
+
+                showAlert('Informasi', 'Pembatalan tanda tangan UP FILLING MANAGER berhasil disimpan.', true);
+            }
+        } catch (err) {
+            console.error('Error saving UP FILLING MANAGER:', err);
+            showAlert('Peringatan', 'Terjadi kesalahan sistem saat menyimpan perubahan.');
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = origHtml;
+            }
+        }
+    }
+
+    function closeDocument() {
+        sheetState = null;
+        currentDocId = 0;
+        openedPurelyForPdf = false;
+        hasUnsavedChanges = false;
+        initialWasSigned = false;
+        pendingSignAction = null;
+        const badge = document.getElementById('signSavedBadge');
+        if (badge) {
+            badge.innerHTML = '<i class="bi bi-check-all me-1" style="font-size: 15px; vertical-align: -1px;"></i>Tanda tangan terverifikasi';
+            badge.style.color = '#0D9488';
+            badge.classList.add('d-none');
+        }
+        document.getElementById('mgrDetailView').style.display = 'none';
+        document.getElementById('mgrTableView').style.display = 'block';
+        filterDocuments();
+        window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+
+    function exportPdf(closeAfter) {
+        if (!sheetState || !sheetState.doc) return;
+        const origTitle = document.title;
+        document.title = ImSheetShared.getDocumentPdfFileName(sheetState.doc);
+        window.print();
+        setTimeout(() => {
+            document.title = origTitle;
+            if (closeAfter && openedPurelyForPdf) {
+                closeDocument();
+            }
+        }, 500);
+    }
+</script>

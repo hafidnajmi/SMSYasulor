@@ -1,0 +1,1407 @@
+@page "/dashboard"
+@model PPI.IM.WebApi.Pages.DashboardModel
+@using System.Text.Encodings.Web
+@{
+    Layout = "Shared/_DashboardLayout";
+    ViewData["Title"] = "LAUNCH CO - Instruksi Mutu";
+}
+<style>
+    @@media print {
+        #mainTableView,
+        .print-hidden,
+        .navbar,
+        .sidebar,
+        #sidebar,
+        .modal {
+            display: none !important;
+        }
+
+        #previewView {
+            display: block !important;
+            overflow: visible !important;
+            height: auto !important;
+            width: 100% !important;
+            padding: 0 !important;
+            margin: 0 !important;
+        }
+
+        #imCanvasWrapper {
+            overflow: visible !important;
+            padding: 0 !important;
+            background: #FFFFFF !important;
+        }
+
+        #im-print-area {
+            box-shadow: none !important;
+            margin: 0 auto !important;
+            border: 1px solid #000000 !important;
+        }
+    }
+</style>
+
+<!-- Alert Messages -->
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show py-2 px-3 small d-flex align-items-center mb-3 rounded-0 print-hidden" role="alert">
+        <i class="bi bi-check-circle-fill me-2 fs-6"></i>
+        <div>@TempData["Success"]</div>
+        <button type="button" class="btn-close py-2" data-bs-dismiss="alert"></button>
+    </div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show py-2 px-3 small d-flex align-items-center mb-3 rounded-0 print-hidden" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2 fs-6"></i>
+        <div>@TempData["Error"]</div>
+        <button type="button" class="btn-close py-2" data-bs-dismiss="alert"></button>
+    </div>
+}
+
+<!-- ========================================================================= -->
+<!-- 1. MAIN TABLE VIEW (Tampilan Daftar Dokumen Launch CO)                   -->
+<!-- ========================================================================= -->
+<div id="mainTableView">
+
+    <!-- 1.1 Yellow Banner (Matching Photo 1 & Port 3000) -->
+    <div class="banner-launch-co shadow-sm rounded-0">
+        <div>
+            <div class="banner-title d-flex align-items-center">
+                <i class="bi bi-rocket-takeoff-fill me-2"></i>
+                LAUNCH CO <span class="fw-normal ms-2 opacity-75">— Daftar Instruksi Mutu</span>
+            </div>
+            <p class="banner-desc">
+                Klik <strong>+ Buat Baru</strong> untuk membuat Instruksi Mutu baru. Gunakan <strong>Launch</strong> untuk mempublikasikan IM, atau <strong>Preview</strong> untuk melihat hasilnya.
+            </p>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <button type="button" class="btn btn-sm btn-light text-primary fw-semibold px-3 py-1.5 shadow-sm border rounded-0" data-bs-toggle="modal" data-bs-target="#modalImportExcel">
+                <i class="bi bi-file-earmark-arrow-up me-1"></i> Import Excel
+            </button>
+            <button type="button" class="btn btn-sm btn-primary fw-semibold px-3 py-1.5 shadow-sm rounded-0" onclick="openCreateModal()">
+                <i class="bi bi-plus-lg me-1"></i> Buat Baru
+            </button>
+        </div>
+    </div>
+
+    <!-- 1.2 Tabs & Search Controls -->
+    <div class="bg-white border rounded-0 p-3 shadow-sm mb-3">
+        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 border-bottom pb-2 mb-3">
+            <!-- Tabs: Draft vs Launched -->
+            <ul class="nav nav-tabs-custom mb-0 border-0" id="imTabs" role="tablist">
+                <li class="nav-item">
+                    <button class="nav-link" id="draft-tab" data-bs-toggle="tab" data-bs-target="#draft-pane" type="button" role="tab">
+                        Draft <span class="tab-badge" id="draftCountBadge">@Model.DraftCount</span>
+                    </button>
+                </li>
+                <li class="nav-item">
+                    <button class="nav-link active" id="launched-tab" data-bs-toggle="tab" data-bs-target="#launched-pane" type="button" role="tab">
+                        Launched <span class="tab-badge" id="launchedCountBadge">@Model.LaunchedCount</span>
+                    </button>
+                </li>
+            </ul>
+
+            <!-- Instant Search Box -->
+            <div class="search-box-container" style="width: 380px; max-width: 100%;">
+                <i class="bi bi-search search-box-icon"></i>
+                <input type="text"
+                       class="search-box-input"
+                       id="tableSearchInput"
+                       autocomplete="off"
+                       autocorrect="off"
+                       autocapitalize="off"
+                       spellcheck="false"
+                       placeholder="Cari produk, kode FG, SF..."
+                       onkeyup="filterTables()" />
+            </div>
+        </div>
+
+        <!-- 1.3 Tab Contents: Tables -->
+        <div class="tab-content" id="imTabsContent">
+
+            <!-- TAB PANE: LAUNCHED (Default Active) -->
+            <div class="tab-pane fade show active" id="launched-pane" role="tabpanel">
+                <div class="table-responsive table-scroll-container">
+                    <table class="im-table table-hover mb-0" id="tableLaunched">
+                        <thead>
+                            <tr>
+                                <th style="min-width: 140px;">Nama Produk</th>
+                                <th style="min-width: 100px;">Kode FG</th>
+                                <th style="min-width: 100px;">Kode SF</th>
+                                <th style="min-width: 120px;">No. FLA</th>
+                                <th style="min-width: 100px;">Tanggal Issue</th>
+                                <th style="min-width: 120px;">Alasan Revisi</th>
+                                <th style="width: 90px;" class="text-center">Status</th>
+                                <th style="width: 180px;" class="text-center">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (Model.LaunchedDocs.Any())
+                            {
+                                @foreach (var doc in Model.LaunchedDocs)
+                                {
+                                    <tr class="doc-row">
+                                        <td class="fw-semibold text-dark search-field">@doc.Description</td>
+                                        <td class="search-field text-secondary">@doc.ImCode</td>
+                                        <td class="search-field text-secondary">@(string.IsNullOrEmpty(doc.KodeSf) ? "-" : doc.KodeSf)</td>
+                                        <td class="search-field text-secondary">@(string.IsNullOrEmpty(doc.NoFla) ? "-" : doc.NoFla)</td>
+                                        <td class="text-secondary">@(string.IsNullOrEmpty(doc.TglIssue) ? "-" : doc.TglIssue)</td>
+                                        <td class="text-secondary small">@(string.IsNullOrEmpty(doc.AlasanRevisi) ? "-" : doc.AlasanRevisi)</td>
+                                        <td class="text-center">
+                                            <span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size: 11px; padding: 3px 8px; font-weight: 600;">
+                                                Launched
+                                            </span>
+                                        </td>
+                                        <td class="text-center">
+                                            <div class="d-inline-flex gap-1">
+                                                <button type="button" class="btn btn-action-preview" onclick="openPreviewDoc(@doc.Id)" title="Preview Lembar IM Lengkap">
+                                                    <i class="bi bi-eye"></i> Preview
+                                                </button>
+                                                <button type="button" class="btn btn-action-pdf" onclick="printDoc(@doc.Id)" title="Cetak / Simpan PDF Lembar IM">
+                                                    <i class="bi bi-file-earmark-pdf"></i> PDF
+                                                </button>
+                                                <button type="button" class="btn btn-action-edit" onclick="openEditModal(@doc.Id, '@Html.Raw(JavaScriptEncoder.Default.Encode(doc.Description ?? ""))', '@doc.ImCode', '@doc.KodeSf', '@doc.NoFla', '@doc.TglIssue', '@Html.Raw(JavaScriptEncoder.Default.Encode(doc.AlasanRevisi ?? ""))')" title="Edit Dokumen">
+                                                    <i class="bi bi-pencil"></i> Edit
+                                                </button>
+                                                <button type="button" class="btn btn-action-delete" onclick="openDeleteModal(@doc.Id, '@Html.Raw(JavaScriptEncoder.Default.Encode(doc.Description ?? ""))', '@doc.ImCode')" title="Hapus Dokumen">
+                                                    <i class="bi bi-trash"></i> Delete
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                            else
+                            {
+                                <tr>
+                                    <td colspan="8" class="text-center text-muted py-4">Belum ada dokumen yang dipublikasikan (Launched).</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <div class="d-flex justify-content-between align-items-center mt-3 pt-2 border-top text-secondary small" style="font-size: 11px;">
+                    <span>Menampilkan <strong>@Model.LaunchedCount</strong> dokumen di Launched</span>
+                    <span>IM DIGITAL Versi 1.8</span>
+                </div>
+            </div>
+
+            <!-- TAB PANE: DRAFT -->
+            <div class="tab-pane fade" id="draft-pane" role="tabpanel">
+                <div class="table-responsive table-scroll-container">
+                    <table class="im-table table-hover mb-0" id="tableDraft">
+                        <thead>
+                            <tr>
+                                <th style="min-width: 140px;">Nama Produk</th>
+                                <th style="min-width: 100px;">Kode FG</th>
+                                <th style="min-width: 100px;">Kode SF</th>
+                                <th style="min-width: 120px;">No. FLA</th>
+                                <th style="min-width: 100px;">Tanggal Issue</th>
+                                <th style="min-width: 120px;">Alasan Revisi</th>
+                                <th style="width: 90px;" class="text-center">Status</th>
+                                <th style="width: 230px;" class="text-center">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (Model.DraftDocs.Any())
+                            {
+                                @foreach (var doc in Model.DraftDocs)
+                                {
+                                    <tr class="doc-row">
+                                        <td class="fw-semibold text-dark search-field">@doc.Description</td>
+                                        <td class="search-field text-secondary">@doc.ImCode</td>
+                                        <td class="search-field text-secondary">@(string.IsNullOrEmpty(doc.KodeSf) ? "-" : doc.KodeSf)</td>
+                                        <td class="search-field text-secondary">@(string.IsNullOrEmpty(doc.NoFla) ? "-" : doc.NoFla)</td>
+                                        <td class="text-secondary">@(string.IsNullOrEmpty(doc.TglIssue) ? "-" : doc.TglIssue)</td>
+                                        <td class="text-secondary small">@(string.IsNullOrEmpty(doc.AlasanRevisi) ? "-" : doc.AlasanRevisi)</td>
+                                        <td class="text-center">
+                                            <span class="badge bg-warning-subtle text-warning border border-warning-subtle" style="font-size: 11px; padding: 3px 8px; font-weight: 600;">
+                                                Draft
+                                            </span>
+                                        </td>
+                                        <td class="text-center">
+                                            <div class="d-inline-flex gap-1">
+                                                <button type="button" class="btn btn-action-launch" onclick="openLaunchModal(@doc.Id, '@Html.Raw(JavaScriptEncoder.Default.Encode(doc.Description ?? ""))', '@doc.ImCode')" title="Launch Dokumen">
+                                                    <i class="bi bi-rocket-takeoff"></i> Launch
+                                                </button>
+                                                <button type="button" class="btn btn-action-preview" onclick="openPreviewDoc(@doc.Id)" title="Preview Lembar IM Lengkap">
+                                                    <i class="bi bi-eye"></i> Preview
+                                                </button>
+                                                <button type="button" class="btn btn-action-edit" onclick="openEditModal(@doc.Id, '@Html.Raw(JavaScriptEncoder.Default.Encode(doc.Description ?? ""))', '@doc.ImCode', '@doc.KodeSf', '@doc.NoFla', '@doc.TglIssue', '@Html.Raw(JavaScriptEncoder.Default.Encode(doc.AlasanRevisi ?? ""))')" title="Edit Dokumen">
+                                                    <i class="bi bi-pencil"></i> Edit
+                                                </button>
+                                                <button type="button" class="btn btn-action-delete" onclick="openDeleteModal(@doc.Id, '@Html.Raw(JavaScriptEncoder.Default.Encode(doc.Description ?? ""))', '@doc.ImCode')" title="Hapus Dokumen">
+                                                    <i class="bi bi-trash"></i> Delete
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                            else
+                            {
+                                <tr>
+                                    <td colspan="8" class="text-center text-muted py-4">Tidak ada dokumen berstatus Draft.</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <div class="d-flex justify-content-between align-items-center mt-3 pt-2 border-top text-secondary small" style="font-size: 11px;">
+                    <span>Menampilkan <strong>@Model.DraftCount</strong> dokumen di Draft</span>
+                    <span>IM DIGITAL Versi 1.8</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ========================================================================= -->
+<!-- 2. FULL IM DOCUMENT PREVIEW VIEW (Lembar Instruksi Mutu Persis Port 3000) -->
+<!-- ========================================================================= -->
+<!-- ========================================================================= -->
+<!-- 2. IM DOCUMENT PREVIEW VIEW (SECARA RESMI SELARAS DENGAN SELURUH DIVISI)  -->
+<!-- ========================================================================= -->
+<div id="previewView" style="display: none;" class="pb-5">
+
+    <!-- Top Action Toolbar -->
+    <div class="d-flex justify-content-between align-items-center mb-3 print-hidden" style="max-width: 1400px; margin: 0 auto;">
+        <button type="button" class="btn btn-sm btn-outline-secondary rounded-0 px-3 py-1.5 fw-semibold d-inline-flex align-items-center shadow-sm bg-white" style="gap: 6px;" onclick="closePreviewDoc()">
+            <i class="bi bi-arrow-left"></i>
+            <span>Back</span>
+        </button>
+        <div class="d-flex align-items-center gap-2">
+            <span id="matchedSpecBadge" class="badge rounded-0 fw-semibold px-2 py-1 d-none" style="background-color: #DBEAFE; color: #1E3A8A; border: 1px solid #93C5FD; font-size: 11px;"></span>
+            <button type="button" class="btn btn-sm btn-danger rounded-0 px-4 py-1.5 fw-semibold d-inline-flex align-items-center justify-content-center shadow-sm" style="gap: 8px; min-width: 135px;" onclick="printCurrentPreviewDoc()" title="Print / Simpan PDF Lembar IM">
+                <i class="bi bi-printer fs-6"></i>
+                <span>Print / PDF</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Paper Container (A4 Landscape 1400x1020 Sesuai Seluruh Divisi) -->
+    <div id="imCanvasWrapper" class="flex-grow-1 overflow-auto p-4 custom-scrollbar" style="background-color: #F8FAFC;">
+
+        <div id="im-print-area" class="bg-white mx-auto shadow-sm" style="width: 1400px; max-width: 1400px; height: 1020px; display: flex; flex-direction: column; flex-shrink: 0; border: 1px solid #000000; padding: 30px; box-shadow: 0 10px 30px rgba(0,0,0,0.15); box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; font-size: 12px; color: #000000;">
+
+            <div class="border border-dark im-sheet-frame d-flex flex-column position-relative" style="flex: 1 1 0%; min-height: 0;">
+
+                <!-- Header Grid Row 1 (10 Kolom) -->
+                <div class="grid-cols-10 text-center fw-bold position-relative" style="font-size: 11px; z-index: 20;">
+                    <div class="p-1 bg-white d-flex align-items-center justify-content-center border-end border-dark" style="grid-column: span 2;">
+                        PT YASULOR INDONESIA
+                    </div>
+                    <div class="border-end border-dark d-flex flex-column align-items-center justify-content-center position-relative" style="grid-column: span 6; background-color: #CCECFF; min-height: 22px;">
+                        <div class="fw-bold">INSTRUKSI MUTU</div>
+                        <div id="hdrKategoriBadge" class="position-absolute start-50 translate-middle-x text-white fw-bold align-items-center justify-content-center shadow-sm" style="background-color: #444444; bottom: -22px; height: 22px; padding: 0 21px; font-size: 10px; z-index: 20; white-space: nowrap; display: none;"></div>
+                    </div>
+                    <div id="hdrKodeFg" class="p-1 text-uppercase d-flex align-items-center justify-content-center fw-bold" style="grid-column: span 1;">-</div>
+                    <div id="hdrLineType" class="border-start border-dark p-1 d-flex align-items-center justify-content-center text-center fw-bold text-uppercase" style="grid-column: span 1; line-height: 1.1;">BOTTLE LINE</div>
+                </div>
+
+                <!-- Header Grid Row 2 (Doc Info + UP Line Column) -->
+                <div class="grid-cols-10 border-top border-bottom border-dark position-relative" style="z-index: 10;">
+                    <div class="d-flex flex-column justify-content-center" style="grid-column: span 9; min-height: 65px; padding: 6px 12px;">
+                        <div id="hdrProductName" class="fw-bold text-uppercase" style="font-size: 13px; color: #0078D4; margin-bottom: 4px;">-</div>
+                        <div class="d-flex w-100" style="font-size: 12px; font-weight: normal; color: #000000;">
+                            <div style="width: 50%; display: grid; grid-template-columns: 55px 10px 1fr; row-gap: 4px;">
+                                <div>Kode FG</div><div>:</div><div id="hdrMetaKodeFg" class="text-uppercase">-</div>
+                                <div>Kode SF</div><div>:</div><div id="hdrMetaKodeSf" class="text-uppercase">-</div>
+                                <div>No. Fla</div><div>:</div><div id="hdrMetaNoFla" class="text-uppercase">-</div>
+                            </div>
+                            <div style="width: 50%; display: grid; grid-template-columns: 100px 10px 1fr; row-gap: 4px;">
+                                <div>Tanggal Issue</div><div>:</div><div id="hdrMetaTglIssue">-</div>
+                                <div>Alasan Revisi</div><div>:</div><div id="hdrMetaAlasanRevisi">-</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Cell under Line Type: UP Line & Nozzle (Read-Only) -->
+                    <div class="p-0 d-flex flex-column align-items-center justify-content-center border-start border-dark position-relative" style="grid-column: span 1; min-height: 65px;">
+                        <div id="upLineUnconfirmed" class="w-100 h-100 d-flex align-items-center justify-content-center p-2 bg-white text-muted text-center" style="font-size: 9px; font-style: italic;">
+                            Belum diisi UP
+                        </div>
+                        <div id="upLineConfirmed" class="w-100 h-100 flex-column align-items-center justify-content-center position-relative p-1" style="background-color: #FDE047; display: none !important;">
+                            <div id="upLineDisplayText" class="fw-bold text-center" style="color: #1E3A8A; font-size: 15px; line-height: 1.1;">-</div>
+                            <div id="upNozzleDisplayText" class="fw-bold text-center mt-1" style="color: #1E3A8A; font-size: 9.5px;">JUMLAH NOZZLE -</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Two-Column Sheet Body (50% Left / 50% Right) -->
+                <div class="d-flex w-100 position-relative" style="flex: 1 1 0%; min-height: 0;">
+
+                    <!-- LEFT COLUMN (50%): A.1, A.2, A.3, Volume FG, A.4 QC Tolerances -->
+                    <div class="d-flex flex-column border-end border-dark" style="width: 50%; flex-shrink: 0; min-height: 0;">
+
+                        <!-- A. Spesifikasi FG Title Bar -->
+                        <div class="d-flex align-items-center justify-content-center fw-bold text-dark border-bottom border-dark" style="background-color: #FFB300; height: 18px; font-size: 11px; flex-shrink: 0; line-height: 1; overflow: hidden;">
+                            <span>A. Spesifikasi FG</span>
+                        </div>
+
+                        <!-- A.1 / A.2 / A.3 Appearance Sections (Read-Only) -->
+                        <div id="secAppearanceContainer" class="d-flex flex-column flex-grow-1 position-relative" style="min-height: 0; background-color: #EAEFE3;"></div>
+
+                        <!-- Volume FG Row -->
+                        <div id="secVolumeFgBar" class="d-flex align-items-center px-1 border-top border-bottom border-dark fst-italic" style="background-color: #EAEFE3; height: 16px; font-size: 9px; flex-shrink: 0; color: #555555; line-height: 1; overflow: hidden;">
+                            <span>Volume FG</span>
+                            <span id="viewVolumeFgText" class="ms-1 fw-bold text-dark not-italic"></span>
+                        </div>
+
+                        <!-- A.4 Header Bar + Rincian Perhitungan Button -->
+                        <div id="secA4HeaderBar" class="d-flex align-items-center justify-content-between px-1 text-white border-bottom border-dark" style="background-color: #C0504D; height: 18px; font-size: 10px; font-weight: bold; flex-shrink: 0; line-height: 1; overflow: hidden;">
+                            <span id="a4HeaderTitle">A.4. Berat</span>
+                            <div class="d-flex align-items-center gap-1">
+                                <button type="button"
+                                        id="btnA4CalculationInfo"
+                                        class="btn btn-xs fw-bold border-0 d-inline-flex align-items-center print-hidden"
+                                        style="background-color: #FFE082; color: #3E2723; font-size: 8px; padding: 1px 6px; cursor: pointer; border-radius: 0;"
+                                        onclick="openCalculationModal()"
+                                        title="Klik untuk melihat rumus &amp; rincian perhitungan A.4">
+                                    <i class="bi bi-info-circle me-1" aria-hidden="true"></i>Rincian Perhitungan
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- A.4 Readonly QC Table -->
+                        <div id="secA4Content" class="d-flex flex-column w-100 text-dark" style="flex-shrink: 0;"></div>
+                    </div>
+
+                    <!-- RIGHT COLUMN (50%): A.6, A.7, Batch Number, Quality Surveillance, Validation -->
+                    <div class="d-flex flex-column justify-content-between" style="width: 50%; flex-shrink: 0; min-height: 0;">
+                        <div class="flex-grow-1 d-flex flex-column" style="min-height: 0;">
+                            <div class="d-flex align-items-center px-1 border-bottom border-dark fw-bold" style="background-color: #FFB300; color: #1E3A8A; height: 14px; font-size: 9px; flex-shrink: 0; line-height: 1; overflow: hidden;">
+                                <span>A.6. Paletisasi</span>
+                            </div>
+                            <div id="viewA6Content" style="background-color: #EAEFE3; height: 190px; font-size: 11px; flex-shrink: 0;"></div>
+
+                            <div class="d-flex align-items-center px-1 border-top border-bottom border-dark fw-bold text-uppercase" style="background-color: #FFB300; color: #1E3A8A; height: 14px; font-size: 9px; flex-shrink: 0; line-height: 1; overflow: hidden;">
+                                <span>A.7. VACCUM / JACOMEX / TORSI</span>
+                            </div>
+                            <div id="viewA7Content" style="background-color: #EAEFE3; height: 60px; font-size: 11px; flex-shrink: 0;"></div>
+
+                            <div class="border-top border-dark d-flex align-items-start bg-white position-relative" style="height: 80px; flex-shrink: 0;">
+                                <div class="flex-grow-1 px-2 pt-1 position-relative">
+                                    <div class="fw-bold text-dark text-decoration-underline" style="font-size: 10px;">BATCH NUMBER FORMAT</div>
+                                    <div id="viewBatchFormatContent" class="text-dark mt-1" style="font-size: 10px; line-height: 1.3;"></div>
+                                </div>
+                                <div class="fw-bold text-center d-flex align-items-center justify-content-center p-2 border-start border-bottom border-dark text-uppercase flex-shrink-0" style="background-color: #85D3F2; color: #1E3A8A; width: 180px; height: 60px; font-size: 14px; line-height: 1.2;">
+                                    PASTIKAN BATCH NO.<br />ADA DAN BENAR
+                                </div>
+                            </div>
+
+                            <div id="viewQualitySurveillanceArea" class="flex-grow-1 d-flex flex-column bg-white text-secondary fw-bold border-top border-dark" style="min-height: 100px; font-size: 12px; color: #64748B;">
+                                <div class="d-flex align-items-center justify-content-center w-100 h-100">No Quality Surveillance data available yet</div>
+                            </div>
+                        </div>
+
+                        <!-- VALIDATION Block (Semua 4 Kolom Tanda Tangan Selesai) -->
+                        <div class="w-100 flex-shrink-0">
+                            <div class="text-white text-center fw-bold border-top border-bottom border-dark text-uppercase" style="background-color: #000000; font-size: 10px; padding: 1px 6px;">
+                                VALIDATION
+                            </div>
+                            <div class="bg-white text-center py-1 px-2 grid-cols-4" style="font-size: 9px; min-height: 80px;">
+                                <!-- Slot 1: UP Filling Spv -->
+                                <div id="sigSlotUpSpv" class="d-flex flex-column justify-content-between align-items-center"></div>
+
+                                <!-- Slot 2: UP Filling Manager (Ari Nugroho) -->
+                                <div id="sigSlotUpMgr" class="d-flex flex-column justify-content-between align-items-center"></div>
+
+                                <!-- Slot 3: PACKAGING & POLE -->
+                                <div id="sigSlotPkgPole" class="d-flex flex-column justify-content-between align-items-center"></div>
+
+                                <!-- Slot 4: HEAD LAB (Quality Lab Manager) -->
+                                <div id="sigSlotHeadLab" class="d-flex flex-column justify-content-between align-items-center"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+    <!-- 3.1 MODAL: BUAT BARU / EDIT (DENGAN DYNAMIC MULTI-FLA & CALENDAR PICKER PERSIS FOTO KE-2 & KE-3) -->
+<div class="modal fade" id="modalDocForm" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 520px;">
+        <div class="modal-content shadow-lg border-0 rounded-0" style="background-color: #F3F4F6;">
+            <!-- Header (Windows Style persis Foto ke-2) -->
+            <div class="modal-header py-2 px-3 border-bottom" style="background-color: #F3F4F6; border-color: #E5E7EB;">
+                <div class="d-flex align-items-center gap-2" style="font-size: 12px; color: #1F2937;">
+                    <i class="bi bi-file-earmark-text text-primary"></i>
+                    <span id="modalDocTitle" class="fw-normal">Buat Instruksi Mutu</span>
+                </div>
+                <button type="button" class="btn-close" style="font-size: 11px;" data-bs-dismiss="modal"></button>
+            </div>
+            
+            <form method="post" id="docForm" asp-page-handler="Create" autocomplete="off">
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="docId" name="InputDoc.Id" value="0" />
+
+                <!-- Modal Body (persis Foto ke-2) -->
+                <div class="bg-white" style="padding: 28px 36px;">
+                    <h2 class="text-center font-bold mb-4" style="color: #1E3A8A; font-size: 15px; letter-spacing: 0.3px;" id="modalFormHeader">
+                        FORM PENGAJUAN INSTRUKSI MUTU BARU
+                    </h2>
+
+                    <div class="d-flex flex-column gap-3">
+                        <!-- NAMA PRODUK -->
+                        <div class="d-flex align-items-center">
+                            <label style="width: 110px; text-align: right; padding-right: 12px; font-size: 11px; font-weight: 600; color: #1E293B; flex-shrink: 0;">NAMA PRODUK :</label>
+                            <input type="text"
+                                   class="form-control rounded-0 text-uppercase flex-grow-1"
+                                   style="height: 34px; font-size: 12px; border-color: #0078D4;"
+                                   id="docDesc"
+                                   name="InputDoc.Description"
+                                   autocomplete="off"
+                                   autocorrect="off"
+                                   autocapitalize="off"
+                                   spellcheck="false"
+                                   required
+                                   placeholder="NAMA PRODUK... (WAJIB)" />
+                        </div>
+
+                        <!-- KODE FG -->
+                        <div class="d-flex align-items-center">
+                            <label style="width: 110px; text-align: right; padding-right: 12px; font-size: 11px; font-weight: 600; color: #1E293B; flex-shrink: 0;">KODE FG :</label>
+                            <input type="text"
+                                   class="form-control rounded-0 text-uppercase flex-grow-1"
+                                   style="height: 34px; font-size: 12px; border-color: #CBD5E1;"
+                                   id="docImCode"
+                                   name="InputDoc.ImCode"
+                                   autocomplete="off"
+                                   autocorrect="off"
+                                   autocapitalize="off"
+                                   spellcheck="false"
+                                   required
+                                   placeholder="KODE FG... (WAJIB)" />
+                        </div>
+
+                        <!-- KODE SF -->
+                        <div class="d-flex align-items-center">
+                            <label style="width: 110px; text-align: right; padding-right: 12px; font-size: 11px; font-weight: 600; color: #1E293B; flex-shrink: 0;">KODE SF :</label>
+                            <input type="text"
+                                   class="form-control rounded-0 text-uppercase flex-grow-1"
+                                   style="height: 34px; font-size: 12px; border-color: #CBD5E1;"
+                                   id="docKodeSf"
+                                   name="InputDoc.KodeSf"
+                                   autocomplete="off"
+                                   autocorrect="off"
+                                   autocapitalize="off"
+                                   spellcheck="false"
+                                   placeholder="KODE SF (OPSIONAL)..." />
+                        </div>
+
+                        <!-- Dynamic Multi-FLA Container -->
+                        <div id="flaInputsContainer" class="d-flex flex-column gap-2">
+                            <!-- Rows dynamically populated -->
+                        </div>
+
+                        <!-- + Tambah Nomor FLA link (persis Foto ke-2) -->
+                        <div class="d-flex justify-content-start" style="padding-left: 110px;">
+                            <button type="button" class="btn btn-link p-0 text-decoration-none fw-bold" style="color: #0078D4; font-size: 11px;" onclick="addFlaInputRow('')">
+                                + Tambah Nomor FLA
+                            </button>
+                        </div>
+
+                        <!-- TANGGAL ISSUE with Interactive Calendar (persis Foto ke-2 & ke-3) -->
+                        <div class="d-flex align-items-center">
+                            <label style="width: 110px; text-align: right; padding-right: 12px; font-size: 11px; font-weight: 600; color: #1E293B; flex-shrink: 0;">TANGGAL ISSUE :</label>
+                            <div class="flex-grow-1 d-flex border rounded-0 overflow-hidden position-relative" style="border-color: #CBD5E1;">
+                                <input type="text"
+                                       id="docTglIssue"
+                                       name="InputDoc.TglIssue"
+                                       class="form-control border-0 rounded-0 shadow-none px-2 text-dark"
+                                       style="height: 34px; font-size: 12px;"
+                                       value="@DateTime.Now.ToString("dd-MM-yyyy")"
+                                       autocomplete="off"
+                                       placeholder="DD-MM-YYYY" />
+                                <div class="position-relative d-flex align-items-center justify-content-center text-white"
+                                     style="width: 38px; height: 34px; background-color: #0078D4; cursor: pointer; flex-shrink: 0;"
+                                     onclick="triggerDatePicker()"
+                                     title="Buka Kalender untuk Mengatur Tanggal">
+                                    <i class="bi bi-calendar3 fs-6"></i>
+                                    <input type="date"
+                                           id="nativeDatePicker"
+                                           style="position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; z-index: 5;"
+                                           onchange="onDatePicked(this.value)" />
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- ALASAN REVISI -->
+                        <div class="d-flex align-items-start">
+                            <label style="width: 110px; text-align: right; padding-right: 12px; font-size: 11px; font-weight: 600; color: #1E293B; margin-top: 6px; flex-shrink: 0;">ALASAN REVISI :</label>
+                            <textarea class="form-control rounded-0 flex-grow-1"
+                                      id="docAlasanRevisi"
+                                      name="InputDoc.AlasanRevisi"
+                                      autocomplete="off"
+                                      spellcheck="false"
+                                      style="height: 54px; font-size: 12px; border-color: #CBD5E1;"
+                                      placeholder="Wajib diisi, tulis alasan revisi..."></textarea>
+                        </div>
+                    </div>
+
+                    <!-- Warning / Error Alert Inside Modal (Persis Foto ke-2) -->
+                    <div id="modalDocError" class="d-none align-items-center justify-content-center mt-3 text-center fw-medium" style="font-size: 12px; color: #B91C1C;">
+                        <span class="me-1" style="font-size: 14px;">⚠</span>
+                        <span id="modalDocErrorText"></span>
+                    </div>
+
+                    <!-- Footer Buttons (BATAL & KONFIRMASI DATA persis Foto ke-2) -->
+                    <div class="d-flex justify-content-center gap-3 mt-4 pt-2">
+                        <button type="button" class="btn rounded-0 fw-semibold" style="padding: 7px 34px; border: 1px solid #CBD5E1; background: #FFFFFF; color: #1E293B; font-size: 12px;" data-bs-dismiss="modal">
+                            BATAL
+                        </button>
+                        <button type="submit" class="btn rounded-0 fw-semibold text-white" style="padding: 7px 34px; background-color: #005A9E; border: none; font-size: 12px;" id="btnSubmitDoc">
+                            KONFIRMASI DATA
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- 3.2 MODAL: KONFIRMASI LAUNCH -->
+<div class="modal fade" id="modalLaunchConfirm" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 420px;">
+        <div class="modal-content shadow border-0 rounded-0 text-center p-4">
+            <div class="d-flex justify-content-center mb-3">
+                <div class="rounded-circle d-flex align-items-center justify-content-center bg-success-subtle" style="width: 64px; height: 64px;">
+                    <i class="bi bi-rocket-takeoff text-success fs-2"></i>
+                </div>
+            </div>
+            <h5 class="fw-bold text-dark mb-2">Launch Instruksi Mutu</h5>
+            <p class="text-secondary small mb-4">
+                Apakah Anda yakin ingin me-Launch dokumen <strong class="text-dark" id="launchDocDesc"></strong> (<span id="launchDocCode"></span>)?<br />
+                Status akan berubah menjadi <span class="text-success fw-bold">Launched</span>.
+            </p>
+            <form method="post" id="formLaunchConfirm" asp-page-handler="Launch">
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="launchDocId" name="id" value="0" />
+                <div class="d-flex justify-content-center gap-2">
+                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-0 px-4 py-2 flex-fill" data-bs-dismiss="modal">BATAL</button>
+                    <button type="submit" class="btn btn-sm btn-success rounded-0 px-4 py-2 flex-fill fw-semibold">YA, LAUNCH</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- 3.3 MODAL: KONFIRMASI HAPUS -->
+<div class="modal fade" id="modalDeleteConfirm" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 420px;">
+        <div class="modal-content shadow border-0 rounded-0 text-center p-4">
+            <div class="d-flex justify-content-center mb-3">
+                <div class="rounded-circle d-flex align-items-center justify-content-center bg-danger-subtle" style="width: 64px; height: 64px;">
+                    <i class="bi bi-trash3 text-danger fs-2"></i>
+                </div>
+            </div>
+            <h5 class="fw-bold text-dark mb-2">Hapus Instruksi Mutu</h5>
+            <p class="text-secondary small mb-4">
+                Apakah Anda yakin ingin menghapus dokumen <strong class="text-dark" id="deleteDocDesc"></strong> (<span id="deleteDocCode"></span>)?<br />
+                <span class="text-danger">Tindakan ini tidak dapat dibatalkan.</span>
+            </p>
+            <form method="post" id="formDeleteConfirm" asp-page-handler="Delete">
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="deleteDocId" name="id" value="0" />
+                <div class="d-flex justify-content-center gap-2">
+                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-0 px-4 py-2 flex-fill" data-bs-dismiss="modal">BATAL</button>
+                    <button type="submit" class="btn btn-sm btn-danger rounded-0 px-4 py-2 flex-fill fw-semibold">YA, HAPUS</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- 3.4 MODAL: IMPORT EXCEL (OFFLINE VIA LOCAL SHEETJS) -->
+<div class="modal fade" id="modalImportExcel" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg" style="max-width: 860px;">
+        <div class="modal-content shadow border-0 rounded-0">
+            <div class="modal-header border-bottom py-2.5 px-3 bg-light">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-file-earmark-spreadsheet text-success fs-5"></i>
+                    <h6 class="modal-title fw-bold text-dark mb-0">Import Massal Draft IM dari Excel</h6>
+                </div>
+                <button type="button" class="btn-close small" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4 bg-white">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <div class="small text-secondary">
+                        Kolom wajib: <strong>NAMA PRODUK</strong>, <strong>KODE FG</strong>, <strong>NO. FLA</strong>, <strong>TANGGAL ISSUE</strong> (dd-MM-yyyy), <strong>ALASAN REVISI</strong> — Opsional: <strong>KODE SF</strong>
+                    </div>
+                    <a href="/dashboard?handler=DownloadTemplate" download="Template_Import_IM_PPI.xlsx" class="btn btn-sm btn-success rounded-0 px-3 fw-semibold text-white d-flex align-items-center text-decoration-none">
+                        <i class="bi bi-download me-1"></i> Download Template
+                    </a>
+                </div>
+
+                <!-- Dropzone Area -->
+                <div id="excelDropzone"
+                     class="border border-2 border-dashed p-4 text-center my-3 rounded-0 cursor-pointer"
+                     style="background-color: #FAFAFA; border-color: #CBD5E1 !important; cursor: pointer;"
+                     onclick="document.getElementById('excelFileInput').click()">
+                    <i class="bi bi-file-earmark-excel text-success" style="font-size: 38px;"></i>
+                    <p class="text-primary fw-semibold mt-2 mb-1">Drag &amp; Drop file Excel ke sini</p>
+                    <p class="text-secondary small mb-0">atau klik untuk memilih file (.xlsx / .xls)</p>
+                    <input type="file" id="excelFileInput" accept=".xlsx,.xls" class="d-none" onchange="handleExcelFileSelect(this.files)" />
+                </div>
+
+                <!-- File info & Alert -->
+                <div id="importFileInfo" class="small fst-italic text-secondary mb-2">Belum ada file yang dipilih.</div>
+                <div id="importAlertError" class="alert alert-danger py-1.5 px-3 small rounded-0 d-none"></div>
+
+                <!-- Preview Table -->
+                <div class="fw-bold small text-dark mb-1">Preview Data</div>
+                <div class="table-responsive border" style="max-height: 260px; overflow-y: auto;">
+                    <table class="table table-sm table-striped mb-0 small" style="font-size: 11px;">
+                        <thead class="table-dark sticky-top">
+                            <tr>
+                                <th>#</th>
+                                <th>NAMA PRODUK</th>
+                                <th>KODE FG</th>
+                                <th>KODE SF</th>
+                                <th>NO. FLA</th>
+                                <th>TANGGAL ISSUE</th>
+                                <th>ALASAN REVISI</th>
+                            </tr>
+                        </thead>
+                        <tbody id="importPreviewBody">
+                            <tr>
+                                <td colspan="7" class="text-center text-muted py-4">Belum ada data file yang dimuat.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer border-top py-2.5 px-4 bg-light justify-content-between">
+                <button type="button" class="btn btn-sm btn-outline-secondary rounded-0 px-3" data-bs-dismiss="modal">BATAL</button>
+                <button type="button" class="btn btn-sm btn-primary rounded-0 px-4 fw-semibold" id="btnConfirmImport" disabled onclick="submitImportData()">
+                    <i class="bi bi-cloud-arrow-up me-1"></i> KONFIRMASI IMPORT
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 3.5 MODAL: RINCIAN PERHITUNGAN A.4 (CALCULATION DETAIL) -->
+<!-- 3.5 MODAL: PERHITUNGAN QC TOLERANSI (A.4) VIA SHARED MODAL -->
+    @await Html.PartialAsync("Shared/_QcCalculationModal")
+
+@section Scripts {
+    <!-- Local Offline SheetJS Library -->
+    <script src="~/js/xlsx.full.min.js"></script>
+
+    <script>
+        // Modal Instances
+        let modalDocInstance = null;
+        let modalLaunchInstance = null;
+        let modalDeleteInstance = null;
+        let modalImportInstance = null;
+        // modalCalcInstance handled by shared modal
+
+        // Current calculation state
+        // currentCalcData handled by shared modal
+        let parsedExcelRows = [];
+
+        document.addEventListener('DOMContentLoaded', function () {
+            modalDocInstance = new bootstrap.Modal(document.getElementById('modalDocForm'));
+            modalLaunchInstance = new bootstrap.Modal(document.getElementById('modalLaunchConfirm'));
+            modalDeleteInstance = new bootstrap.Modal(document.getElementById('modalDeleteConfirm'));
+            modalImportInstance = new bootstrap.Modal(document.getElementById('modalImportExcel'));
+            
+
+            // Reset Import Modal on close
+            document.getElementById('modalImportExcel')?.addEventListener('hidden.bs.modal', function () {
+                const fileInput = document.getElementById('excelFileInput');
+                if (fileInput) fileInput.value = '';
+                document.getElementById('importFileInfo').innerText = 'Belum ada file yang dipilih.';
+                document.getElementById('importAlertError').classList.add('d-none');
+                document.getElementById('importPreviewBody').innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">Belum ada data file yang dimuat.</td></tr>';
+                const btn = document.getElementById('btnConfirmImport');
+                if (btn) {
+                    btn.disabled = true;
+                    btn.innerHTML = '<i class="bi bi-cloud-arrow-up me-1"></i> KONFIRMASI IMPORT';
+                }
+                parsedExcelRows = [];
+            });
+        });
+
+        // =====================================================================
+        // 1. IM DOCUMENT PREVIEW & PDF ACTIONS (UNIFIED WITH ALL DIVISIONS)
+        // =====================================================================
+        let currentSheetState = null;
+        let currentPreviewDoc = null;
+        const originalPageTitle = document.title;
+
+        function setText(id, val) {
+            const el = document.getElementById(id);
+            if (el) el.innerText = (val === null || val === undefined || val === '') ? '-' : val;
+        }
+
+        async function openPreviewDoc(id) {
+            try {
+                const response = await fetch(`${window.location.pathname}?handler=DocumentPreview&id=${id}`);
+                const data = await response.json();
+                if (!data || !data.success) {
+                    alert(data?.message || 'Gagal mengambil data dokumen.');
+                    return;
+                }
+
+                currentSheetState = window.ImSheetShared ? ImSheetShared.reconstructSheetState(data) : null;
+                currentPreviewDoc = (data && (data.document || data.doc)) || {};
+
+                renderImDocumentSheet();
+
+                // Set dynamic document title agar nama file saat Save as PDF otomatis terisi
+                if (window.ImSheetShared && ImSheetShared.getDocumentPdfFileName && currentPreviewDoc) {
+                    document.title = ImSheetShared.getDocumentPdfFileName(currentPreviewDoc);
+                }
+
+                // Switch View
+                document.getElementById('mainTableView').style.display = 'none';
+                document.getElementById('previewView').style.display = 'block';
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            } catch (err) {
+                console.error(err);
+                alert('Terjadi kesalahan saat memuat preview dokumen.');
+            }
+        }
+
+        async function printDoc(id) {
+            await openPreviewDoc(id);
+            setTimeout(() => {
+                printCurrentPreviewDoc();
+            }, 450);
+        }
+
+        function printCurrentPreviewDoc() {
+            const doc = (currentSheetState && currentSheetState.doc) || currentPreviewDoc;
+            if (window.ImSheetShared && ImSheetShared.getDocumentPdfFileName && doc) {
+                document.title = ImSheetShared.getDocumentPdfFileName(doc);
+            }
+            setTimeout(() => {
+                window.print();
+            }, 150);
+        }
+
+        function closePreviewDoc() {
+            document.title = originalPageTitle;
+            currentPreviewDoc = null;
+            currentSheetState = null;
+            document.getElementById('previewView').style.display = 'none';
+            document.getElementById('mainTableView').style.display = 'block';
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        window.addEventListener('afterprint', () => {
+            if (document.getElementById('previewView').style.display === 'none') {
+                document.title = originalPageTitle;
+            }
+        });
+
+        // Render data into the Lembar IM sheet
+        function renderImDocumentSheet() {
+            if (!currentSheetState || !currentSheetState.doc) return;
+            const { doc, matchedSpec, upFormData, isUpConfirmed, flaCount, qcResult, qcFillingData, divisionsList, poleData, a7List, isLipEye } = currentSheetState;
+
+            // Header info
+            setText('hdrProductName', doc.description);
+            setText('hdrKodeFg', doc.imCode);
+            setText('hdrLineType', upFormData?.lineType || doc.jenisLine || 'BOTTLE LINE');
+            setText('hdrMetaKodeFg', doc.imCode);
+            setText('hdrMetaKodeSf', doc.kodeSf || '-');
+            setText('hdrMetaTglIssue', doc.tglIssue || '-');
+            setText('hdrMetaAlasanRevisi', doc.alasanRevisi || '-');
+
+            const specBadge = document.getElementById('matchedSpecBadge');
+            if (specBadge) {
+                if (matchedSpec) {
+                    specBadge.textContent = `Spec: ${matchedSpec.specCode}${matchedSpec.specName ? ' - ' + matchedSpec.specName : ''}`;
+                    specBadge.classList.remove('d-none');
+                } else {
+                    specBadge.textContent = '';
+                    specBadge.classList.add('d-none');
+                }
+            }
+
+            const flaEl = document.getElementById('hdrMetaNoFla');
+            if (flaEl && window.ImSheetShared) {
+                ImSheetShared.renderMultilineFla(flaEl, doc.noFla);
+            }
+
+            const katBadge = document.getElementById('hdrKategoriBadge');
+            if (katBadge) {
+                if (upFormData?.kategori && upFormData.kategori !== 'Non Kategori') {
+                    katBadge.textContent = upFormData.kategori;
+                    katBadge.style.setProperty('display', 'flex', 'important');
+                } else {
+                    katBadge.style.setProperty('display', 'none', 'important');
+                }
+            }
+
+            // UP Line Confirmed Display
+            const unconfEl = document.getElementById('upLineUnconfirmed');
+            const confEl = document.getElementById('upLineConfirmed');
+            if (isUpConfirmed) {
+                if (unconfEl) unconfEl.style.setProperty('display', 'none', 'important');
+                if (confEl) {
+                    confEl.style.setProperty('display', 'flex', 'important');
+                    setText('upLineDisplayText', (upFormData.lines || []).join(', ') || '-');
+                    setText('upNozzleDisplayText', `JUMLAH NOZZLE ${upFormData.nozzles || '-'}`);
+                }
+            } else {
+                if (unconfEl) unconfEl.style.setProperty('display', 'flex', 'important');
+                if (confEl) confEl.style.setProperty('display', 'none', 'important');
+            }
+
+            // Appearance sections (Readonly)
+            const appContainer = document.getElementById('secAppearanceContainer');
+            if (appContainer && window.ImSheetShared) {
+                appContainer.innerHTML = ImSheetShared.renderAppearanceSectionsHtml({
+                    poleData,
+                    isLipEye,
+                    editableKey: null
+                });
+            }
+
+            // Readonly QC Weight Section (Normal, Sachet, Duo, Biphase, Lip Eye)
+            if (window.ImSheetShared) {
+                ImSheetShared.renderReadonlyQcSection({
+                    qcResult,
+                    qcFillingData,
+                    doc,
+                    lineType: upFormData?.lineType,
+                    secA4Container: document.getElementById('secA4Content'),
+                    secA4Header: document.getElementById('secA4HeaderBar'),
+                    secA4Title: document.getElementById('a4HeaderTitle'),
+                    volumeFgRow: document.getElementById('secVolumeFgBar'),
+                    volumeFgValueEl: document.getElementById('viewVolumeFgText'),
+                    onCalcClickName: 'openCalculationModal'
+                });
+            }
+
+            // A.6 Paletisasi (Readonly)
+            const a6El = document.getElementById('viewA6Content');
+            if (a6El && window.ImSheetShared) {
+                a6El.innerHTML = ImSheetShared.renderAppearanceBoxHtml({
+                    sectionKey: 'A.6',
+                    sectionTitle: 'A.6. Paletisasi',
+                    secData: poleData['A.6'],
+                    isPaletload: true,
+                    isEditable: false
+                });
+            }
+
+            // A.7 Vaccum / Jacomex / Torsi (Readonly)
+            const a7El = document.getElementById('viewA7Content');
+            if (a7El && window.ImSheetShared) {
+                a7El.style.backgroundColor = '#EAEFE3';
+                a7El.innerHTML = ImSheetShared.renderReadonlyA7BoxHtml(a7List);
+            }
+
+            // Batch Number Format, Quality Surveillance, and ALL 4 SIGNATURE SLOTS
+            if (window.ImSheetShared) {
+                ImSheetShared.renderOtherDivisions(divisionsList, {
+                    batchEl: document.getElementById('viewBatchFormatContent'),
+                    qsEl: document.getElementById('viewQualitySurveillanceArea'),
+                    sigMap: {
+                        'UP FILLING SPV': { elementId: 'sigSlotUpSpv', topLabel: 'Prepared by', defaultName: 'UP Filling Spv', bottomTitle: 'UP Filling Spv' },
+                        'UP FILLING MANAGER': { elementId: 'sigSlotUpMgr', topLabel: 'Prepared by', defaultName: 'Ari Nugroho', bottomTitle: 'UP Filling manager' },
+                        'PACKAGING & POLE': { elementId: 'sigSlotPkgPole', topLabel: 'Reviewed by', defaultName: 'Packaging & Pole', bottomTitle: 'Packaging & Pole' },
+                        'HEAD LAB': { elementId: 'sigSlotHeadLab', topLabel: 'Approved by', defaultName: 'Quality Lab Manager', bottomTitle: 'Head Lab' }
+                    }
+                });
+            }
+        }
+
+        function openCalculationModal() {
+            if (!currentSheetState || typeof window.openQcDetailModal !== 'function') return;
+            const { doc, upFormData, qcFillingData, qcResult } = currentSheetState;
+            const isSachet = (upFormData?.lineType || '').trim().toUpperCase() === 'SACHET LINE';
+            const flaCount = window.ImSheetShared ? ImSheetShared.getFlaCount(doc ? doc.noFla : '') : 1;
+            const curTemplate = qcFillingData?.templateIm || (qcResult ? qcResult.type : (flaCount > 1 ? 'Duo' : 'Normal'));
+            const isMultiPhase = ['Duo', 'Biphase', 'LipEye', 'LIP EYE MAKE UP REMOVER'].includes(curTemplate) || flaCount > 1;
+            const modalTemplate = (isSachet && !isMultiPhase) ? 'Sachet' : curTemplate;
+
+            window.openQcDetailModal({
+                qcFillingData: qcFillingData || {},
+                qcResult: qcResult || null,
+                productName: doc ? (doc.description || doc.productName || '') : '',
+                imCode: doc ? (doc.imCode || '') : '',
+                lineType: upFormData?.lineType || 'BOTTLE LINE',
+                templateIm: modalTemplate,
+                density: qcFillingData?.density || '',
+                volumeFg: qcFillingData?.volumeFg || '',
+                volPhase1: qcFillingData?.volPhase1 || '',
+                denPhase1: qcFillingData?.denPhase1 || '',
+                volPhase2: qcFillingData?.volPhase2 || '',
+                denPhase2: qcFillingData?.denPhase2 || ''
+            });
+        }
+
+        // =====================================================================
+        // 2. CREATE / EDIT DOKUMEN DENGAN DYNAMIC MULTI-FLA
+        // =====================================================================
+        function showModalError(msg) {
+            const errContainer = document.getElementById('modalDocError');
+            const errText = document.getElementById('modalDocErrorText');
+            if (errContainer && errText) {
+                errText.innerText = msg;
+                errContainer.classList.remove('d-none');
+                errContainer.classList.add('d-flex');
+            }
+        }
+
+        function clearModalError() {
+            const errContainer = document.getElementById('modalDocError');
+            const errText = document.getElementById('modalDocErrorText');
+            if (errContainer && errText) {
+                errText.innerText = '';
+                errContainer.classList.add('d-none');
+                errContainer.classList.remove('d-flex');
+            }
+        }
+
+        function openCreateModal() {
+            clearModalError();
+            document.getElementById('modalDocTitle').innerText = 'Buat Instruksi Mutu';
+            document.getElementById('modalFormHeader').innerText = 'FORM PENGAJUAN INSTRUKSI MUTU BARU';
+            document.getElementById('docForm').action = '?handler=Create';
+            document.getElementById('docId').value = 0;
+            document.getElementById('docDesc').value = '';
+            document.getElementById('docImCode').value = '';
+            document.getElementById('docKodeSf').value = '';
+
+            const today = new Date();
+            const dd = String(today.getDate()).padStart(2, '0');
+            const mm = String(today.getMonth() + 1).padStart(2, '0');
+            const yyyy = today.getFullYear();
+            document.getElementById('docTglIssue').value = `${dd}-${mm}-${yyyy}`;
+            document.getElementById('nativeDatePicker').value = `${yyyy}-${mm}-${dd}`;
+
+            document.getElementById('docAlasanRevisi').value = '';
+
+            const container = document.getElementById('flaInputsContainer');
+            container.innerHTML = '';
+            addFlaInputRow('');
+
+            modalDocInstance.show();
+        }
+
+        function openEditModal(id, desc, imCode, kodeSf, noFla, tglIssue, alasanRevisi) {
+            clearModalError();
+            document.getElementById('modalDocTitle').innerText = 'Edit Instruksi Mutu';
+            document.getElementById('modalFormHeader').innerText = 'EDIT INSTRUKSI MUTU';
+            document.getElementById('docForm').action = '?handler=Edit';
+            document.getElementById('docId').value = id;
+            document.getElementById('docDesc').value = desc || '';
+            document.getElementById('docImCode').value = imCode || '';
+            document.getElementById('docKodeSf').value = kodeSf || '';
+            document.getElementById('docTglIssue').value = tglIssue || '';
+
+            if (tglIssue && tglIssue.includes('-')) {
+                const parts = tglIssue.split('-');
+                if (parts.length === 3) {
+                    document.getElementById('nativeDatePicker').value = `${parts[2]}-${parts[1]}-${parts[0]}`;
+                }
+            }
+
+            document.getElementById('docAlasanRevisi').value = alasanRevisi || '';
+
+            const container = document.getElementById('flaInputsContainer');
+            container.innerHTML = '';
+
+            if (noFla) {
+                const parts = noFla.split(/[,;\n]+/).map(s => s.trim()).filter(Boolean);
+                if (parts.length > 0) {
+                    parts.forEach(p => addFlaInputRow(p));
+                } else {
+                    addFlaInputRow('');
+                }
+            } else {
+                addFlaInputRow('');
+            }
+
+            modalDocInstance.show();
+        }
+
+        function addFlaInputRow(value) {
+            const container = document.getElementById('flaInputsContainer');
+            const index = container.children.length;
+
+            const row = document.createElement('div');
+            row.className = 'd-flex align-items-center fla-row';
+
+            const labelText = index === 0 ? 'NO. FLA :' : '';
+
+            let deleteBtnHtml = '';
+            if (index > 0) {
+                deleteBtnHtml = `
+                    <button type="button" class="btn btn-outline-danger btn-sm rounded-0 d-flex align-items-center justify-content-center" style="width: 34px; height: 34px; flex-shrink: 0;" onclick="removeFlaRow(this)" title="Hapus nomor FLA">
+                        ✕
+                    </button>
+                `;
+            }
+
+            row.innerHTML = `
+                <label style="width: 110px; text-align: right; padding-right: 12px; font-size: 11px; font-weight: 600; color: #1E293B; flex-shrink: 0;">${labelText}</label>
+                <div class="flex-grow-1 d-flex gap-2">
+                    <input type="text"
+                           name="InputDoc.FlaList[${index}]"
+                           class="form-control rounded-0 text-uppercase flex-grow-1"
+                           style="height: 34px; font-size: 12px; border-color: #CBD5E1;"
+                           value="${value || ''}"
+                           autocomplete="off"
+                           autocorrect="off"
+                           autocapitalize="off"
+                           spellcheck="false"
+                           placeholder="NOMOR FLA... (WAJIB)"
+                           ${index === 0 ? 'required' : ''} />
+                    ${deleteBtnHtml}
+                </div>
+            `;
+            container.appendChild(row);
+        }
+
+        function removeFlaRow(btn) {
+            const row = btn.closest('.fla-row');
+            if (row) row.remove();
+            
+            // Re-index remaining rows and update labels
+            const container = document.getElementById('flaInputsContainer');
+            Array.from(container.children).forEach((r, idx) => {
+                const label = r.querySelector('label');
+                if (label) {
+                    label.innerText = idx === 0 ? 'NO. FLA :' : '';
+                }
+                const input = r.querySelector('input');
+                if (input) {
+                    input.name = `InputDoc.FlaList[${idx}]`;
+                    if (idx === 0) {
+                        input.required = true;
+                    }
+                }
+            });
+        }
+
+        function onDatePicked(val) {
+            if (!val) return;
+            const parts = val.split('-');
+            if (parts.length === 3) {
+                document.getElementById('docTglIssue').value = `${parts[2]}-${parts[1]}-${parts[0]}`;
+            }
+        }
+
+        function triggerDatePicker() {
+            const picker = document.getElementById('nativeDatePicker');
+            if (!picker) return;
+            try {
+                if ('showPicker' in picker) {
+                    picker.showPicker();
+                } else {
+                    picker.focus();
+                }
+            } catch (err) {
+                picker.click();
+            }
+        }
+
+        // Form Submission with Validation and Duplicate Detection (Persis Foto ke-2)
+        document.getElementById('docForm')?.addEventListener('submit', async function (e) {
+            e.preventDefault();
+            clearModalError();
+
+            const desc = document.getElementById('docDesc').value.trim();
+            const imCode = document.getElementById('docImCode').value.trim();
+
+            if (!desc) {
+                showModalError("Nama produk wajib diisi!");
+                document.getElementById('docDesc').focus();
+                return;
+            }
+            if (!imCode) {
+                showModalError("Kode FG wajib diisi!");
+                document.getElementById('docImCode').focus();
+                return;
+            }
+
+            // Check FLA inputs
+            const flaInputs = Array.from(document.querySelectorAll('#flaInputsContainer input'));
+            const hasFla = flaInputs.some(input => input.value.trim() !== '');
+            if (!hasFla) {
+                showModalError("Nomor FLA wajib diisi!");
+                if (flaInputs.length > 0) flaInputs[0].focus();
+                return;
+            }
+
+            const submitBtn = document.getElementById('btnSubmitDoc');
+            const originalBtnText = submitBtn.innerHTML;
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Menyimpan...';
+
+            try {
+                const form = e.target;
+                const formData = new FormData(form);
+                const actionUrl = form.action || window.location.pathname + window.location.search;
+
+                const response = await fetch(actionUrl, {
+                    method: 'POST',
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-Fetch-Request': 'true'
+                    },
+                    body: formData
+                });
+
+                const data = await response.json();
+                if (data && data.success) {
+                    modalDocInstance.hide();
+                    window.location.reload();
+                } else {
+                    showModalError(data?.message || 'Gagal menyimpan dokumen.');
+                }
+            } catch (err) {
+                console.error(err);
+                showModalError('Terjadi kesalahan jaringan atau server saat menyimpan data.');
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = originalBtnText;
+            }
+        });
+
+        // =====================================================================
+        // 3. LAUNCH & DELETE CONFIRMATION MODALS
+        // =====================================================================
+        function openLaunchModal(id, desc, imCode) {
+            document.getElementById('launchDocId').value = id;
+            document.getElementById('launchDocDesc').innerText = desc || '-';
+            document.getElementById('launchDocCode').innerText = imCode || '-';
+            modalLaunchInstance.show();
+        }
+
+        function openDeleteModal(id, desc, imCode) {
+            document.getElementById('deleteDocId').value = id;
+            document.getElementById('deleteDocDesc').innerText = desc || '-';
+            document.getElementById('deleteDocCode').innerText = imCode || '-';
+            modalDeleteInstance.show();
+        }
+
+        // =====================================================================
+        // 4. OFFLINE EXCEL IMPORT (SHEETJS + PREVIEW TABLE + BATCH POST)
+        // =====================================================================
+        const dropzone = document.getElementById('excelDropzone');
+        if (dropzone) {
+            ['dragenter', 'dragover'].forEach(eventName => {
+                dropzone.addEventListener(eventName, (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    dropzone.classList.add('border-primary', 'bg-light');
+                }, false);
+            });
+
+            ['dragleave', 'drop'].forEach(eventName => {
+                dropzone.addEventListener(eventName, (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    dropzone.classList.remove('border-primary', 'bg-light');
+                }, false);
+            });
+
+            dropzone.addEventListener('drop', (e) => {
+                const dt = e.dataTransfer;
+                if (dt && dt.files && dt.files.length > 0) {
+                    handleExcelFileSelect(dt.files);
+                }
+            }, false);
+        }
+
+        function handleExcelFileSelect(files) {
+            if (!files || files.length === 0) return;
+            const file = files[0];
+            document.getElementById('importFileInfo').innerHTML = `File dipilih: <strong>${file.name}</strong> (${(file.size / 1024).toFixed(1)} KB)`;
+            document.getElementById('importAlertError').classList.add('d-none');
+
+            if (typeof XLSX === 'undefined') {
+                showImportError('Library XLSX belum dimuat. Silakan refresh halaman.');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array', cellDates: true });
+                    const firstSheetName = workbook.SheetNames[0];
+                    const worksheet = workbook.Sheets[firstSheetName];
+
+                    // Auto-detect header row scanning first 6 rows (rows 0-5)
+                    const raw = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '' });
+                    let headerRowIndex = -1;
+                    for (let i = 0; i < Math.min(raw.length, 6); i++) {
+                        const rowStr = (raw[i] || []).map(c => String(c).toUpperCase().trim());
+                        if (rowStr.some(c => c === 'NAMA PRODUK') && rowStr.some(c => c === 'KODE FG')) {
+                            headerRowIndex = i;
+                            break;
+                        }
+                    }
+
+                    if (headerRowIndex === -1) {
+                        showImportError('Format tidak valid. Pastikan terdapat baris header dengan kolom "NAMA PRODUK" dan "KODE FG".');
+                        const tbody = document.getElementById('importPreviewBody');
+                        tbody.innerHTML = '<tr><td colspan="7" class="text-center text-danger py-4">Format kolom tidak cocok. Unduh template untuk panduan.</td></tr>';
+                        document.getElementById('btnConfirmImport').disabled = true;
+                        return;
+                    }
+
+                    const headerRow = (raw[headerRowIndex] || []).map(c => String(c).trim());
+                    const normalize = s => s.toUpperCase().replace(/\s+/g, ' ').trim();
+
+                    const rows = [];
+                    for (let i = headerRowIndex + 1; i < raw.length; i++) {
+                        const obj = {};
+                        headerRow.forEach((h, ci) => {
+                            obj[normalize(h)] = raw[i][ci] ?? '';
+                        });
+                        rows.push(obj);
+                    }
+
+                    if (rows.length === 0) {
+                        showImportError('File Excel tidak memiliki baris data.');
+                        document.getElementById('btnConfirmImport').disabled = true;
+                        return;
+                    }
+
+                    function formatDateVal(val) {
+                        if (!val) return '';
+                        if (val instanceof Date) {
+                            const d = String(val.getDate()).padStart(2, '0');
+                            const m = String(val.getMonth() + 1).padStart(2, '0');
+                            const y = val.getFullYear();
+                            return `${d}-${m}-${y}`;
+                        }
+                        let s = String(val).trim();
+                        if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+                            const parts = s.split('-');
+                            return `${parts[2]}-${parts[1]}-${parts[0]}`;
+                        }
+                        return s;
+                    }
+
+                    const mapped = rows.map(r => ({
+                        description: String(r['NAMA PRODUK'] || '').trim(),
+                        imCode: String(r['KODE FG'] || '').trim(),
+                        kodeSf: String(r['KODE SF'] || '').trim(),
+                        noFla: String(r['NO. FLA'] || r['NO FLA'] || r['NO.FLA'] || '').trim(),
+                        tglIssue: formatDateVal(r['TANGGAL ISSUE'] || r['TGL ISSUE'] || '') || '@DateTime.Now.ToString("dd-MM-yyyy")',
+                        alasanRevisi: String(r['ALASAN REVISI'] || '').trim() || '-',
+                        status: 'Draft'
+                    })).filter(r => r.imCode || r.description);
+
+                    if (mapped.length === 0) {
+                        showImportError('Tidak ditemukan baris yang memiliki NAMA PRODUK / KODE FG.');
+                        const tbody = document.getElementById('importPreviewBody');
+                        tbody.innerHTML = '<tr><td colspan="7" class="text-center text-danger py-4">Format kolom tidak cocok. Unduh template untuk panduan.</td></tr>';
+                        document.getElementById('btnConfirmImport').disabled = true;
+                        return;
+                    }
+
+                    parsedExcelRows = mapped;
+                    const tbody = document.getElementById('importPreviewBody');
+                    tbody.innerHTML = '';
+
+                    parsedExcelRows.forEach((item, idx) => {
+                        const tr = document.createElement('tr');
+                        tr.innerHTML = `
+                            <td class="text-center text-secondary">${idx + 1}</td>
+                            <td class="fw-semibold">${item.description}</td>
+                            <td class="font-monospace">${item.imCode}</td>
+                            <td class="font-monospace text-secondary">${item.kodeSf || '-'}</td>
+                            <td class="text-secondary">${item.noFla || '-'}</td>
+                            <td class="text-secondary">${item.tglIssue}</td>
+                            <td class="text-secondary small">${item.alasanRevisi}</td>
+                        `;
+                        tbody.appendChild(tr);
+                    });
+
+                    document.getElementById('btnConfirmImport').disabled = false;
+                    document.getElementById('importAlertError').classList.add('d-none');
+                } catch (err) {
+                    console.error(err);
+                    showImportError('Gagal membaca format file Excel. Pastikan file valid.');
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function showImportError(msg) {
+            const errBox = document.getElementById('importAlertError');
+            errBox.innerText = msg;
+            errBox.classList.remove('d-none');
+        }
+
+        async function submitImportData() {
+            if (!parsedExcelRows || parsedExcelRows.length === 0) return;
+
+            const btn = document.getElementById('btnConfirmImport');
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Mengimport...';
+
+            try {
+                const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+
+                const response = await fetch('/dashboard?handler=ImportBatch', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'RequestVerificationToken': token
+                    },
+                    body: JSON.stringify(parsedExcelRows)
+                });
+
+                const res = await response.json();
+                if (res && res.success) {
+                    window.location.reload();
+                } else {
+                    showImportError(res?.message || 'Gagal menyimpan data import.');
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="bi bi-cloud-arrow-up me-1"></i> KONFIRMASI IMPORT';
+                }
+            } catch (err) {
+                console.error(err);
+                showImportError('Terjadi kesalahan jaringan saat mengimport data.');
+                btn.disabled = false;
+                btn.innerHTML = '<i class="bi bi-cloud-arrow-up me-1"></i> KONFIRMASI IMPORT';
+            }
+        }
+
+        function downloadImportTemplate() {
+            window.location.href = '/dashboard?handler=DownloadTemplate';
+        }
+
+        // =====================================================================
+        // 5. INSTANT SEARCH FILTER
+        // =====================================================================
+        function filterTables() {
+            const query = document.getElementById('tableSearchInput').value.toLowerCase().trim();
+            const activeTab = document.querySelector('.tab-pane.active');
+            if (!activeTab) return;
+
+            const rows = activeTab.querySelectorAll('tbody tr.doc-row');
+            rows.forEach(row => {
+                const text = row.innerText.toLowerCase();
+                if (text.includes(query)) {
+                    row.style.display = '';
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+        }
+
+        // Re-run instant filter when user changes tab
+        document.querySelectorAll('#imTabs button[data-bs-toggle="tab"]').forEach(btn => {
+            btn.addEventListener('shown.bs.tab', () => {
+                filterTables();
+            });
+        });
+    </script>
+}

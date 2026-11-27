@@ -1,0 +1,1022 @@
+@{
+    var legalToleranceRows = new (string Range, string Tolerance, string Type, double Min, bool MinInc, double? Max, bool MaxInc)[]
+    {
+        ("0 s/d 50 ml", "9% dari Nominal", "Persentase Dinamis", 0, false, 50, true),
+        ("51 s/d 100 ml", "4.5 g (Tetap)", "Nilai Flat Baku", 50, false, 100, true),
+        ("101 s/d 200 ml", "4.5% dari Nominal", "Persentase Dinamis", 100, false, 200, true),
+        ("201 s/d 300 ml", "9.0 g (Tetap)", "Nilai Flat Baku", 200, false, 300, true),
+        ("301 s/d 500 ml", "3.0% dari Nominal", "Persentase Dinamis", 300, false, 500, true),
+        ("501 s/d 999 ml", "15.0 g (Tetap)", "Nilai Flat Baku", 500, false, 1000, false),
+        ("≥ 1000 ml", "1.5% dari Nominal", "Persentase Dinamis", 1000, true, null, false)
+    };
+
+    var statErrorRows = new (string Range, string Error, string Desc, double Min, bool MinInc, double? Max, bool MaxInc)[]
+    {
+        ("< 50 ml", "0.379 ml", "Kompensasi sachet / travel size", 0, false, 50, false),
+        ("50 - 59 ml", "0.379 ml", "Kompensasi botol kecil", 50, true, 60, false),
+        ("60 - 69 ml", "0.344 ml", "Kompensasi standar medium", 60, true, 70, false),
+        ("70 - 79 ml", "0.317 ml", "Standar toleransi kategori volume 70-79 ml", 70, true, 80, false),
+        ("80 - 89 ml", "0.295 ml", "Standar kemasan 80 ml", 80, true, 90, false),
+        ("90 - 99 ml", "0.277 ml", "Standar kemasan 90 ml", 90, true, 100, false),
+        ("100 - 109 ml", "0.262 ml", "Standar botol 100 ml", 100, true, 110, false),
+        ("110 - 119 ml", "0.249 ml", "Standar kemasan 110 ml", 110, true, 120, false),
+        ("120 - 129 ml", "0.238 ml", "Standar botol 120 ml", 120, true, 130, false),
+        ("130 - 139 ml", "0.229 ml", "Standar kemasan 130 ml", 130, true, 140, false),
+        ("140 - 149 ml", "0.220 ml", "Standar botol 140 ml", 140, true, 150, false),
+        ("≥ 150 ml", "0.213 ml", "Standar botol besar", 150, true, null, false)
+    };
+}
+
+<style>
+    #modalRincianDetail,
+    #modalRincianDetail * {
+        font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Roboto', Arial, sans-serif !important;
+        border-radius: 0 !important;
+    }
+    #modalRincianDetail {
+        z-index: 1060;
+    }
+    #modalRincianDetail .modal-dialog {
+        max-width: 980px;
+        width: 95vw;
+    }
+    #modalRincianDetail .modal-content {
+        border-radius: 0 !important;
+        border: 1px solid #334155 !important;
+        overflow: hidden;
+        box-shadow: 0 16px 40px rgba(15, 23, 42, 0.25);
+        background-color: #F8FAFC;
+    }
+
+    /* Enterprise Industrial Header */
+    #modalRincianDetail .qc-modal-header {
+        background-color: #0F172A;
+        border-bottom: 2px solid #0078D4;
+        color: #FFFFFF;
+        padding: 12px 22px;
+    }
+    #modalRincianDetail .qc-header-badge {
+        background-color: #1E293B;
+        color: #F8FAFC;
+        border: 1px solid #475569;
+        font-size: 10px;
+        font-weight: 700;
+        padding: 2px 8px;
+        letter-spacing: 0.5px;
+    }
+
+    /* Tabs Navigation */
+    #modalRincianDetail .qc-modal-tabs {
+        background-color: #FFFFFF;
+        border-bottom: 1px solid #CBD5E1;
+        padding: 0 22px;
+        gap: 22px;
+    }
+    #modalRincianDetail .qc-modal-tabs .nav-link {
+        border: none !important;
+        border-bottom: 2px solid transparent !important;
+        background: transparent !important;
+        color: #64748B !important;
+        font-size: 12px;
+        font-weight: 600;
+        padding: 11px 2px;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        transition: color 0.15s ease, border-color 0.15s ease;
+    }
+    #modalRincianDetail .qc-modal-tabs .nav-link:hover {
+        color: #0078D4 !important;
+    }
+    #modalRincianDetail .qc-modal-tabs .nav-link.active {
+        color: #0078D4 !important;
+        font-weight: 700;
+        border-bottom: 2px solid #0078D4 !important;
+    }
+
+    /* Document Context Bar */
+    #modalRincianDetail .qc-doc-bar {
+        background-color: #FFFFFF;
+        border: 1px solid #CBD5E1;
+        padding: 10px 16px;
+    }
+
+    /* 4-Column Calculation Summary Card */
+    #modalRincianDetail .qc-summary-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        background-color: #FFFFFF;
+        border: 1px solid #CBD5E1;
+    }
+    #modalRincianDetail .qc-summary-cell {
+        padding: 10px 14px;
+        border-right: 1px solid #E2E8F0;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+    }
+    #modalRincianDetail .qc-summary-cell:last-child {
+        border-right: none;
+    }
+    #modalRincianDetail .qc-summary-cell-bom {
+        background-color: #F8FAFC;
+        border-left: 2px solid #0078D4;
+    }
+    #modalRincianDetail .qc-summary-label {
+        font-size: 10px;
+        font-weight: 700;
+        color: #64748B;
+        text-transform: uppercase;
+        letter-spacing: 0.3px;
+        margin-bottom: 3px;
+    }
+    #modalRincianDetail .qc-summary-formula {
+        font-size: 11px;
+        color: #334155;
+        margin-bottom: 4px;
+        line-height: 1.35;
+    }
+    #modalRincianDetail .qc-summary-val {
+        font-size: 13.5px;
+        font-weight: 800;
+        color: #0F172A;
+        font-variant-numeric: tabular-nums;
+    }
+    #modalRincianDetail .qc-unit {
+        font-size: 10.5px;
+        font-weight: 600;
+        color: #64748B;
+    }
+
+    /* 5-Zone Industrial Checkweigher Spec Table */
+    #modalRincianDetail .qc-zone-table {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: center;
+        background-color: #FFFFFF;
+        border: 1px solid #CBD5E1;
+        font-size: 11px;
+        margin-bottom: 0;
+    }
+    #modalRincianDetail .qc-zone-table th {
+        padding: 7px 4px;
+        font-size: 9.5px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+        border: 1px solid #CBD5E1;
+        background-color: #F8FAFC;
+        color: #334155;
+    }
+    #modalRincianDetail .qc-zone-table td {
+        border: 1px solid #CBD5E1;
+        padding: 6px 4px;
+        vertical-align: middle;
+    }
+    #modalRincianDetail .qc-zone-table .qc-val-row td {
+        font-size: 13.5px;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+        color: #0F172A;
+        background-color: #FFFFFF;
+    }
+    #modalRincianDetail .qc-zone-table .qc-sub-row td {
+        font-size: 9px;
+        color: #475569;
+        font-family: Consolas, 'Segoe UI', monospace;
+        background-color: #F8FAFC;
+    }
+    #modalRincianDetail .qc-zone-table .qc-action-row td {
+        font-size: 8.5px;
+        font-weight: 600;
+        color: #64748B;
+        background-color: #FFFFFF;
+    }
+    #modalRincianDetail .qc-zone-table .qc-col-bom {
+        background-color: #EFF6FF !important;
+        border-left: 2px solid #0078D4 !important;
+        border-right: 2px solid #0078D4 !important;
+    }
+
+    /* Reference & SOP Tables */
+    #modalRincianDetail .qc-ref-table,
+    #modalRincianDetail .qc-sop-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 11px;
+        background-color: #FFFFFF;
+        border: 1px solid #CBD5E1;
+    }
+    #modalRincianDetail .qc-ref-table th,
+    #modalRincianDetail .qc-sop-table th {
+        background-color: #F1F5F9;
+        border: 1px solid #CBD5E1;
+        padding: 8px 12px;
+        font-size: 10px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.3px;
+        color: #1E293B;
+    }
+    #modalRincianDetail .qc-ref-table td,
+    #modalRincianDetail .qc-sop-table td {
+        border: 1px solid #CBD5E1;
+        padding: 8px 12px;
+        vertical-align: middle;
+    }
+    #modalRincianDetail .qc-ref-table tbody tr:hover,
+    #modalRincianDetail .qc-sop-table tbody tr:hover {
+        background-color: #F8FAFC;
+    }
+    #modalRincianDetail .qc-ref-table tbody tr.qc-row-active {
+        background-color: #EFF6FF !important;
+        font-weight: 700;
+    }
+    #modalRincianDetail .qc-ref-table tbody tr.qc-row-active td {
+        color: #0078D4 !important;
+    }
+
+    /* Footer & Buttons */
+    #modalRincianDetail .qc-btn-footer-close {
+        background-color: #0F172A;
+        color: #FFFFFF;
+        font-size: 12px;
+        font-weight: 600;
+        padding: 6px 24px;
+        border: 1px solid #0F172A;
+        border-radius: 0 !important;
+    }
+    #modalRincianDetail .qc-btn-footer-close:hover {
+        background-color: #1E293B;
+        color: #FFFFFF;
+    }
+    #modalRincianDetail .qc-duo-btn {
+        padding: 3px 10px;
+        font-size: 10.5px;
+        font-weight: 600;
+        border-radius: 0 !important;
+        border: 1px solid #CBD5E1;
+        background-color: #FFFFFF;
+        color: #475569;
+    }
+    #modalRincianDetail .qc-duo-btn.active {
+        background-color: #0078D4;
+        border-color: #0078D4;
+        color: #FFFFFF;
+    }
+
+    @@media (max-width: 768px) {
+        #modalRincianDetail .qc-summary-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        #modalRincianDetail .qc-summary-cell {
+            border-bottom: 1px solid #E2E8F0;
+        }
+    }
+</style>
+
+<div class="modal fade" id="modalRincianDetail" tabindex="-1" aria-labelledby="qcModalHeading" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+
+            <!-- Clean Enterprise Header -->
+            <div class="qc-modal-header d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="d-flex align-items-center justify-content-center" style="width: 32px; height: 32px; background-color: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.2);">
+                        <i class="bi bi-calculator text-white" style="font-size: 16px;"></i>
+                    </div>
+                    <div>
+                        <div class="d-flex align-items-center gap-2">
+                            <h5 id="qcModalHeading" class="mb-0 text-white fw-bold" style="font-size: 14.5px; letter-spacing: 0.01em;">
+                                Rincian Rumus &amp; Metodologi Perhitungan A.4
+                            </h5>
+                            <span class="qc-header-badge text-uppercase">
+                                QC FILLING
+                            </span>
+                        </div>
+                        <div class="mt-0.5" style="font-size: 11px; color: #94A3B8;">
+                            Standar Toleransi Metrologi Legal, Kompensasi Statistical Error, dan Pembagian 5 Zona Mesin Timbangan
+                        </div>
+                    </div>
+                </div>
+                <button type="button" class="btn btn-sm d-flex align-items-center justify-content-center text-white border-0 bg-transparent p-1" data-bs-dismiss="modal" title="Tutup" aria-label="Tutup">
+                    <i class="bi bi-x-lg" style="font-size: 14px;"></i>
+                </button>
+            </div>
+
+            <!-- Tabs Navigation -->
+            <ul class="nav nav-tabs qc-modal-tabs border-top-0" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active" id="qcTabCurrentBtn" data-bs-toggle="tab" data-bs-target="#qcPaneCurrent" type="button" role="tab" aria-controls="qcPaneCurrent" aria-selected="true">
+                        <i class="bi bi-layers"></i>
+                        <span>Kalkulasi Dokumen Aktif</span>
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="qcTabFormulasBtn" data-bs-toggle="tab" data-bs-target="#qcPaneFormulas" type="button" role="tab" aria-controls="qcPaneFormulas" aria-selected="false">
+                        <i class="bi bi-file-earmark-ruled"></i>
+                        <span>Panduan Rumus 5 Zona &amp; Metrologi Legal</span>
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="qcTabStatBtn" data-bs-toggle="tab" data-bs-target="#qcPaneStatTable" type="button" role="tab" aria-controls="qcPaneStatTable" aria-selected="false">
+                        <i class="bi bi-table"></i>
+                        <span>Tabel Statistical Error (Link BOM)</span>
+                    </button>
+                </li>
+            </ul>
+
+            <!-- Scrollable Body -->
+            <div class="modal-body p-3 p-md-4" style="background-color: #F8FAFC; color: #1E293B; font-size: 12px; max-height: 70vh; overflow-y: auto;">
+                <div class="tab-content">
+
+                    <!-- TAB 1: KALKULASI DOKUMEN AKTIF -->
+                    <div class="tab-pane fade show active" id="qcPaneCurrent" role="tabpanel" aria-labelledby="qcTabCurrentBtn">
+                        <div class="qc-doc-bar mb-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+                            <div>
+                                <div class="fw-bold text-uppercase" style="font-size: 10px; color: #64748B; letter-spacing: 0.04em;">
+                                    Dokumen Ditampilkan:
+                                </div>
+                                <div id="qcCalcDocTitle" class="fw-bold mt-0.5" style="font-size: 13.5px; color: #0F172A;">
+                                    Instruksi Mutu Digital
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="fw-semibold text-uppercase" style="font-size: 10px; color: #64748B;">
+                                    Tipe Template:
+                                </span>
+                                <span id="qcCalcTemplateBadge" class="fw-bold" style="background-color: #F1F5F9; color: #0078D4; border: 1px solid #CBD5E1; padding: 2px 10px; font-size: 11px;">
+                                    Normal
+                                </span>
+                            </div>
+                        </div>
+
+                        <div id="qcCalcCardsHost" class="d-flex flex-column gap-3"></div>
+                    </div>
+
+                    <!-- TAB 2: PANDUAN RUMUS 5 ZONA & METROLOGI LEGAL -->
+                    <div class="tab-pane fade" id="qcPaneFormulas" role="tabpanel" aria-labelledby="qcTabFormulasBtn">
+                        <div class="d-flex flex-column gap-3">
+
+                            <!-- Box 1: Rumus Berat Nominal -->
+                            <div class="bg-white p-3" style="border: 1px solid #CBD5E1;">
+                                <div class="d-flex align-items-center gap-2 fw-bold mb-2" style="color: #0F172A; font-size: 12.5px;">
+                                    <i class="bi bi-calculator text-primary"></i>
+                                    <span>1. Perhitungan Berat Nominal (g)</span>
+                                </div>
+                                <div class="p-2 fw-semibold mb-2" style="background-color: #F8FAFC; border: 1px solid #E2E8F0; color: #0F172A; font-size: 11.5px; font-family: Consolas, monospace;">
+                                    Berat Nominal (g) = Volume Kemasan (ml) &times; Density (g/ml)
+                                </div>
+                                <p class="mb-0" style="font-size: 11px; color: #64748B; line-height: 1.5;">
+                                    Hasil perkalian volume dengan berat jenis (density) produk merupakan titik tengah ideal pengisian sebelum dikompensasikan dengan toleransi dan statistical error mesin.
+                                </p>
+                            </div>
+
+                            <!-- Box 2: Tabel Baku Metrologi Legal -->
+                            <div class="bg-white p-3" style="border: 1px solid #CBD5E1;">
+                                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                                    <div class="d-flex align-items-center gap-2 fw-bold" style="color: #0F172A; font-size: 12.5px;">
+                                        <i class="bi bi-shield-check text-primary"></i>
+                                        <span>2. Tabel Baku Metrologi Legal (Toleransi Legal L)</span>
+                                    </div>
+                                    <span class="qc-active-vol-badge fw-bold d-none" style="font-size: 10.5px; color: #0078D4; background-color: #EFF6FF; border: 1px solid #BFDBFE; padding: 2px 8px;"></span>
+                                </div>
+                                <p class="mb-2" style="font-size: 11px; color: #64748B;">
+                                    Berdasarkan standar legal metrologi untuk barang dalam keadaan terbungkus (BDKT), nilai toleransi legal <b>L</b> ditentukan oleh rentang volume isi netto:
+                                </p>
+
+                                <!-- Duo Reference Bar -->
+                                <div class="qc-duo-ref-bar p-2 mb-2 align-items-center justify-content-between flex-wrap gap-2 d-none" style="background-color: #F1F5F9; border: 1px solid #CBD5E1; font-size: 11px;">
+                                    <div class="d-flex align-items-center gap-1 flex-wrap">
+                                        <span class="fw-semibold me-1" style="color: #475569; font-size: 10.5px;">Pilih Acuan Phase:</span>
+                                        <button type="button" class="btn qc-duo-btn active" data-duo-target="p1"></button>
+                                        <button type="button" class="btn qc-duo-btn" data-duo-target="p2"></button>
+                                        <button type="button" class="btn qc-duo-btn" data-duo-target="total"></button>
+                                    </div>
+                                    <span style="font-size: 10px; color: #64748B;">Tabel otomatis menyorot baris sesuai pilihan aktif</span>
+                                </div>
+
+                                <div class="table-responsive" style="border: 1px solid #CBD5E1;">
+                                    <table class="qc-ref-table mb-0" id="qcLegalToleranceTable">
+                                        <thead>
+                                            <tr>
+                                                <th>Rentang Volume Kemasan</th>
+                                                <th>Persentase / Nilai Toleransi Legal (L)</th>
+                                                <th>Tipe Batas</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var row in legalToleranceRows)
+                                            {
+                                                <tr data-min="@row.Min" data-min-inc="@row.MinInc.ToString().ToLowerInvariant()" data-max="@(row.Max?.ToString() ?? "")" data-max-inc="@row.MaxInc.ToString().ToLowerInvariant()">
+                                                    <td>
+                                                        <div class="d-flex align-items-center justify-content-between gap-2">
+                                                            <span>@row.Range</span>
+                                                            <span class="qc-row-active-pill text-white fw-bold d-none" style="background-color: #0078D4; font-size: 9px; padding: 2px 6px;"></span>
+                                                        </div>
+                                                    </td>
+                                                    <td class="fw-bold" style="color: #0F172A;">@row.Tolerance</td>
+                                                    <td style="color: #64748B;">@row.Type</td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+
+                            <!-- Box 3: Pembagian 5 Zona SOP Standar Operasional -->
+                            <div class="bg-white p-3" style="border: 1px solid #CBD5E1;">
+                                <div class="d-flex align-items-center gap-2 fw-bold mb-2" style="color: #0F172A; font-size: 12.5px;">
+                                    <i class="bi bi-sliders text-primary"></i>
+                                    <span>3. Pembagian 5 Zona Toleransi Mesin Timbangan (SOP Checkweigher)</span>
+                                </div>
+                                <div class="table-responsive" style="border: 1px solid #CBD5E1;">
+                                    <table class="qc-sop-table mb-0">
+                                        <thead>
+                                            <tr>
+                                                <th style="width: 140px;">Zona Toleransi</th>
+                                                <th style="width: 150px;">Batas Matematis</th>
+                                                <th>Tindakan Operasional Mesin / Operator</th>
+                                                <th style="width: 130px; text-align: center;">Klasifikasi</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr>
+                                                <td class="fw-bold" style="color: #991B1B; border-left: 3px solid #DC2626;">STOP MIN</td>
+                                                <td class="font-monospace" style="font-size: 10.5px;">Nominal &minus; L</td>
+                                                <td>Mesin checkweigher otomatis STOP &amp; tolak (reject) botol di bawah batas minimum legal.</td>
+                                                <td class="text-center"><span class="badge text-white" style="background-color: #DC2626; font-size: 9.5px; font-weight: 700; padding: 3px 8px;">KRITIS</span></td>
+                                            </tr>
+                                            <tr>
+                                                <td class="fw-bold" style="color: #854D0E; border-left: 3px solid #D97706;">ADJUST MIN</td>
+                                                <td class="font-monospace" style="font-size: 10.5px;">Nominal &minus; &frac23;L</td>
+                                                <td>Lakukan penyesuaian (naikkan) volume nozzle pengisian mendekati nilai nominal.</td>
+                                                <td class="text-center"><span class="badge text-white" style="background-color: #D97706; font-size: 9.5px; font-weight: 700; padding: 3px 8px;">PERINGATAN</span></td>
+                                            </tr>
+                                            <tr>
+                                                <td class="fw-bold" style="color: #166534; border-left: 3px solid #107C41;">RUNNING ZONE</td>
+                                                <td class="font-monospace" style="font-size: 10.5px;">Nominal &plusmn; &frac13;L</td>
+                                                <td>Zona pengisian ideal. Mesin beroperasi normal tanpa perlu penyesuaian nozzle.</td>
+                                                <td class="text-center"><span class="badge text-white" style="background-color: #107C41; font-size: 9.5px; font-weight: 700; padding: 3px 8px;">OPTIMAL</span></td>
+                                            </tr>
+                                            <tr>
+                                                <td class="fw-bold" style="color: #854D0E; border-left: 3px solid #D97706;">ADJUST MAX</td>
+                                                <td class="font-monospace" style="font-size: 10.5px;">Nominal &plus; &frac23;L</td>
+                                                <td>Lakukan penyesuaian (turunkan) volume nozzle pengisian mendekati nilai nominal.</td>
+                                                <td class="text-center"><span class="badge text-white" style="background-color: #D97706; font-size: 9.5px; font-weight: 700; padding: 3px 8px;">PERINGATAN</span></td>
+                                            </tr>
+                                            <tr>
+                                                <td class="fw-bold" style="color: #991B1B; border-left: 3px solid #DC2626;">STOP MAX</td>
+                                                <td class="font-monospace" style="font-size: 10.5px;">Nominal &plus; L</td>
+                                                <td>Mesin checkweigher otomatis STOP &amp; tolak (reject) botol di atas batas maksimum legal.</td>
+                                                <td class="text-center"><span class="badge text-white" style="background-color: #DC2626; font-size: 9.5px; font-weight: 700; padding: 3px 8px;">KRITIS</span></td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- TAB 3: TABEL STATISTICAL ERROR (LINK BOM) -->
+                    <div class="tab-pane fade" id="qcPaneStatTable" role="tabpanel" aria-labelledby="qcTabStatBtn">
+                        <div class="d-flex flex-column gap-3">
+                            <div class="bg-white p-3" style="border: 1px solid #CBD5E1;">
+                                <div class="d-flex align-items-center gap-2 fw-bold mb-2" style="color: #0F172A; font-size: 12.5px;">
+                                    <i class="bi bi-info-circle text-primary"></i>
+                                    <span>Mengapa Ada LINK BOM dan Statistical Error?</span>
+                                </div>
+                                <p class="mb-2" style="font-size: 11px; color: #475569; line-height: 1.5;">
+                                    Pada proses produksi riil, selalu terdapat variasi alami mesin filling. Untuk menjamin bahwa <b>rata-rata populasi botol yang keluar dari pabrik selalu memenuhi syarat netto legal</b>, nilai acuan BOM diatur sedikit di atas nominal murni dengan menambahkan faktor <b>Statistical Error (Sml)</b>.
+                                </p>
+                                <div class="p-2 fw-semibold" style="background-color: #F8FAFC; border: 1px solid #E2E8F0; color: #0F172A; font-size: 11px; line-height: 1.6; font-family: Consolas, monospace;">
+                                    Link BOM (ml) = Volume (ml) + Statistical Error (Sml)<br />
+                                    Link BOM (g) = Link BOM (ml) &times; Density (g/ml)
+                                </div>
+                            </div>
+
+                            <div class="bg-white p-3" style="border: 1px solid #CBD5E1;">
+                                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                                    <h6 class="mb-0 fw-bold" style="color: #0F172A; font-size: 11.5px;">
+                                        Tabel Baku Statistical Error Berdasarkan Volume Kemasan:
+                                    </h6>
+                                    <span class="qc-active-vol-badge fw-bold d-none" style="font-size: 10.5px; color: #0078D4; background-color: #EFF6FF; border: 1px solid #BFDBFE; padding: 2px 8px;"></span>
+                                </div>
+
+                                <!-- Synced Duo Reference Bar -->
+                                <div class="qc-duo-ref-bar p-2 mb-2 align-items-center justify-content-between flex-wrap gap-2 d-none" style="background-color: #F1F5F9; border: 1px solid #CBD5E1; font-size: 11px;">
+                                    <div class="d-flex align-items-center gap-1 flex-wrap">
+                                        <span class="fw-semibold me-1" style="color: #475569; font-size: 10.5px;">Pilih Acuan Phase:</span>
+                                        <button type="button" class="btn qc-duo-btn active" data-duo-target="p1"></button>
+                                        <button type="button" class="btn qc-duo-btn" data-duo-target="p2"></button>
+                                        <button type="button" class="btn qc-duo-btn" data-duo-target="total"></button>
+                                    </div>
+                                    <span style="font-size: 10px; color: #64748B;">Tabel otomatis menyorot baris sesuai pilihan aktif</span>
+                                </div>
+
+                                <div class="table-responsive" style="border: 1px solid #CBD5E1;">
+                                    <table class="qc-ref-table mb-0" id="qcStatErrorTable" style="font-size: 10.5px;">
+                                        <thead>
+                                            <tr>
+                                                <th>Kategori Volume (ml)</th>
+                                                <th>Statistical Error (Sml)</th>
+                                                <th>Keterangan Aplikasi Kemasan</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var row in statErrorRows)
+                                            {
+                                                <tr data-min="@row.Min" data-min-inc="@row.MinInc.ToString().ToLowerInvariant()" data-max="@(row.Max?.ToString() ?? "")" data-max-inc="@row.MaxInc.ToString().ToLowerInvariant()">
+                                                    <td>
+                                                        <div class="d-flex align-items-center justify-content-between gap-2">
+                                                            <span>@row.Range</span>
+                                                            <span class="qc-row-active-pill text-white fw-bold d-none" style="background-color: #0078D4; font-size: 9px; padding: 2px 6px;"></span>
+                                                        </div>
+                                                    </td>
+                                                    <td class="fw-bold" style="color: #B45309;">@row.Error</td>
+                                                    <td style="color: #64748B;">@row.Desc</td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- Clean Enterprise Footer -->
+            <div class="d-flex align-items-center justify-content-between px-4 py-2.5" style="background-color: #FFFFFF; border-top: 1px solid #CBD5E1;">
+                <div class="d-flex align-items-center gap-1.5" style="font-size: 11px; color: #64748B;">
+                    <i class="bi bi-shield-check text-success me-1"></i>
+                    <span>Standar Validasi Kualitas PT Yasulor Indonesia &amp; Metrologi Legal</span>
+                </div>
+                <button type="button" class="btn qc-btn-footer-close" data-bs-dismiss="modal">Tutup</button>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    let activeDuoTarget = 'p1';
+    let currentModalState = null;
+
+    function getProp(obj, keys) {
+        if (!obj) return undefined;
+        for (const key of keys) {
+            if (obj[key] !== undefined && obj[key] !== null) return obj[key];
+        }
+        return undefined;
+    }
+
+    function toNum(val, fallback) {
+        const parsed = parseFloat(val);
+        return Number.isFinite(parsed) ? parsed : fallback;
+    }
+
+    function getLegalToleranceDetail(volume, nominalG) {
+        if (volume <= 50) return { label: '9% dari Nominal', lG: nominalG * 0.09 };
+        if (volume <= 100) return { label: '4.50 g (Flat)', lG: 4.5 };
+        if (volume <= 200) return { label: '4.5% dari Nominal', lG: nominalG * 0.045 };
+        if (volume <= 300) return { label: '9.00 g (Flat)', lG: 9.0 };
+        if (volume < 500) return { label: '3.0% dari Nominal', lG: nominalG * 0.03 };
+        if (volume < 1000) return { label: '15.00 g (Flat)', lG: 15.0 };
+        return { label: '1.5% dari Nominal', lG: nominalG * 0.015 };
+    }
+
+    function resolveStatError(volume) {
+        if (typeof window.getStatisticalError === 'function') {
+            return window.getStatisticalError(volume);
+        }
+        const table = [
+            [0.0, 0.379], [50.0, 0.379], [60.0, 0.344], [70.0, 0.317],
+            [80.0, 0.295], [90.0, 0.277], [100.0, 0.262], [110.0, 0.249],
+            [120.0, 0.238], [130.0, 0.229], [140.0, 0.220], [150.0, 0.213]
+        ];
+        let res = 0.379;
+        for (const [thresh, err] of table) {
+            if (volume >= thresh) res = err;
+            else break;
+        }
+        return res;
+    }
+
+    function computePhaseSummary(vol, den, limitsObj) {
+        const nominalG = vol * den;
+        const tol = getLegalToleranceDetail(vol, nominalG);
+        const sMl = resolveStatError(vol);
+        const lG = tol.lG;
+
+        return {
+            vol: vol,
+            den: den,
+            calcNominal: nominalG,
+            lG: lG,
+            sMl: sMl,
+            tolLabel: tol.label,
+            stopMin: toNum(getProp(limitsObj, ['stopMin', 'StopMin']), nominalG - lG),
+            adjMin: toNum(getProp(limitsObj, ['adjMin', 'AdjMin']), nominalG - (2.0 / 3.0) * lG),
+            nominal: toNum(getProp(limitsObj, ['nominal', 'Nominal']), nominalG),
+            linkBom: toNum(getProp(limitsObj, ['linkBom', 'LinkBom']), (vol + sMl) * den),
+            runMax: toNum(getProp(limitsObj, ['runMax', 'RunMax']), nominalG + (1.0 / 3.0) * lG),
+            adjMax: toNum(getProp(limitsObj, ['adjMax', 'AdjMax']), nominalG + (2.0 / 3.0) * lG),
+            stopMax: toNum(getProp(limitsObj, ['stopMax', 'StopMax']), nominalG + lG)
+        };
+    }
+
+    function createEl(tag, styles, text) {
+        const el = document.createElement(tag);
+        if (styles) Object.assign(el.style, styles);
+        if (text !== undefined && text !== null) el.textContent = String(text);
+        return el;
+    }
+
+    function buildZoneTable(zones) {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'table-responsive';
+        wrapper.style.cssText = 'border: 1px solid #CBD5E1;';
+
+        const table = document.createElement('table');
+        table.className = 'qc-zone-table';
+
+        // 1. Header Row
+        const thead = document.createElement('thead');
+        const trHead = document.createElement('tr');
+        zones.forEach(z => {
+            const th = document.createElement('th');
+            th.className = z.highlight ? 'qc-col-bom' : '';
+            th.style.borderTop = `3px solid ${z.indicatorColor}`;
+            th.style.color = z.headColor || '#334155';
+            th.textContent = z.label;
+            trHead.appendChild(th);
+        });
+        thead.appendChild(trHead);
+        table.appendChild(thead);
+
+        // 2. Body
+        const tbody = document.createElement('tbody');
+
+        // Row 1: Nilai Batas Berat (Bold Tabular Numbers with 'g')
+        const trVal = document.createElement('tr');
+        trVal.className = 'qc-val-row';
+        zones.forEach(z => {
+            const td = document.createElement('td');
+            if (z.highlight) td.className = 'qc-col-bom';
+            td.style.color = z.valColor || '#0F172A';
+            td.innerHTML = `${z.value.toFixed(1)} <span class="qc-unit">g</span>`;
+            trVal.appendChild(td);
+        });
+        tbody.appendChild(trVal);
+
+        // Row 2: Formula Matematika
+        const trSub = document.createElement('tr');
+        trSub.className = 'qc-sub-row';
+        zones.forEach(z => {
+            const td = document.createElement('td');
+            if (z.highlight) td.className = 'qc-col-bom';
+            td.textContent = z.sub;
+            trSub.appendChild(td);
+        });
+        tbody.appendChild(trSub);
+
+        // Row 3: Aksi / Klasifikasi Mesin
+        const trAction = document.createElement('tr');
+        trAction.className = 'qc-action-row';
+        zones.forEach(z => {
+            const td = document.createElement('td');
+            if (z.highlight) td.className = 'qc-col-bom';
+            td.style.color = z.actionColor || '#64748B';
+            td.textContent = z.action;
+            trAction.appendChild(td);
+        });
+        tbody.appendChild(trAction);
+
+        table.appendChild(tbody);
+        wrapper.appendChild(table);
+        return wrapper;
+    }
+
+    function buildZonesFromLimits(limits, p1Limits, p2Limits) {
+        const isSum = Boolean(p1Limits && p2Limits);
+        const fmtSub = (a, b, fallback) => isSum ? `${a.toFixed(1)} + ${b.toFixed(1)}` : fallback;
+
+        return [
+            { label: 'STOP MIN', value: limits.stopMin, sub: fmtSub(p1Limits?.stopMin, p2Limits?.stopMin, 'N − L'), indicatorColor: '#DC2626', headColor: '#991B1B', valColor: '#991B1B', action: 'STOP & REJECT', actionColor: '#991B1B' },
+            { label: 'ADJUST MIN', value: limits.adjMin, sub: fmtSub(p1Limits?.adjMin, p2Limits?.adjMin, 'N − ⅔L'), indicatorColor: '#D97706', headColor: '#854D0E', valColor: '#854D0E', action: 'ADJUST (+)', actionColor: '#854D0E' },
+            { label: 'NOMINAL', value: limits.nominal, sub: fmtSub(p1Limits?.nominal, p2Limits?.nominal, 'V × ρ'), indicatorColor: '#107C41', headColor: '#166534', valColor: '#15803D', action: 'NILAI TENGAH', actionColor: '#15803D' },
+            { label: 'LINK BOM', value: limits.linkBom, sub: fmtSub(p1Limits?.linkBom, p2Limits?.linkBom, '(V+S) × ρ'), indicatorColor: '#0078D4', headColor: '#0078D4', valColor: '#0078D4', action: 'TARGET BOM', actionColor: '#0078D4', highlight: true },
+            { label: 'RUNNING MAX', value: limits.runMax, sub: fmtSub(p1Limits?.runMax, p2Limits?.runMax, 'N + ⅓L'), indicatorColor: '#107C41', headColor: '#166534', valColor: '#15803D', action: 'OPERASI NORMAL', actionColor: '#15803D' },
+            { label: 'ADJUST MAX', value: limits.adjMax, sub: fmtSub(p1Limits?.adjMax, p2Limits?.adjMax, 'N + ⅔L'), indicatorColor: '#D97706', headColor: '#854D0E', valColor: '#854D0E', action: 'ADJUST (−)', actionColor: '#854D0E' },
+            { label: 'STOP MAX', value: limits.stopMax, sub: fmtSub(p1Limits?.stopMax, p2Limits?.stopMax, 'N + L'), indicatorColor: '#DC2626', headColor: '#991B1B', valColor: '#991B1B', action: 'STOP & REJECT', actionColor: '#991B1B' }
+        ];
+    }
+
+    function buildPhaseCard(options) {
+        const card = createEl('div', {
+            backgroundColor: '#FFFFFF',
+            border: options.isTotal ? '2px solid #0F172A' : '1px solid #CBD5E1',
+            overflow: 'hidden'
+        });
+
+        // Header bar
+        const header = createEl('div', {
+            backgroundColor: options.isTotal ? '#0F172A' : '#1E293B',
+            color: '#FFFFFF',
+            padding: '9px 16px',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            fontSize: '12px',
+            fontWeight: '700'
+        });
+
+        const leftTitle = createEl('div', { display: 'flex', alignItems: 'center', gap: '8px' });
+        if (options.badgeText) {
+            const badge = createEl('span', {
+                backgroundColor: options.isTotal ? '#0078D4' : '#334155',
+                color: '#FFFFFF',
+                padding: '2px 8px',
+                fontSize: '9.5px',
+                fontWeight: '700',
+                letterSpacing: '0.4px',
+                border: options.isTotal ? '1px solid #005A9E' : '1px solid #475569'
+            }, options.badgeText);
+            leftTitle.appendChild(badge);
+        }
+        leftTitle.appendChild(document.createTextNode(options.title));
+        header.appendChild(leftTitle);
+
+        const rightMeta = createEl('span', { fontSize: '11px', fontWeight: '400', color: '#CBD5E1' });
+        if (options.rightNote) {
+            rightMeta.textContent = options.rightNote;
+        } else {
+            rightMeta.appendChild(document.createTextNode('Volume: '));
+            rightMeta.appendChild(createEl('strong', { color: '#FFFFFF' }, `${options.summary.vol} ml`));
+            rightMeta.appendChild(document.createTextNode('  |  Density: '));
+            rightMeta.appendChild(createEl('strong', { color: '#FFFFFF' }, `${options.summary.den.toFixed(3)} g/ml`));
+        }
+        header.appendChild(rightMeta);
+        card.appendChild(header);
+
+        const body = createEl('div', { padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: '10px' });
+
+        if (!options.isTotal) {
+            const s = options.summary;
+            const summaryGrid = document.createElement('div');
+            summaryGrid.className = 'qc-summary-grid';
+
+            // 1. Nominal
+            const c1 = document.createElement('div');
+            c1.className = 'qc-summary-cell';
+            c1.innerHTML = `
+                <span class="qc-summary-label">1. BERAT NOMINAL (g)</span>
+                <div class="qc-summary-formula">${s.vol} ml &times; ${s.den.toFixed(3)} g/ml</div>
+                <div class="qc-summary-val">${s.nominal.toFixed(1)} <span class="qc-unit">g</span></div>
+            `;
+            summaryGrid.appendChild(c1);
+
+            // 2. Legal Tolerance
+            const c2 = document.createElement('div');
+            c2.className = 'qc-summary-cell';
+            c2.innerHTML = `
+                <span class="qc-summary-label">2. LEGAL TOLERANCE (L)</span>
+                <div class="qc-summary-formula">${s.tolLabel}</div>
+                <div class="qc-summary-val">&plusmn; ${s.lG.toFixed(2)} <span class="qc-unit">g</span></div>
+            `;
+            summaryGrid.appendChild(c2);
+
+            // 3. Stat Error
+            const c3 = document.createElement('div');
+            c3.className = 'qc-summary-cell';
+            c3.innerHTML = `
+                <span class="qc-summary-label">3. STATISTICAL ERROR (S)</span>
+                <div class="qc-summary-formula">Standar Vol ${s.vol} ml</div>
+                <div class="qc-summary-val">+ ${s.sMl.toFixed(3)} <span class="qc-unit">ml</span></div>
+            `;
+            summaryGrid.appendChild(c3);
+
+            // 4. Link BOM
+            const c4 = document.createElement('div');
+            c4.className = 'qc-summary-cell qc-summary-cell-bom';
+            c4.innerHTML = `
+                <span class="qc-summary-label text-primary">4. TARGET LINK BOM (g)</span>
+                <div class="qc-summary-formula">(${s.vol} + ${s.sMl.toFixed(3)}) &times; ${s.den.toFixed(3)}</div>
+                <div class="qc-summary-val text-primary">${s.linkBom.toFixed(1)} <span class="qc-unit">g</span></div>
+            `;
+            summaryGrid.appendChild(c4);
+
+            body.appendChild(summaryGrid);
+        }
+
+        const zoneBlock = document.createElement('div');
+        const zoneHeader = createEl('div', {
+            fontSize: '10.5px',
+            fontWeight: '700',
+            color: '#334155',
+            marginBottom: '4px',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center'
+        });
+        zoneHeader.appendChild(createEl('span', null, options.isTotal ? 'Hasil Akumulasi 5 Zona Toleransi:' : '5 Batas Zona Toleransi Mesin Timbangan:'));
+        zoneHeader.appendChild(createEl('span', { fontSize: '9.5px', fontWeight: '400', color: '#64748B' }, options.isTotal ? 'Phase 1 + Phase 2' : 'Standar: Nominal &plusmn; Fraksi L'));
+
+        zoneBlock.appendChild(zoneHeader);
+        zoneBlock.appendChild(buildZoneTable(options.zones));
+        body.appendChild(zoneBlock);
+
+        card.appendChild(body);
+        return card;
+    }
+
+    function matchesVolumeRange(rowEl, vol) {
+        if (!(vol > 0)) return false;
+        const min = parseFloat(rowEl.dataset.min || '0');
+        const minInc = rowEl.dataset.minInc === 'true';
+        const hasMax = rowEl.dataset.max !== '';
+        const max = hasMax ? parseFloat(rowEl.dataset.max) : Infinity;
+        const maxInc = rowEl.dataset.maxInc === 'true';
+
+        const okMin = minInc ? vol >= min : vol > min;
+        const okMax = !hasMax ? true : (maxInc ? vol <= max : vol < max);
+        return okMin && okMax;
+    }
+
+    function highlightReferenceTables(activeVol) {
+        const modal = document.getElementById('modalRincianDetail');
+        if (!modal) return;
+
+        modal.querySelectorAll('.qc-active-vol-badge').forEach(badge => {
+            if (activeVol > 0) {
+                badge.textContent = `Kategori Aktif: ${activeVol} ml`;
+                badge.classList.remove('d-none');
+            } else {
+                badge.classList.add('d-none');
+            }
+        });
+
+        ['qcLegalToleranceTable', 'qcStatErrorTable'].forEach(tableId => {
+            const table = document.getElementById(tableId);
+            if (!table) return;
+            table.querySelectorAll('tbody tr').forEach(row => {
+                const isMatch = matchesVolumeRange(row, activeVol);
+                row.classList.toggle('qc-row-active', isMatch);
+                const pill = row.querySelector('.qc-row-active-pill');
+                if (pill) {
+                    if (isMatch) {
+                        pill.textContent = `Aktif (${activeVol} ml)`;
+                        pill.classList.remove('d-none');
+                    } else {
+                        pill.classList.add('d-none');
+                    }
+                }
+            });
+        });
+    }
+
+    function syncDuoReferenceBars() {
+        const modal = document.getElementById('modalRincianDetail');
+        if (!modal || !currentModalState) return;
+
+        const st = currentModalState;
+        modal.querySelectorAll('.qc-duo-ref-bar').forEach(bar => {
+            if (!st.isDuo) {
+                bar.classList.add('d-none');
+                bar.classList.remove('d-flex');
+                return;
+            }
+            bar.classList.remove('d-none');
+            bar.classList.add('d-flex');
+
+            bar.querySelectorAll('.qc-duo-btn').forEach(btn => {
+                const target = btn.dataset.duoTarget;
+                btn.classList.toggle('active', target === activeDuoTarget);
+                if (target === 'p1') btn.textContent = `Phase 1 (${st.volP1Ref} ml)`;
+                else if (target === 'p2') btn.textContent = `Phase 2 (${st.volP2Ref} ml)`;
+                else btn.textContent = `Total (${st.volTotalRef} ml)`;
+            });
+        });
+
+        const activeVol = st.isDuo
+            ? (activeDuoTarget === 'p1' ? st.volP1Ref : activeDuoTarget === 'p2' ? st.volP2Ref : st.volTotalRef)
+            : st.volSingleRef;
+        highlightReferenceTables(activeVol);
+    }
+
+    document.addEventListener('click', function (e) {
+        const btn = e.target.closest('#modalRincianDetail .qc-duo-btn');
+        if (!btn) return;
+        activeDuoTarget = btn.dataset.duoTarget || 'p1';
+        syncDuoReferenceBars();
+    });
+
+    window.openQcDetailModal = function (ctx) {
+        const filling = (ctx && ctx.qcFillingData) || {};
+        const result = (ctx && ctx.qcResult) || null;
+        const productName = (ctx && ctx.productName ? String(ctx.productName).trim() : '');
+        const imCode = (ctx && ctx.imCode ? String(ctx.imCode).trim() : '');
+        const templateType = getProp(result, ['type', 'Type']) || (ctx && ctx.templateType) || getProp(filling, ['templateIm', 'TemplateIm']) || 'Normal';
+        const isDuo = templateType === 'Duo' || Boolean(getProp(result, ['phase1', 'Phase1']));
+
+        const docTitleEl = document.getElementById('qcCalcDocTitle');
+        const templateBadgeEl = document.getElementById('qcCalcTemplateBadge');
+        if (docTitleEl) {
+            const baseTitle = productName || 'Instruksi Mutu Digital';
+            const showCode = imCode && imCode.toLowerCase() !== productName.toLowerCase();
+            docTitleEl.textContent = showCode ? `${baseTitle} (${imCode})` : baseTitle;
+        }
+        if (templateBadgeEl) {
+            templateBadgeEl.textContent = templateType;
+        }
+
+        const cardsHost = document.getElementById('qcCalcCardsHost');
+        if (cardsHost) {
+            cardsHost.replaceChildren();
+
+            if (isDuo) {
+                const rawV1 = toNum(getProp(filling, ['volPhase1', 'VolPhase1', 'vol_phase1']) ?? getProp(result, ['volPhase1', 'VolPhase1']), 0);
+                const rawD1 = toNum(getProp(filling, ['denPhase1', 'DenPhase1', 'density_phase1']) ?? getProp(result, ['denPhase1', 'DenPhase1']), 0);
+                const rawV2 = toNum(getProp(filling, ['volPhase2', 'VolPhase2', 'vol_phase2']) ?? getProp(result, ['volPhase2', 'VolPhase2']), 0);
+                const rawD2 = toNum(getProp(filling, ['denPhase2', 'DenPhase2', 'density_phase2']) ?? getProp(result, ['denPhase2', 'DenPhase2']), 0);
+
+                const v1 = rawV1 > 0 ? rawV1 : 75;
+                const d1 = rawD1 > 0 ? rawD1 : 1.03;
+                const v2 = rawV2 > 0 ? rawV2 : 75;
+                const d2 = rawD2 > 0 ? rawD2 : 0.999;
+
+                const rawP1 = getProp(result, ['phase1', 'Phase1']);
+                const rawP2 = getProp(result, ['phase2', 'Phase2']);
+                const rawTot = getProp(result, ['total', 'Total']);
+
+                const s1 = computePhaseSummary(v1, d1, getProp(rawP1, ['limitsGram', 'LimitsGram']));
+                const s2 = computePhaseSummary(v2, d2, getProp(rawP2, ['limitsGram', 'LimitsGram']));
+                const totLimitsObj = getProp(rawTot, ['limitsGram', 'LimitsGram']);
+                const sTot = {
+                    stopMin: toNum(getProp(totLimitsObj, ['stopMin', 'StopMin']), s1.stopMin + s2.stopMin),
+                    adjMin: toNum(getProp(totLimitsObj, ['adjMin', 'AdjMin']), s1.adjMin + s2.adjMin),
+                    nominal: toNum(getProp(totLimitsObj, ['nominal', 'Nominal']), s1.nominal + s2.nominal),
+                    linkBom: toNum(getProp(totLimitsObj, ['linkBom', 'LinkBom']), s1.linkBom + s2.linkBom),
+                    runMax: toNum(getProp(totLimitsObj, ['runMax', 'RunMax']), s1.runMax + s2.runMax),
+                    adjMax: toNum(getProp(totLimitsObj, ['adjMax', 'AdjMax']), s1.adjMax + s2.adjMax),
+                    stopMax: toNum(getProp(totLimitsObj, ['stopMax', 'StopMax']), s1.stopMax + s2.stopMax)
+                };
+
+                cardsHost.appendChild(buildPhaseCard({
+                    badgeText: 'PHASE 1',
+                    title: productName ? `${productName} (PHASE 1)` : 'PHASE 1 (UTAMA)',
+                    summary: s1,
+                    zones: buildZonesFromLimits(s1)
+                }));
+                cardsHost.appendChild(buildPhaseCard({
+                    badgeText: 'PHASE 2',
+                    title: productName ? `${productName} (PHASE 2)` : 'PHASE 2 (KEDUA)',
+                    summary: s2,
+                    zones: buildZonesFromLimits(s2)
+                }));
+                cardsHost.appendChild(buildPhaseCard({
+                    isTotal: true,
+                    badgeText: 'TOTAL',
+                    title: 'BERAT TOTAL (PHASE 1 + PHASE 2)',
+                    rightNote: 'Penjumlahan toleransi antar phase',
+                    zones: buildZonesFromLimits(sTot, s1, s2)
+                }));
+
+                const volP1Ref = rawV1 > 0 ? rawV1 : v1;
+                const volP2Ref = rawV2 > 0 ? rawV2 : v2;
+                const volTotalRef = (rawV1 > 0 || rawV2 > 0) ? (rawV1 + rawV2) : (v1 + v2);
+                currentModalState = { isDuo: true, volP1Ref, volP2Ref, volTotalRef, volSingleRef: volTotalRef };
+            } else {
+                const rawVSingle = toNum(getProp(filling, ['volumeFg', 'VolumeFg', 'volume', 'Volume', 'vol_fg']) ?? getProp(result, ['volume', 'Volume', 'volumeFg']), 0);
+                const rawDSample = toNum(getProp(filling, ['density', 'Density', 'densitas', 'Densitas']) ?? getProp(result, ['density', 'Density']), 0);
+                const vSingle = rawVSingle > 0 ? rawVSingle : 100;
+                const dSample = rawDSample > 0 ? rawDSample : 1.0;
+
+                const sSingle = computePhaseSummary(vSingle, dSample, getProp(result, ['limitsGram', 'LimitsGram']));
+                cardsHost.appendChild(buildPhaseCard({
+                    title: 'PERHITUNGAN BERAT NORMAL',
+                    summary: sSingle,
+                    zones: buildZonesFromLimits(sSingle)
+                }));
+
+                currentModalState = { isDuo: false, volSingleRef: rawVSingle > 0 ? rawVSingle : vSingle };
+            }
+        }
+
+        activeDuoTarget = 'p1';
+        syncDuoReferenceBars();
+
+        const firstTabBtn = document.getElementById('qcTabCurrentBtn');
+        if (firstTabBtn && window.bootstrap && bootstrap.Tab) {
+            bootstrap.Tab.getOrCreateInstance(firstTabBtn).show();
+        }
+        const modalEl = document.getElementById('modalRincianDetail');
+        if (modalEl && window.bootstrap && bootstrap.Modal) {
+            bootstrap.Modal.getOrCreateInstance(modalEl).show();
+        }
+    };
+})();
+</script>

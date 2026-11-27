@@ -112,6 +112,11 @@ namespace UPMS.Web.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(MasterData model, IFormFile? imageFile, decimal? ltMonths, string? search, string? upAreaFilter, string? categoryFilter, string? frequencyFilter, string? lineFilter, string? stockStatusFilter, int page = 1)
         {
+            if (!await UPMS.Web.Helpers.RbacHelper.HasPermissionAsync(_db, User.Identity?.Name, u => u.CanMasterData))
+            {
+                return Forbid();
+            }
+
             if (string.IsNullOrWhiteSpace(model.Id))
             {
                 ModelState.Remove("Id");
@@ -165,6 +170,11 @@ namespace UPMS.Web.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(MasterData model, string? originalId, IFormFile? imageFile, decimal? ltMonths, string? search, string? upAreaFilter, string? categoryFilter, string? frequencyFilter, string? lineFilter, string? stockStatusFilter, int page = 1)
         {
+            if (!await UPMS.Web.Helpers.RbacHelper.HasPermissionAsync(_db, User.Identity?.Name, u => u.CanMasterData))
+            {
+                return Forbid();
+            }
+
             decimal ltEdit = ltMonths ?? (model.LtPerMonth.HasValue ? (decimal)model.LtPerMonth.Value : 0m);
             if (!model.SafetyStock.HasValue || model.SafetyStock.Value == 0)
             {
@@ -217,6 +227,11 @@ namespace UPMS.Web.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Delete(string id, string? search, string? upAreaFilter, string? categoryFilter, string? frequencyFilter, string? lineFilter, string? stockStatusFilter, int page = 1)
         {
+            if (!await UPMS.Web.Helpers.RbacHelper.HasPermissionAsync(_db, User.Identity?.Name, u => u.CanMasterData))
+            {
+                return Forbid();
+            }
+
             bool success = await _sparepartService.SoftDeleteAsync(id, User.Identity?.Name ?? "system");
             if (success)
             {

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 32" height="28" width="auto">
+  <style>
+    .brand-im-hd {
+      font-family: "Segoe UI Black", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-weight: 900;
+      font-size: 21px;
+      fill: #005A9E;
+      letter-spacing: 0.5px;
+    }
+    .brand-digital-hd {
+      font-family: "Segoe UI Black", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-weight: 900;
+      font-size: 21px;
+      fill: #8DBAE2;
+      letter-spacing: 0.5px;
+    }
+  </style>
+  <text x="0" y="23" class="brand-im-hd">INTRUKSI MUTU</text>
+  <text x="190" y="23" class="brand-digital-hd">DIGITAL</text>
+</svg>

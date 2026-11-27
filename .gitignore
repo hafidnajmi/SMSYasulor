@@ -14,6 +14,9 @@ obj/
 *.rar
 *.xlsm
 *.xlsx
+!documentation/testing/*.xlsx
+documentation/testing/backups/
+documentation/testing/__pycache__/
 *.csv
 
 # Security & Agent Folders

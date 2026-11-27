@@ -1,0 +1,92 @@
+@* Reusable centered alert modal shared across IM division pages (matches UP notification style) *@
+<div class="modal fade" id="modalAlert" tabindex="-1" aria-labelledby="modalAlertTitle" aria-hidden="true" style="z-index: 1065; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 400px;">
+        <div class="modal-content shadow border-0" style="border-radius: 0;">
+            <div class="modal-header py-2.5 px-4 bg-light border-bottom">
+                <h5 class="modal-title fw-bold text-dark" id="modalAlertTitle" style="font-size: 13.5px;">Peringatan</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup" style="font-size: 11px;"></button>
+            </div>
+            <div class="modal-body p-4 text-center">
+                <i class="bi bi-exclamation-circle text-warning fs-1 d-block mb-2" id="modalAlertIcon" aria-hidden="true"></i>
+                <p id="modalAlertMessage" class="fw-semibold text-dark mb-0" style="font-size: 12.5px;"></p>
+            </div>
+            <div class="modal-footer py-2 px-4 bg-light border-top text-center justify-content-center">
+                <button type="button" class="btn btn-sm btn-primary px-4" style="border-radius: 0; font-size: 12px; background-color: #0078D4;" data-bs-dismiss="modal">OK</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@* Reusable centered confirmation modal (matches Foto 3 centered modal style) *@
+<div class="modal fade" id="modalConfirmAction" tabindex="-1" aria-labelledby="modalConfirmActionTitle" aria-hidden="true" style="z-index: 1066; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 400px;">
+        <div class="modal-content shadow border-0" style="border-radius: 0;">
+            <div class="modal-header py-2.5 px-4 bg-light border-bottom">
+                <h5 class="modal-title fw-bold text-dark" id="modalConfirmActionTitle" style="font-size: 13.5px;">Konfirmasi</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup" style="font-size: 11px;"></button>
+            </div>
+            <div class="modal-body p-4 text-center">
+                <i class="bi bi-question-circle text-primary fs-1 d-block mb-2" id="modalConfirmActionIcon" aria-hidden="true"></i>
+                <p id="modalConfirmActionMessage" class="fw-semibold text-dark mb-0" style="font-size: 12.5px;"></p>
+            </div>
+            <div class="modal-footer py-2 px-4 bg-light border-top d-flex justify-content-center" style="gap: 12px;">
+                <button type="button" class="btn btn-sm btn-light border px-4" style="border-radius: 0; font-size: 12px;" data-bs-dismiss="modal">Batal</button>
+                <button type="button" id="btnConfirmActionOk" class="btn btn-sm btn-primary px-4" style="border-radius: 0; font-size: 12px; background-color: #0078D4;">OK</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function showAlert(title, message, isSuccess = false) {
+        const titleEl = document.getElementById('modalAlertTitle');
+        const msgEl = document.getElementById('modalAlertMessage');
+        const iconEl = document.getElementById('modalAlertIcon');
+        const modalEl = document.getElementById('modalAlert');
+        if (titleEl) titleEl.innerText = title || 'Informasi';
+        if (msgEl) msgEl.innerText = message || '';
+        if (iconEl) {
+            iconEl.className = isSuccess
+                ? 'bi bi-check-circle text-success fs-1 d-block mb-2'
+                : 'bi bi-exclamation-circle text-warning fs-1 d-block mb-2';
+        }
+        if (modalEl && typeof bootstrap !== 'undefined') {
+            bootstrap.Modal.getOrCreateInstance(modalEl).show();
+        }
+    }
+
+    let onConfirmActionCallback = null;
+
+    function showConfirmModal(title, message, onConfirm, okText = 'OK') {
+        const titleEl = document.getElementById('modalConfirmActionTitle');
+        const msgEl = document.getElementById('modalConfirmActionMessage');
+        const btnOk = document.getElementById('btnConfirmActionOk');
+        const modalEl = document.getElementById('modalConfirmAction');
+        if (titleEl) titleEl.innerText = title || 'Konfirmasi';
+        if (msgEl) msgEl.innerText = message || '';
+        if (btnOk) btnOk.innerText = okText || 'OK';
+        onConfirmActionCallback = onConfirm;
+
+        if (modalEl && typeof bootstrap !== 'undefined') {
+            bootstrap.Modal.getOrCreateInstance(modalEl).show();
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        const btnOk = document.getElementById('btnConfirmActionOk');
+        if (btnOk) {
+            btnOk.addEventListener('click', function () {
+                const modalEl = document.getElementById('modalConfirmAction');
+                if (modalEl && typeof bootstrap !== 'undefined') {
+                    bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+                }
+                if (typeof onConfirmActionCallback === 'function') {
+                    const cb = onConfirmActionCallback;
+                    onConfirmActionCallback = null;
+                    cb();
+                }
+            });
+        }
+    });
+</script>
+

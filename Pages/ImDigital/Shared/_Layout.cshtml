@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - INSTRUKSI MUTU DIGITAL</title>
+    <link rel="icon" type="image/png" href="/images/IM Digital Logo.png?v=3" />
+    
+    <!-- Bootstrap 5 CSS (Local) -->
+    <link rel="stylesheet" href="/im-digital/css/bootstrap.min.css" />
+    <!-- Bootstrap Icons (Local) -->
+    <link rel="stylesheet" href="/im-digital/css/bootstrap-icons.min.css" />
+    <!-- Global Uniform Styling -->
+    <link rel="stylesheet" href="/im-digital/css/site.css" />
+</head>
+<body>
+    @RenderBody()
+
+    <!-- Bootstrap 5 JS Bundle -->
+    <script src="/im-digital/js/bootstrap.bundle.min.js"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>
+

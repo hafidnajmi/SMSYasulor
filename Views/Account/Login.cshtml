@@ -229,6 +229,42 @@
                 display: none;
             }
         }
+    
+        .login-back-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            color: #005A9E;
+            text-decoration: none;
+            font-size: 13px;
+            font-weight: 400 !important;
+            background: transparent !important;
+            border: none !important;
+            box-shadow: none !important;
+            padding: 0;
+            transition: color 0.15s ease-in-out;
+        }
+
+        .login-back-link:hover {
+            color: #003A66;
+            text-decoration: underline;
+        }
+
+        .login-back-link:focus,
+        .login-back-link:active {
+            color: #002D50;
+            outline: none;
+            box-shadow: none;
+        }
+
+        .login-back-link i {
+            font-size: 13px;
+            transition: transform 0.15s ease-in-out;
+        }
+
+        .login-back-link:hover i {
+            transform: translateX(-3px);
+        }
     </style>
 </head>
 <body>
@@ -245,6 +281,14 @@
     <!-- Center Login Form Card -->
     <div class="login-wrapper">
         <div class="login-card">
+            <!-- Back to Main Portal Link -->
+            <div class="mb-3 text-start">
+                <a href="/" class="login-back-link" title="Kembali ke menu utama pemilihan sistem (SMS / IM Digital)">
+                    <i class="bi bi-arrow-left"></i>
+                    <span>Kembali ke Menu Utama</span>
+                </a>
+            </div>
+
             <!-- Logo Header Section -->
             <div class="text-center mb-4">
                 <img src="https://raw.githubusercontent.com/hafidnajmi/SMSYasulor/main/wwwroot/lib/app_icon.png" alt="SMS Logo" style="max-height: 140px; width: auto; object-fit: contain; margin-bottom: 6px;" />

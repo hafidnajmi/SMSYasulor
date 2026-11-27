@@ -1,0 +1,591 @@
+@page "/im-digital/dashboard/spec-code-pdf"
+@model PPI.IM.WebApi.Pages.SpecCode.PdfListModel
+@{
+    Layout = "~/Pages/ImDigital/Shared/_DashboardLayout.cshtml";
+    ViewData["Title"] = "Daftar Spec Code & Dokumen PDF";
+    ViewData["ActiveMenu"] = "SPEC CODE & PDF";
+}
+@Html.AntiForgeryToken()
+
+<style>
+    /* Styling harmonis dengan UP & Launch CO */
+    body, button, input, select, textarea, table {
+        font-family: var(--im-font-family, 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif) !important;
+    }
+
+    .banner-spec-pdf {
+        background-color: #0078D4;
+        color: #FFFFFF;
+        padding: 12px 18px;
+        border-radius: 0 !important;
+        margin-bottom: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+
+    .im-table th {
+        background-color: #FAF9F8;
+        color: #605E5C;
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+        border-bottom: 1px solid #EDEBE9;
+        padding: 8px 10px;
+        vertical-align: middle;
+    }
+
+    .im-table td {
+        font-size: 12.5px;
+        color: #323130;
+        padding: 8px 10px;
+        vertical-align: middle;
+        border-bottom: 1px solid #EDEBE9;
+    }
+
+    .im-table tr:hover td {
+        background-color: #F8FAFC;
+    }
+
+    .fg-badge-pill {
+        display: inline-flex;
+        align-items: center;
+        background-color: #F8FAFC;
+        color: #1E293B;
+        border: 1px solid #CBD5E1;
+        padding: 1px 7px;
+        font-size: 11px;
+        font-family: var(--im-font-family, 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif) !important;
+        margin: 2px 2px;
+        border-radius: 0 !important;
+        font-weight: 600;
+        line-height: 1.4;
+        vertical-align: middle;
+    }
+</style>
+
+<div class="d-flex flex-column h-100 w-100" style="background-color: #F8FAFC;">
+    <div class="p-3 w-100">
+
+        <!-- 1. Header Banner Spec Code & PDF (Persis Foto ke-3 / UP) -->
+        <div class="banner-spec-pdf shadow-sm rounded-0">
+            <div>
+                <div class="banner-title d-flex align-items-center">
+                    <i class="bi bi-file-earmark-pdf-fill me-2"></i>
+                    <span>DAFTAR SPEC CODE &amp; DOKUMEN PDF</span>
+                </div>
+                <p class="banner-desc">
+                    Katalog dokumen PDF spesifikasi teknis dan panduan paletisasi terpusat berbasis Spec Code dan Kode FG terdaftar.
+                </p>
+            </div>
+            <div>
+                <a href="/im-digital/dashboard/spec-code" class="btn btn-sm btn-outline-light rounded-0 d-flex align-items-center px-3 py-1 fw-semibold" style="font-size: 12px;">
+                    <i class="bi bi-sliders me-1"></i> Kelola Master Spec Code
+                </a>
+            </div>
+        </div>
+
+        <!-- 2. Card Container (Search Box & Tabel Katalog PDF) -->
+        <div class="bg-white border rounded-0 p-3 shadow-sm mb-3">
+            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 border-bottom pb-2 mb-3">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="text-secondary small fw-semibold" id="tableSummaryCount">
+                        Menampilkan @Model.SpecMasters.Count master Spec Code
+                    </span>
+                </div>
+
+                <!-- Instant Search Box di Kanan (Serasi dengan UP) -->
+                <div class="d-flex align-items-center gap-2">
+                    <div class="search-box-container" style="width: 420px; max-width: 100%;">
+                        <i class="bi bi-search search-box-icon"></i>
+                        <input type="text"
+                               class="search-box-input"
+                               id="specPdfSearchInput"
+                               autocomplete="off"
+                               autocorrect="off"
+                               autocapitalize="off"
+                               spellcheck="false"
+                               placeholder="Cari berdasarkan Spec Code, Nama Spec, Kode FG, atau nama file PDF..."
+                               oninput="onSearchSpecPdfTable()" />
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-0 d-flex align-items-center" onclick="window.location.reload();" title="Muat Ulang Data">
+                        <i class="bi bi-arrow-clockwise me-1"></i> Refresh
+                    </button>
+                </div>
+            </div>
+
+            <!-- Tabel Katalog PDF -->
+            <div class="table-responsive" style="max-height: calc(100vh - 250px); overflow-y: auto;">
+                <table class="im-table table-hover mb-0" id="tableSpecPdf">
+                    <thead>
+                        <tr>
+                            <th class="text-center" style="width: 50px;">NO</th>
+                            <th style="width: 130px;">SPEC CODE</th>
+                            <th>DAFTAR KODE FG TERDAFTAR</th>
+                            <th style="width: 260px;">PALLET PDF</th>
+                            <th style="width: 260px;">FG SPEC PDF</th>
+                            <th class="text-center" style="width: 130px;">STATUS</th>
+                        </tr>
+                    </thead>
+                    <tbody id="specPdfTableBody">
+                        @if (!Model.SpecMasters.Any())
+                        {
+                            <tr id="emptyPdfRow">
+                                <td colspan="6" class="text-center py-5 text-muted">
+                                    <i class="bi bi-inbox fs-2 d-block mb-2"></i>
+                                    Belum ada data Spec Code &amp; Dokumen PDF.
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            int no = 1;
+                            foreach (var s in Model.SpecMasters)
+                            {
+                                var searchContent = $"{s.SpecCode} {s.SpecName} {s.FgCodes} {s.PalletPdfName} {s.FgSpecPdfName}".ToLower();
+                                var fgList = s.FgList;
+                                var displayFgs = fgList.Take(5).ToList();
+                                var remainingCount = fgList.Count - displayFgs.Count;
+
+                                <tr class="spec-pdf-row"
+                                    data-id="@s.Id"
+                                    data-spec="@s.SpecCode"
+                                    data-search="@searchContent">
+                                    
+                                    <!-- 1. No -->
+                                    <td class="text-center text-secondary fw-semibold">
+                                        @no
+                                    </td>
+
+                                    <!-- 2. Spec Code (Badge Pill Biru) -->
+                                    <td>
+                                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1" style="font-size: 12px; font-weight: 700;">
+                                            @s.SpecCode
+                                        </span>
+                                        @if (!string.IsNullOrWhiteSpace(s.SpecName))
+                                        {
+                                            <div class="small text-muted text-truncate mt-1" style="max-width: 140px;" title="@s.SpecName">
+                                                @s.SpecName
+                                            </div>
+                                        }
+                                    </td>
+
+                                    <!-- 3. Daftar Kode FG Terdaftar -->
+                                    <td>
+                                        <div class="d-flex flex-wrap align-items-center">
+                                            @if (!fgList.Any())
+                                            {
+                                                <span class="text-muted fst-italic small">Belum ada Kode FG terdaftar</span>
+                                            }
+                                            else
+                                            {
+                                                for (int i = 0; i < fgList.Count; i++)
+                                                {
+                                                    var fg = fgList[i];
+                                                    var isExtra = i >= 5;
+                                                    <span class="fg-badge-pill @(isExtra ? $"fg-extra-{s.Id} d-none" : "")">@fg</span>
+                                                }
+                                                @if (remainingCount > 0)
+                                                {
+                                                    <button type="button" 
+                                                            id="btnToggleFg_@s.Id"
+                                                            class="btn btn-sm btn-link p-0 ms-1 text-decoration-none text-primary fw-semibold"
+                                                            style="font-size: 11px; line-height: 1.4; vertical-align: middle;"
+                                                            onclick="toggleFgList(@s.Id, @remainingCount)"
+                                                            title="Tampilkan semua Kode FG di baris ini"
+                                                            data-expanded="false">
+                                                        +@remainingCount lainnya (Lihat Semua)
+                                                    </button>
+                                                }
+                                                <button type="button" 
+                                                        class="btn btn-sm btn-light border py-0 px-1 ms-2 text-secondary rounded-0"
+                                                        onclick="openAllFgModal('@s.SpecCode', '@s.SpecName', @s.Id)"
+                                                        style="font-size: 11px; line-height: 1.4; vertical-align: middle;"
+                                                        title="Buka Popup Rincian Kode FG">
+                                                    <i class="bi bi-box-arrow-up-right me-1"></i>Popup (@fgList.Count)
+                                                </button>
+                                            }
+                                        </div>
+                                    </td>
+
+                                    <!-- 4. Pallet PDF -->
+                                    <td>
+                                        @if (s.HasPalletPdf)
+                                        {
+                                            <div class="d-flex align-items-center justify-content-between gap-2">
+                                                <div class="d-flex align-items-center text-truncate" style="max-width: 150px;" title="@s.PalletPdfName">
+                                                    <i class="bi bi-file-earmark-pdf-fill text-danger me-1 flex-shrink-0"></i>
+                                                    <span class="small text-truncate">@s.PalletPdfName</span>
+                                                </div>
+                                                <div class="d-inline-flex gap-1 flex-shrink-0">
+                                                    <button type="button"
+                                                            class="btn btn-sm btn-primary rounded-0 py-0 px-2 d-flex align-items-center"
+                                                            style="height: 25px; font-size: 11px;"
+                                                            onclick="viewPdfModal('@s.SpecCode', 'Pallet PDF', '@s.PalletPdfName', @s.Id, 'pallet')"
+                                                            title="Lihat Pallet PDF">
+                                                        <i class="bi bi-eye me-1"></i>Lihat
+                                                    </button>
+                                                    <button type="button"
+                                                            class="btn btn-sm btn-outline-secondary rounded-0 py-0 px-2 d-flex align-items-center"
+                                                            style="height: 25px; font-size: 11px;"
+                                                            onclick="downloadPdfDirect(@s.Id, 'pallet', '@s.PalletPdfName')"
+                                                            title="Download Pallet PDF">
+                                                        <i class="bi bi-download"></i>
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted small fst-italic">Belum ada Pallet PDF</span>
+                                        }
+                                    </td>
+
+                                    <!-- 5. FG Spec PDF -->
+                                    <td>
+                                        @if (s.HasFgSpecPdf)
+                                        {
+                                            <div class="d-flex align-items-center justify-content-between gap-2">
+                                                <div class="d-flex align-items-center text-truncate" style="max-width: 150px;" title="@s.FgSpecPdfName">
+                                                    <i class="bi bi-file-earmark-pdf-fill text-danger me-1 flex-shrink-0"></i>
+                                                    <span class="small text-truncate">@s.FgSpecPdfName</span>
+                                                </div>
+                                                <div class="d-inline-flex gap-1 flex-shrink-0">
+                                                    <button type="button"
+                                                            class="btn btn-sm btn-success rounded-0 py-0 px-2 d-flex align-items-center"
+                                                            style="height: 25px; font-size: 11px; background-color: #0E705A; border-color: #0E705A;"
+                                                            onclick="viewPdfModal('@s.SpecCode', 'FG Spec PDF', '@s.FgSpecPdfName', @s.Id, 'fgSpec')"
+                                                            title="Lihat FG Spec PDF">
+                                                        <i class="bi bi-eye me-1"></i>Lihat
+                                                    </button>
+                                                    <button type="button"
+                                                            class="btn btn-sm btn-outline-secondary rounded-0 py-0 px-2 d-flex align-items-center"
+                                                            style="height: 25px; font-size: 11px;"
+                                                            onclick="downloadPdfDirect(@s.Id, 'fgSpec', '@s.FgSpecPdfName')"
+                                                            title="Download FG Spec PDF">
+                                                        <i class="bi bi-download"></i>
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted small fst-italic">Belum ada FG Spec PDF</span>
+                                        }
+                                    </td>
+
+                                    <!-- 6. Status PDF -->
+                                    <td class="text-center">
+                                        @if (s.PdfCount == 2)
+                                        {
+                                            <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1" style="font-size: 11px; font-weight: 600;">
+                                                <i class="bi bi-check-circle-fill me-1"></i>2 PDF Lengkap
+                                            </span>
+                                        }
+                                        else if (s.PdfCount == 1)
+                                        {
+                                            <span class="badge bg-warning-subtle text-warning border border-warning-subtle px-2 py-1" style="font-size: 11px; font-weight: 600;">
+                                                <i class="bi bi-exclamation-circle-fill me-1"></i>1 PDF Terisi
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-light text-secondary border px-2 py-1" style="font-size: 11px; font-weight: 500;">
+                                                <i class="bi bi-dash-circle me-1"></i>Belum Ada PDF
+                                            </span>
+                                        }
+                                    </td>
+
+                                </tr>
+                                no++;
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Footer Ringkasan (Serasi dengan UP) -->
+            <div class="d-flex align-items-center justify-content-between pt-3 mt-2 border-top text-muted small" style="font-size: 11.5px;">
+                <span id="footerCount">Total Master: @Model.SpecMasters.Count Spec Code</span>
+                <span class="fw-semibold">IM DIGITAL Versi 1.8</span>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<!-- =================================================================== -->
+<!-- MODAL: INTERACTIVE PDF VIEWER MODAL                                 -->
+<!-- =================================================================== -->
+<div class="modal fade" id="modalPdfViewer" tabindex="-1" aria-labelledby="modalPdfViewerTitle" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered" style="max-width: 90vw;">
+        <div class="modal-content rounded-0 border-0 shadow" style="height: 90vh;">
+            
+            <!-- Viewer Header -->
+            <div class="modal-header bg-dark text-white rounded-0 py-2 px-3 d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center text-truncate me-3">
+                    <i class="bi bi-file-earmark-pdf-fill text-danger fs-5 me-2"></i>
+                    <div>
+                        <h6 class="modal-title mb-0 fw-bold small text-truncate" id="modalPdfViewerTitle">
+                            Viewer Dokumen PDF
+                        </h6>
+                        <span class="text-white-50" id="modalPdfViewerSubtitle" style="font-size: 11px;"></span>
+                    </div>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <button type="button" class="btn btn-sm btn-outline-light rounded-0 d-flex align-items-center" id="btnDownloadFromViewer" onclick="downloadActivePdf()">
+                        <i class="bi bi-download me-1"></i> Download
+                    </button>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+            </div>
+
+            <!-- Viewer Body (PDF iframe) -->
+            <div class="modal-body p-0 position-relative bg-secondary bg-opacity-10 d-flex align-items-center justify-content-center" style="height: calc(90vh - 55px);">
+                <div id="pdfLoadingSpinner" class="text-center py-5">
+                    <div class="spinner-border text-primary" role="status"></div>
+                    <div class="small text-muted mt-2">Memuat dokumen PDF...</div>
+                </div>
+                <iframe id="pdfViewerFrame"
+                        src=""
+                        style="width: 100%; height: 100%; border: none; display: none;"
+                        title="PDF Document Viewer">
+                </iframe>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<!-- =================================================================== -->
+<!-- MODAL: POPUP DETAIL DAFTAR KODE FG TERDAFTAR                        -->
+<!-- =================================================================== -->
+<div class="modal fade" id="modalAllFgList" tabindex="-1" aria-labelledby="modalAllFgTitle" aria-hidden="true">
+    <div class="modal-dialog modal-md modal-dialog-centered">
+        <div class="modal-content rounded-0 border-0 shadow">
+            <div class="modal-header bg-primary text-white rounded-0 py-2 px-3">
+                <h6 class="modal-title d-flex align-items-center mb-0 fw-bold" id="modalAllFgTitle">
+                    <i class="bi bi-tags-fill me-2"></i>
+                    <span>Daftar Kode FG Terdaftar</span>
+                </h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-3">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <div>
+                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle fw-bold" id="fgModalSpecBadge" style="font-size: 12px;"></span>
+                        <span class="small text-muted ms-1" id="fgModalSpecName"></span>
+                    </div>
+                    <span class="badge bg-secondary" id="fgModalTotalCount">0 Kode FG</span>
+                </div>
+
+                <div class="search-box-container w-100 mb-2">
+                    <i class="bi bi-search search-box-icon"></i>
+                    <input type="text"
+                           class="search-box-input"
+                           id="fgModalSearchInput"
+                           placeholder="Filter kode FG di list..."
+                           oninput="onSearchFgModalList()" />
+                </div>
+
+                <div class="border p-2 bg-light rounded-0" style="max-height: 280px; overflow-y: auto;" id="fgModalPillList">
+                    <!-- Pills injected via JS -->
+                </div>
+            </div>
+            <div class="modal-footer bg-light py-2 px-3 d-flex justify-content-between">
+                <button type="button" class="btn btn-sm btn-outline-primary rounded-0 d-flex align-items-center" onclick="copyAllFgModalCodes()">
+                    <i class="bi bi-clipboard me-1" id="btnCopyIcon"></i> <span id="btnCopyText">Copy Semua Kode FG</span>
+                </button>
+                <button type="button" class="btn btn-sm btn-secondary rounded-0 px-3" data-bs-dismiss="modal">
+                    Tutup
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        let currentModalFgList = [];
+        let activeViewerData = null;
+
+        // Toggle expand/collapse FG codes in table row (Persis Foto 2 & 3)
+        function toggleFgList(specId, remainingCount) {
+            const extraBadges = document.querySelectorAll('.fg-extra-' + specId);
+            const btn = document.getElementById('btnToggleFg_' + specId);
+            if (!btn || extraBadges.length === 0) return;
+
+            const isExpanded = btn.getAttribute('data-expanded') === 'true';
+            if (isExpanded) {
+                extraBadges.forEach(el => el.classList.add('d-none'));
+                btn.textContent = `+${remainingCount} lainnya (Lihat Semua)`;
+                btn.title = 'Tampilkan semua Kode FG di baris ini';
+                btn.setAttribute('data-expanded', 'false');
+            } else {
+                extraBadges.forEach(el => el.classList.remove('d-none'));
+                btn.textContent = '▲ Sembunyikan';
+                btn.title = 'Sembunyikan sebagian';
+                btn.setAttribute('data-expanded', 'true');
+            }
+        }
+
+        // Live table search
+        function onSearchSpecPdfTable() {
+            const q = (document.getElementById('specPdfSearchInput').value || '').trim().toLowerCase();
+            const rows = document.querySelectorAll('.spec-pdf-row');
+            let visibleCount = 0;
+
+            rows.forEach(r => {
+                const searchStr = r.getAttribute('data-search') || '';
+                if (!q || searchStr.includes(q)) {
+                    r.style.display = '';
+                    visibleCount++;
+                } else {
+                    r.style.display = 'none';
+                }
+            });
+
+            const emptyRow = document.getElementById('emptyPdfRow');
+            if (emptyRow) {
+                emptyRow.style.display = visibleCount === 0 ? '' : 'none';
+            }
+            document.getElementById('tableSummaryCount').textContent = `Menampilkan ${visibleCount} master Spec Code`;
+            document.getElementById('footerCount').textContent = `Total Master: ${visibleCount} Spec Code`;
+        }
+
+        // PDF Viewer Modal
+        async function viewPdfModal(specCode, typeLabel, fileName, id, pdfField) {
+            document.getElementById('modalPdfViewerTitle').textContent = `${typeLabel}: ${fileName}`;
+            document.getElementById('modalPdfViewerSubtitle').textContent = `Spec Code: ${specCode}`;
+
+            const spinner = document.getElementById('pdfLoadingSpinner');
+            const frame = document.getElementById('pdfViewerFrame');
+
+            spinner.style.display = 'block';
+            frame.style.display = 'none';
+            frame.src = '';
+
+            const modal = new bootstrap.Modal(document.getElementById('modalPdfViewer'));
+            modal.show();
+
+            try {
+                const res = await fetch(`/api/speccode/${id}`);
+                if (!res.ok) throw new Error('Gagal mengambil data PDF');
+                const data = await res.json();
+
+                const dataUri = pdfField === 'pallet' ? data.palletPdfData : data.fgSpecPdfData;
+                if (!dataUri) {
+                    spinner.innerHTML = '<div class="text-danger small"><i class="bi bi-exclamation-triangle fs-3 d-block mb-1"></i> Data file PDF tidak ditemukan di server.</div>';
+                    return;
+                }
+
+                activeViewerData = {
+                    fileName: fileName || `${specCode}_${pdfField}.pdf`,
+                    dataUri: dataUri
+                };
+
+                frame.src = dataUri;
+                frame.onload = function() {
+                    spinner.style.display = 'none';
+                    frame.style.display = 'block';
+                };
+            } catch (err) {
+                spinner.innerHTML = `<div class="text-danger small"><i class="bi bi-exclamation-triangle fs-3 d-block mb-1"></i> Gagal memuat file PDF: ${err.message}</div>`;
+            }
+        }
+
+        function downloadActivePdf() {
+            if (!activeViewerData || !activeViewerData.dataUri) return;
+            triggerDownload(activeViewerData.dataUri, activeViewerData.fileName);
+        }
+
+        async function downloadPdfDirect(id, pdfField, fileName) {
+            try {
+                const res = await fetch(`/api/speccode/${id}`);
+                if (!res.ok) throw new Error('Gagal mengunduh');
+                const data = await res.json();
+                const dataUri = pdfField === 'pallet' ? data.palletPdfData : data.fgSpecPdfData;
+                if (!dataUri) {
+                    alert('Data file PDF tidak ditemukan');
+                    return;
+                }
+                triggerDownload(dataUri, fileName || `spec_${id}_${pdfField}.pdf`);
+            } catch (err) {
+                alert('Gagal mengunduh berkas: ' + err.message);
+            }
+        }
+
+        function triggerDownload(dataUri, fileName) {
+            const link = document.createElement('a');
+            link.href = dataUri;
+            link.download = fileName;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        // Popup all FG Codes
+        async function openAllFgModal(specCode, specName, id) {
+            document.getElementById('fgModalSpecBadge').textContent = specCode;
+            document.getElementById('fgModalSpecName').textContent = specName || '';
+            document.getElementById('fgModalSearchInput').value = '';
+
+            try {
+                const res = await fetch(`/api/speccode/${id}`);
+                if (!res.ok) return;
+                const data = await res.json();
+
+                const tokens = (data.fgCodes || '').split(/[,;]+/).map(s => s.trim().toUpperCase()).filter(Boolean);
+                currentModalFgList = Array.from(new Set(tokens));
+
+                renderModalFgPills(currentModalFgList);
+                document.getElementById('fgModalTotalCount').textContent = `${currentModalFgList.length} Kode FG`;
+
+                new bootstrap.Modal(document.getElementById('modalAllFgList')).show();
+            } catch (err) {
+                alert('Gagal memuat rincian FG');
+            }
+        }
+
+        function renderModalFgPills(list) {
+            const container = document.getElementById('fgModalPillList');
+            if (list.length === 0) {
+                container.innerHTML = '<span class="text-muted small fst-italic">Tidak ada Kode FG yang cocok.</span>';
+                return;
+            }
+            let html = '';
+            list.forEach(fg => {
+                html += `<span class="fg-badge-pill">${fg}</span>`;
+            });
+            container.innerHTML = html;
+        }
+
+        function onSearchFgModalList() {
+            const q = (document.getElementById('fgModalSearchInput').value || '').trim().toUpperCase();
+            if (!q) {
+                renderModalFgPills(currentModalFgList);
+                return;
+            }
+            const filtered = currentModalFgList.filter(x => x.includes(q));
+            renderModalFgPills(filtered);
+        }
+
+        function copyAllFgModalCodes() {
+            if (currentModalFgList.length === 0) return;
+            const text = currentModalFgList.join('\n');
+            navigator.clipboard.writeText(text).then(() => {
+                const icon = document.getElementById('btnCopyIcon');
+                const textSpan = document.getElementById('btnCopyText');
+                icon.className = 'bi bi-check-lg me-1 text-success';
+                textSpan.textContent = 'Berhasil Dicopy!';
+                setTimeout(() => {
+                    icon.className = 'bi bi-clipboard me-1';
+                    textSpan.textContent = 'Copy Semua Kode FG';
+                }, 2000);
+            });
+        }
+    </script>
+}

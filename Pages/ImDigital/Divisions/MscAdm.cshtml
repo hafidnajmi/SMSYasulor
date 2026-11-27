@@ -1,0 +1,956 @@
+@page "/im-digital/dashboard/divisions/MSC ADM"
+@model PPI.IM.WebApi.Pages.Divisions.MscAdmModel
+@{
+    Layout = "~/Pages/ImDigital/Shared/_DashboardLayout.cshtml";
+    ViewData["Title"] = "MSC ADM";
+    ViewData["ActiveMenu"] = "MSC ADM";
+    ViewData["PendingCounts"] = Model.PendingCounts;
+}
+
+<style>
+    @@media print {
+        #mscTableView,
+        #topActionBar,
+        #bottomDocFooterBar {
+            display: none !important;
+        }
+        #mscDetailView {
+            display: block !important;
+            overflow: visible !important;
+            height: auto !important;
+            width: 100% !important;
+        }
+        #mscCanvasWrapper {
+            overflow: visible !important;
+            padding: 0 !important;
+            background: #FFFFFF !important;
+        }
+        #im-print-area {
+            box-shadow: none !important;
+            margin: 0 auto !important;
+        }
+    }
+</style>
+
+@Html.AntiForgeryToken()
+
+<!-- ========================================================================= -->
+<!-- VIEW 1: DAFTAR DOKUMEN MSC ADM (SERASI DENGAN LAYOUT UP)                 -->
+<!-- ========================================================================= -->
+<div id="mscTableView" class="p-3 d-print-none">
+
+    <!-- Header Banner Emerald Teal MSC ADM (Serasi dengan Banner UP) -->
+    <div class="banner-msc-adm shadow-sm rounded-0">
+        <div>
+            <div class="banner-title d-flex align-items-center">
+                <i class="bi bi-building me-2" aria-hidden="true"></i>
+                <span>MSC ADM</span>
+            </div>
+            <p class="banner-desc">Pilih Instruksi Mutu yang ingin Anda isi atau lihat.</p>
+        </div>
+    </div>
+
+    <!-- Sharp Table Container Card (Identik dengan UP) -->
+    <div class="bg-white border shadow-sm p-3" style="border-radius: 0; border-color: #EDEBE9 !important;">
+
+        <!-- Status Tabs & Search Box -->
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2 border-bottom pb-2">
+            <ul class="nav nav-tabs-custom border-bottom-0">
+                <li class="nav-item">
+                    <button type="button" id="tabPending" class="nav-link active" onclick="switchTab('pending', 'Belum Diisi', this)">
+                        Belum Diisi <span class="tab-badge" id="badgePending">@Model.PendingCount</span>
+                    </button>
+                </li>
+                <li class="nav-item">
+                    <button type="button" id="tabCompleted" class="nav-link" onclick="switchTab('completed', 'Sudah Diisi', this)">
+                        Sudah Diisi <span class="tab-badge" id="badgeCompleted">@Model.CompletedCount</span>
+                    </button>
+                </li>
+                <li class="nav-item">
+                    <button type="button" id="tabAll" class="nav-link" onclick="switchTab('all', 'Semua', this)">
+                        Semua <span class="tab-badge" id="badgeAll">@Model.TotalCount</span>
+                    </button>
+                </li>
+            </ul>
+
+            <div class="search-box-container" style="width: 380px; max-width: 100%;">
+                <i class="bi bi-search search-box-icon" aria-hidden="true"></i>
+                <input type="text"
+                       id="searchInput"
+                       class="search-box-input"
+                       placeholder="Cari produk, kode FG, SF..."
+                       aria-label="Cari produk, kode FG, SF"
+                       oninput="filterDocs()" />
+            </div>
+        </div>
+
+        <!-- Tabel 8 Kolom Seragam -->
+        <div class="table-scroll-container">
+            <table class="table table-hover align-middle mb-0 im-table im-table-uniform">
+                @await Html.PartialAsync("Shared/_ImDocTableHead")
+                <tbody>
+                    @if (!Model.Documents.Any())
+                    {
+                        <tr id="emptyStateRow">
+                            <td colspan="8" class="text-center py-5 text-secondary">
+                                <i class="bi bi-inbox fs-3 d-block mb-2 opacity-50"></i>
+                                Tidak ada dokumen Instruksi Mutu yang ditemukan.
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        foreach (var doc in Model.Documents)
+                        {
+                            string searchString = $"{doc.ImCode} {doc.Description} {doc.KodeSf} {doc.NoFla}".ToLowerInvariant();
+                            string cat = doc.IsFilled ? "completed" : "pending";
+                            <tr class="msc-doc-row cursor-pointer"
+                                data-id="@doc.Id"
+                                data-category="@cat"
+                                data-search="@searchString"
+                                style="@(doc.IsFilled ? "display: none;" : "")"
+                                onclick="openDocument(@doc.Id, false)">
+
+                                <td class="fw-semibold text-dark" title="@doc.Description">
+                                    @doc.Description
+                                </td>
+                                <td class="text-secondary">@doc.ImCode</td>
+                                <td class="text-secondary">@doc.KodeSf</td>
+                                <td class="text-secondary" title="@doc.NoFla">@doc.NoFla</td>
+                                <td class="text-secondary">@doc.TglIssue</td>
+                                <td class="text-center status-cell">
+                                    @if (doc.IsFilled)
+                                    {
+                                        <span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size: 11px; padding: 3px 8px; font-weight: 600;">Filled</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-warning-subtle text-warning border border-warning-subtle" style="font-size: 11px; padding: 3px 8px; font-weight: 600;">Not Filled</span>
+                                    }
+                                </td>
+                                <td class="text-center" onclick="event.stopPropagation();">
+                                    <div class="d-inline-flex align-items-center justify-content-center" style="gap: 8px;">
+                                        <button type="button"
+                                                class="btn btn-sm btn-action-open btn-action-im"
+                                                onclick="openDocument(@doc.Id, false)"
+                                                title="Buka Lembar IM untuk pengisian data MSC ADM">
+                                            Open
+                                        </button>
+                                        <button type="button"
+                                                class="btn btn-sm btn-action-pdf btn-action-im"
+                                                onclick="openDocument(@doc.Id, true)"
+                                                title="Pratinjau &amp; Cetak PDF">
+                                            <i class="bi bi-file-earmark-pdf" style="font-size: 12px; line-height: 1;"></i>
+                                            <span>PDF</span>
+                                        </button>
+                                    </div>
+                                </td>
+                                <td onclick="event.stopPropagation();">
+                                    <div class="d-flex align-items-center" style="gap: 8px; width: 100%;">
+                                        <input type="text"
+                                               id="commentInput_@doc.Id"
+                                               class="form-control form-control-sm"
+                                               placeholder="Tambah komentar..."
+                                               value="@doc.Comment"
+                                               maxlength="1000"
+                                               style="height: 28px; border: 1px solid #8A8886; border-radius: 0; font-size: 11.5px; padding: 2px 8px; flex: 1; min-width: 130px;" />
+                                        <button type="button"
+                                                class="btn btn-primary-custom"
+                                                style="height: 28px; width: 56px; font-size: 11px; font-weight: 600; padding: 0; background-color: #0078D4; border: none; flex-shrink: 0;"
+                                                onclick="saveComment(@doc.Id, this)">
+                                            Save
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                        <tr id="emptyStateRow" style="@(Model.PendingCount > 0 ? "display: none;" : "")">
+                            <td colspan="8" class="text-center py-5 text-secondary">
+                                <i class="bi bi-inbox fs-3 d-block mb-2 opacity-50"></i>
+                                Tidak ada dokumen pada kategori ini.
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Footer Bar inside Card -->
+        <div class="d-flex justify-content-between align-items-center mt-3 pt-2 border-top text-secondary small" style="font-size: 11px;">
+            <span>Menampilkan <strong id="visibleCount">@Model.PendingCount</strong> dokumen di <span id="activeTabLabel">Belum Diisi</span></span>
+            <span>IM DIGITAL Versi 1.8</span>
+        </div>
+    </div>
+</div>
+
+<!-- ========================================================================= -->
+<!-- VIEW 2: LEMBAR KERJA IM DIGITAL (PENGISIAN MSC ADM)                       -->
+<!-- ========================================================================= -->
+<div id="mscDetailView" class="flex-column h-100 w-100" style="display: none;">
+
+    <!-- Top Action Toolbar (Serasi dengan UP) -->
+    <div id="topActionBar" class="px-4 py-2 border-bottom bg-white d-flex align-items-center justify-content-between flex-shrink-0 shadow-sm print-hidden w-100" style="border-color: #E2E8F0 !important;">
+        <div class="d-flex align-items-center gap-2">
+            <button type="button"
+                    id="btnMscBackToolbar"
+                    class="btn btn-sm btn-toolbar-back px-3 py-1"
+                    onclick="closeDocumentRequest()">
+                <i class="bi bi-arrow-left me-1"></i>Back
+            </button>
+            <button type="button"
+                    id="btnSaveMscData"
+                    class="btn btn-sm btn-toolbar-save px-3 py-1 d-inline-flex align-items-center shadow-sm"
+                    onclick="saveMscData()">
+                <i class="bi bi-save me-1"></i>Save &amp; Close
+            </button>
+            <span id="saveStatusIndicator" class="ms-2" style="font-size: 11.5px;"></span>
+        </div>
+        <div class="d-flex align-items-center gap-2 text-truncate" style="max-width: 600px; font-size: 12px; color: #64748B;">
+            <span id="matchedSpecBadge" class="badge rounded-0 fw-semibold px-2 py-1 d-none" style="background-color: #DBEAFE; color: #1E3A8A; border: 1px solid #93C5FD; font-size: 11px;"></span>
+            <span id="topDetailProductName" class="fw-semibold text-dark text-truncate" style="font-size: 13px;">-</span>
+            <span id="topDetailFgCode" class="badge rounded-1 fw-medium px-2 py-1 text-secondary" style="background-color: #E2E8F0; font-size: 11px;">-</span>
+        </div>
+    </div>
+
+    <!-- Scrollable Paper Container (A4 Landscape 1400x1020) -->
+    <div id="mscCanvasWrapper" class="flex-grow-1 overflow-auto p-4 custom-scrollbar" style="background-color: #F8FAFC;">
+        <!-- Multi-FLA UP Prerequisite Banner -->
+        <div id="mscMultiFlaWarning" class="d-none print-hidden mx-auto mb-3 p-2 border bg-warning-subtle text-warning-emphasis fw-medium" style="width: 1400px; font-size: 12.5px; border-radius: 0;">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i>
+            <strong>Perhatian:</strong> Dokumen ini memiliki lebih dari 1 No. FLA (<span id="mscMultiFlaCount">0</span> FLA). <strong>Divisi UP harus mengisi data terlebih dahulu</strong> sebelum divisi MSC ADM dapat melakukan pengisian data.
+        </div>
+
+        <div id="im-print-area" class="bg-white mx-auto shadow-sm" style="width: 1400px; max-width: 1400px; height: 1020px; display: flex; flex-direction: column; flex-shrink: 0; border: 1px solid #000000; padding: 30px; box-shadow: 0 10px 30px rgba(0,0,0,0.15); box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; font-size: 12px; color: #000000;">
+
+            <div class="border border-dark im-sheet-frame d-flex flex-column position-relative" style="flex: 1 1 0%; min-height: 0;">
+
+                <!-- Header Grid Row 1 (10 Kolom) -->
+                <div class="grid-cols-10 text-center fw-bold position-relative" style="font-size: 11px; z-index: 20;">
+                    <div class="p-1 bg-white d-flex align-items-center justify-content-center border-end border-dark" style="grid-column: span 2;">
+                        PT YASULOR INDONESIA
+                    </div>
+                    <div class="border-end border-dark d-flex flex-column align-items-center justify-content-center position-relative" style="grid-column: span 6; background-color: #CCECFF; min-height: 22px;">
+                        <div class="fw-bold">INSTRUKSI MUTU</div>
+                        <div id="hdrKategoriBadge" class="position-absolute start-50 translate-middle-x text-white fw-bold align-items-center justify-content-center shadow-sm" style="background-color: #444444; bottom: -22px; height: 22px; padding: 0 21px; font-size: 10px; z-index: 20; white-space: nowrap; display: none;"></div>
+                    </div>
+                    <div id="hdrKodeFg" class="p-1 text-uppercase d-flex align-items-center justify-content-center fw-bold" style="grid-column: span 1;">-</div>
+                    <div id="hdrLineType" class="border-start border-dark p-1 d-flex align-items-center justify-content-center text-center fw-bold text-uppercase" style="grid-column: span 1; line-height: 1.1;">BOTTLE LINE</div>
+                </div>
+
+                <!-- Header Grid Row 2 (Doc Info + UP Line Column) -->
+                <div class="grid-cols-10 border-top border-bottom border-dark position-relative" style="z-index: 10;">
+                    <div class="d-flex flex-column justify-content-center" style="grid-column: span 9; min-height: 65px; padding: 6px 12px;">
+                        <div id="hdrProductName" class="fw-bold text-uppercase" style="font-size: 13px; color: #0078D4; margin-bottom: 4px;">-</div>
+                        <div class="d-flex w-100" style="font-size: 12px; font-weight: normal; color: #000000;">
+                            <div style="width: 50%; display: grid; grid-template-columns: 55px 10px 1fr; row-gap: 4px;">
+                                <div>Kode FG</div><div>:</div><div id="hdrMetaKodeFg" class="text-uppercase">-</div>
+                                <div>Kode SF</div><div>:</div><div id="hdrMetaKodeSf" class="text-uppercase">-</div>
+                                <div>No. Fla</div><div>:</div><div id="hdrMetaNoFla" class="text-uppercase">-</div>
+                            </div>
+                            <div style="width: 50%; display: grid; grid-template-columns: 100px 10px 1fr; row-gap: 4px;">
+                                <div>Tanggal Issue</div><div>:</div><div id="hdrMetaTglIssue">-</div>
+                                <div>Alasan Revisi</div><div>:</div><div id="hdrMetaAlasanRevisi">-</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Cell under Line Type: UP Line & Nozzle (Read-Only for MSC ADM) -->
+                    <div class="p-0 d-flex flex-column align-items-center justify-content-center border-start border-dark position-relative" style="grid-column: span 1; min-height: 65px;">
+                        <div id="upLineUnconfirmed" class="w-100 h-100 d-flex align-items-center justify-content-center p-2 bg-white text-muted text-center" style="font-size: 9px; font-style: italic;">
+                            Belum diisi UP
+                        </div>
+                        <div id="upLineConfirmed" class="w-100 h-100 flex-column align-items-center justify-content-center position-relative p-1" style="background-color: #FDE047; display: none !important;">
+                            <div id="upLineDisplayText" class="fw-bold text-center" style="color: #1E3A8A; font-size: 15px; line-height: 1.1;">-</div>
+                            <div id="upNozzleDisplayText" class="fw-bold text-center mt-1" style="color: #1E3A8A; font-size: 9.5px;">JUMLAH NOZZLE -</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Two-Column Sheet Body (50% Left / 50% Right) -->
+                <div class="d-flex w-100 position-relative im-two-col-body" style="flex: 1 1 0%; min-height: 0;">
+
+                    <!-- LEFT COLUMN (50%): A.1, A.2, A.3, Volume FG, A.4/A.5 QC -->
+                    <div class="d-flex flex-column border-end border-dark" style="width: 50%; flex-shrink: 0; min-height: 0;">
+                        <div class="fw-bold text-center border-bottom border-dark d-flex align-items-center justify-content-center" style="background-color: #FFB300; height: 20px; font-size: 11px; flex-shrink: 0; line-height: 1; overflow: hidden;">
+                            A. Spesifikasi FG
+                        </div>
+
+                        <!-- A.1 / A.2 / A.3 Appearance Sections (Dynamic Normal vs LipEye) -->
+                        <div id="secAppearanceContainer" class="d-flex flex-column" style="flex: 1 1 0%; min-height: 0;"></div>
+
+                        <!-- Volume FG Row (Hidden on Duo/Biphase/LipEye) -->
+                        <div id="secVolumeFgBar" class="border-top border-dark px-2 d-flex align-items-center justify-content-between" style="background-color: #EAEFE3; height: 22px; font-size: 9px; font-style: italic; color: #555555; flex-shrink: 0;">
+                            <div class="d-flex align-items-center">
+                                <span>Volume FG</span>
+                                <span id="viewVolumeFgText" class="fst-normal fw-bold text-dark ms-4" style="font-size: 10px;"></span>
+                            </div>
+                        </div>
+
+                        <!-- A.4 Header Bar + Rincian Perhitungan Button -->
+                        <div id="secA4HeaderBar" class="px-2 text-white fw-bold d-flex align-items-center justify-content-between border-top border-dark" style="background-color: #C0504D; height: 18px; font-size: 10px; flex-shrink: 0; line-height: 1; overflow: hidden;">
+                            <span id="a4HeaderTitle">A.4. Berat</span>
+                            <div class="d-flex align-items-center gap-1 print-hidden">
+                                <button type="button"
+                                        class="btn btn-sm d-flex align-items-center text-dark fw-bold border-0 shadow-sm"
+                                        style="background-color: #FFE082; color: #3E2723; font-size: 8px; padding: 1px 6px; border-radius: 2px; height: 16px;"
+                                        onclick="openCalculationModal()"
+                                        title="Klik untuk melihat rumus &amp; rincian perhitungan A.4">
+                                    <i class="bi bi-info-circle me-1" aria-hidden="true"></i>Rincian Perhitungan
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- A.4 / A.5 Readonly QC Table -->
+                        <div id="secA4Content" class="d-flex flex-column w-100 text-dark" style="flex-shrink: 0;"></div>
+                    </div>
+
+                    <!-- RIGHT COLUMN (50%): A.6, A.7, Batch Number, Quality Surveillance, Validation -->
+                    <div class="d-flex flex-column justify-content-between" style="width: 50%; flex-shrink: 0; min-height: 0;">
+                        <div class="flex-grow-1 d-flex flex-column" style="min-height: 0;">
+                            <div class="d-flex align-items-center px-1 border-bottom border-dark fw-bold" style="background-color: #FFB300; color: #1E3A8A; height: 14px; font-size: 9px; flex-shrink: 0; line-height: 1; overflow: hidden;">
+                                <span>A.6. Paletisasi</span>
+                            </div>
+                            <div id="viewA6Content" style="background-color: #EAEFE3; height: 190px; font-size: 11px; flex-shrink: 0;"></div>
+
+                            <div class="d-flex align-items-center px-1 border-top border-bottom border-dark fw-bold text-uppercase" style="background-color: #FFB300; color: #1E3A8A; height: 14px; font-size: 9px; flex-shrink: 0; line-height: 1; overflow: hidden;">
+                                <span>A.7. VACCUM / JACOMEX / TORSI</span>
+                            </div>
+                            <div id="viewA7Content" style="background-color: #EAEFE3; height: 60px; font-size: 11px; flex-shrink: 0;"></div>
+
+                            <div class="border-top border-dark d-flex align-items-start bg-white position-relative" style="height: 80px; flex-shrink: 0;">
+                                <div class="flex-grow-1 px-2 pt-1 position-relative">
+                                    <div class="fw-bold text-dark text-decoration-underline" style="font-size: 10px;">BATCH NUMBER FORMAT</div>
+                                    <div id="viewBatchFormatContent" class="text-dark mt-1" style="font-size: 10px; line-height: 1.3;"></div>
+                                </div>
+                                <div class="fw-bold text-center d-flex align-items-center justify-content-center p-2 border-start border-bottom border-dark text-uppercase flex-shrink-0" style="background-color: #85D3F2; color: #1E3A8A; width: 180px; height: 60px; font-size: 14px; line-height: 1.2;">
+                                    PASTIKAN BATCH NO.<br />ADA DAN BENAR
+                                </div>
+                            </div>
+
+                            <div id="viewQualitySurveillanceArea" class="flex-grow-1 d-flex flex-column bg-white text-secondary fw-bold border-top border-dark" style="min-height: 100px; font-size: 12px; color: #64748B;">
+                                <div class="d-flex align-items-center justify-content-center w-100 h-100">No Quality Surveillance data available yet</div>
+                            </div>
+                        </div>
+
+                        <!-- VALIDATION Block (4 Signatures) -->
+                        <div class="w-100 flex-shrink-0">
+                            <div class="text-white text-center fw-bold border-top border-bottom border-dark text-uppercase" style="background-color: #000000; font-size: 10px; padding: 1px 6px;">
+                                VALIDATION
+                            </div>
+                            <div class="bg-white text-center py-1 px-2 grid-cols-4" style="font-size: 9px; min-height: 80px;">
+                                <div id="sigSlotUpSpv" class="d-flex flex-column justify-content-between align-items-center"></div>
+                                <div id="sigSlotUpMgr" class="d-flex flex-column justify-content-between align-items-center"></div>
+                                <div id="sigSlotPkgPole" class="d-flex flex-column justify-content-between align-items-center"></div>
+                                <div id="sigSlotHeadLab" class="d-flex flex-column justify-content-between align-items-center"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Center Vertical Divider -->
+                    <div class="position-absolute top-0 bottom-0" style="left: 50%; width: 1px; background-color: #000000; z-index: 30; pointer-events: none;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom Status Bar -->
+    <div id="bottomDocFooterBar" class="d-flex justify-content-between align-items-center px-4 py-2 text-secondary bg-white border-top flex-shrink-0 print-hidden" style="font-size: 11px;">
+        <span id="bottomDocFooter">Dokumen - (MSC ADM)</span>
+        <span>IM DIGITAL Versi 1.8</span>
+    </div>
+</div>
+
+<!-- SHARED MODALS -->
+@await Html.PartialAsync("Shared/_PoleCanvasModal")
+@await Html.PartialAsync("Shared/_QcCalculationModal")
+@await Html.PartialAsync("Shared/_BackConfirmModal")
+@await Html.PartialAsync("Shared/_AlertModal")
+
+<!-- Lock Alert Modal -->
+<div class="modal fade" id="modalLockAlert" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 440px;">
+        <div class="modal-content shadow-lg border border-secondary" style="border-radius: 0; font-family: 'Segoe UI', sans-serif;">
+            <div class="modal-header bg-light border-bottom py-2 px-3">
+                <h6 class="modal-title fw-bold text-dark d-flex align-items-center" style="font-size: 13px;">
+                    <i class="bi bi-lock-fill text-warning me-2"></i>Dokumen Sedang Digunakan
+                </h6>
+                <button type="button" class="btn-close" style="font-size: 10px;" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4">
+                <p id="lockAlertMessage" class="mb-3 text-dark" style="font-size: 13px;"></p>
+                <div class="d-flex justify-content-end gap-2">
+                    <button type="button" class="btn btn-sm bg-white border fw-semibold px-3" style="border-radius: 0;" data-bs-dismiss="modal">Tutup</button>
+                    @if (Model.IsAdmin)
+                    {
+                        <button type="button" class="btn btn-sm btn-danger fw-bold px-3" style="border-radius: 0;" onclick="executeForceUnlock()">
+                            <i class="bi bi-unlock me-1"></i>Force Unlock
+                        </button>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script src="/im-digital/js/im-sheet-shared.js" asp-append-version="true"></script>
+<script src="/im-digital/js/pole-canvas-editor.js" asp-append-version="true"></script>
+<script>
+    'use strict';
+
+    const MSC_BASE_URL = window.location.pathname;
+    const isAdminUser = @(Model.IsAdmin ? "true" : "false");
+
+    let currentTab = 'pending';
+    let currentTabLabel = 'Belum Diisi';
+    let currentLockedCode = null;
+    let openedPurelyForPdf = false;
+    let hasUnsavedChanges = false;
+    let sheetState = null;
+
+    document.addEventListener('DOMContentLoaded', () => {
+        window.PoleCanvasEditor.init({
+            onAlert: showAlert,
+            onSave: (res) => {
+                if (!sheetState) return;
+                sheetState.poleData[res.sectionKey] = res.sectionData;
+                markDirty();
+                renderMscSheetSections();
+            }
+        });
+    });
+
+    function getCsrfToken() {
+        const el = document.querySelector('input[name="__RequestVerificationToken"]');
+        return el ? el.value : '';
+    }
+
+    function markDirty() {
+        hasUnsavedChanges = true;
+        updateSaveStatusIndicator();
+    }
+
+    function updateSaveStatusIndicator() {
+        const ind = document.getElementById('saveStatusIndicator');
+        if (!ind) return;
+        if (hasUnsavedChanges) {
+            ind.innerHTML = '<span class="d-inline-flex align-items-center" style="color: #D97706; font-size: 11.5px; font-weight: 500; letter-spacing: 0.15px;"><i class="bi bi-circle-fill me-1.5" style="font-size: 7px; color: #F59E0B;"></i>Ada perubahan belum disimpan</span>';
+        } else {
+            ind.innerHTML = '<span class="d-inline-flex align-items-center" style="color: #15803D; font-size: 11.5px; font-weight: 500; letter-spacing: 0.15px;"><i class="bi bi-check-all me-1" style="font-size: 14px; color: #16A34A;"></i>Data tersimpan</span>';
+        }
+    }
+
+    // =========================================================================
+    // LIST VIEW: TAB, SEARCH & KOMENTAR (SERASI DENGAN UP)
+    // =========================================================================
+    function switchTab(tab, label, btnEl) {
+        currentTab = tab;
+        currentTabLabel = label;
+        document.querySelectorAll('.nav-tabs-custom .nav-link').forEach(btn => btn.classList.remove('active'));
+        if (btnEl) btnEl.classList.add('active');
+        const lbl = document.getElementById('activeTabLabel');
+        if (lbl) lbl.textContent = label;
+        filterDocs();
+    }
+
+    function filterDocs() {
+        const query = (document.getElementById('searchInput')?.value || '').trim().toLowerCase();
+        const rows = document.querySelectorAll('.msc-doc-row');
+        let visible = 0;
+
+        rows.forEach(row => {
+            const cat = row.getAttribute('data-category');
+            const text = row.getAttribute('data-search') || '';
+            const matchesTab = currentTab === 'all' || cat === currentTab;
+            const matchesSearch = !query || text.includes(query);
+            if (matchesTab && matchesSearch) {
+                row.style.display = '';
+                visible++;
+            } else {
+                row.style.display = 'none';
+            }
+        });
+
+        const visEl = document.getElementById('visibleCount');
+        if (visEl) visEl.textContent = String(visible);
+        const emptyRow = document.getElementById('emptyStateRow');
+        if (emptyRow) emptyRow.style.display = visible === 0 ? '' : 'none';
+    }
+
+    async function saveComment(imId, btnEl) {
+        const inp = document.getElementById(`commentInput_${imId}`);
+        if (!inp) return;
+        const origHtml = btnEl.innerHTML;
+        btnEl.disabled = true;
+        btnEl.textContent = '...';
+
+        try {
+            const res = await fetch(`${MSC_BASE_URL}?handler=SaveComment`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'RequestVerificationToken': getCsrfToken()
+                },
+                body: JSON.stringify({ imId, comment: inp.value || '' })
+            });
+            const data = await res.json();
+            if (data.success) {
+                showAlert('Informasi', 'Komentar berhasil disimpan.', true);
+            } else {
+                showAlert('Peringatan', data.message || 'Gagal menyimpan komentar.');
+            }
+        } catch {
+            showAlert('Peringatan', 'Terjadi kesalahan saat menyimpan komentar.');
+        } finally {
+            btnEl.innerHTML = origHtml;
+            btnEl.disabled = false;
+        }
+    }
+
+    // =========================================================================
+    // LOCK MANAGEMENT & OPEN DOKUMEN
+    // =========================================================================
+    async function openDocument(imId, isPdfExport) {
+        try {
+            const res = await fetch(`${MSC_BASE_URL}?handler=DocumentDetails&id=${imId}`);
+            if (!res.ok) {
+                showAlert('Peringatan', 'Gagal memuat detail dokumen.');
+                return;
+            }
+            const payload = await res.json();
+            if (!payload.success || !payload.document) {
+                showAlert('Peringatan', payload.message || 'Dokumen tidak ditemukan.');
+                return;
+            }
+
+            if (!isPdfExport && payload.document.imCode) {
+                const lockRes = await fetch(`${MSC_BASE_URL}?handler=AcquireLock`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'RequestVerificationToken': getCsrfToken()
+                    },
+                    body: JSON.stringify({ documentCode: payload.document.imCode })
+                });
+                const lockData = await lockRes.json();
+                if (!lockData.canEdit) {
+                    currentLockedCode = payload.document.imCode;
+                    document.getElementById('lockAlertMessage').textContent = lockData.message || 'Dokumen sedang digunakan user lain.';
+                    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalLockAlert')).show();
+                    return;
+                }
+                currentLockedCode = payload.document.imCode;
+            } else {
+                currentLockedCode = null;
+            }
+
+            openedPurelyForPdf = !!isPdfExport;
+            sheetState = ImSheetShared.reconstructSheetState(payload);
+            hasUnsavedChanges = false;
+            updateSaveStatusIndicator();
+
+            renderDocumentSheet();
+
+            document.getElementById('mscTableView').style.display = 'none';
+            document.getElementById('mscDetailView').style.display = 'flex';
+
+            if (isPdfExport) {
+                setTimeout(() => exportPdf(true), 350);
+            }
+        } catch (err) {
+            console.error(err);
+            showAlert('Peringatan', 'Terjadi kesalahan saat membuka dokumen.');
+        }
+    }
+
+    async function executeForceUnlock() {
+        if (!isAdminUser || !currentLockedCode) return;
+        try {
+            const res = await fetch(`${MSC_BASE_URL}?handler=ForceUnlock`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'RequestVerificationToken': getCsrfToken()
+                },
+                body: JSON.stringify({ documentCode: currentLockedCode })
+            });
+            const data = await res.json();
+            const m = bootstrap.Modal.getInstance(document.getElementById('modalLockAlert'));
+            if (m) m.hide();
+            if (data.success) {
+                showAlert('Informasi', 'Lock berhasil dibuka paksa. Silakan buka kembali dokumen.', true);
+                currentLockedCode = null;
+            } else {
+                showAlert('Peringatan', data.message || 'Gagal membuka lock.');
+            }
+        } catch {
+            showAlert('Peringatan', 'Gagal menghubungi server.');
+        }
+    }
+
+    async function releaseLock() {
+        if (!currentLockedCode) return;
+        const code = currentLockedCode;
+        currentLockedCode = null;
+        try {
+            await fetch(`${MSC_BASE_URL}?handler=ReleaseLock`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'RequestVerificationToken': getCsrfToken()
+                },
+                body: JSON.stringify({ documentCode: code })
+            });
+        } catch { }
+    }
+
+    // =========================================================================
+    // RENDER LEMBAR KERJA MSC ADM
+    // =========================================================================
+    function setText(id, val) {
+        const el = document.getElementById(id);
+        if (el) el.textContent = (val !== null && val !== undefined && String(val).trim() !== '') ? String(val) : '-';
+    }
+
+    function renderDocumentSheet() {
+        if (!sheetState || !sheetState.doc) return;
+        const { doc, matchedSpec, upFormData, isUpConfirmed, isUpPrerequisiteMet, flaCount, qcResult, qcFillingData, divisionsList } = sheetState;
+
+        const multiFlaWarnEl = document.getElementById('mscMultiFlaWarning');
+        if (multiFlaWarnEl) {
+            if (!isUpPrerequisiteMet) {
+                const cntEl = document.getElementById('mscMultiFlaCount');
+                if (cntEl) cntEl.textContent = String(flaCount || 0);
+                multiFlaWarnEl.classList.remove('d-none');
+            } else {
+                multiFlaWarnEl.classList.add('d-none');
+            }
+        }
+
+        setText('topDetailProductName', doc.description);
+        setText('topDetailFgCode', doc.imCode);
+        setText('hdrKodeFg', doc.imCode);
+        setText('hdrLineType', upFormData.lineType || doc.jenisLine || 'BOTTLE LINE');
+        setText('hdrProductName', doc.description);
+        setText('hdrMetaKodeFg', doc.imCode);
+        setText('hdrMetaKodeSf', doc.kodeSf || '-');
+        setText('hdrMetaTglIssue', doc.tglIssue || '-');
+        setText('hdrMetaAlasanRevisi', doc.alasanRevisi || '-');
+
+        const specBadge = document.getElementById('matchedSpecBadge');
+        if (specBadge) {
+            if (matchedSpec) {
+                specBadge.textContent = `Spec: ${matchedSpec.specCode}${matchedSpec.specName ? ' - ' + matchedSpec.specName : ''}`;
+                specBadge.classList.remove('d-none');
+            } else {
+                specBadge.textContent = '';
+                specBadge.classList.add('d-none');
+            }
+        }
+
+        const flaEl = document.getElementById('hdrMetaNoFla');
+        if (flaEl) {
+            ImSheetShared.renderMultilineFla(flaEl, doc.noFla);
+        }
+
+        const katBadge = document.getElementById('hdrKategoriBadge');
+        if (katBadge) {
+            if (upFormData.kategori && upFormData.kategori !== 'Non Kategori') {
+                katBadge.textContent = upFormData.kategori;
+                katBadge.style.setProperty('display', 'flex', 'important');
+            } else {
+                katBadge.style.setProperty('display', 'none', 'important');
+            }
+        }
+
+        const unconfEl = document.getElementById('upLineUnconfirmed');
+        const confEl = document.getElementById('upLineConfirmed');
+        if (isUpConfirmed) {
+            if (unconfEl) unconfEl.style.setProperty('display', 'none', 'important');
+            if (confEl) {
+                confEl.style.setProperty('display', 'flex', 'important');
+                setText('upLineDisplayText', (upFormData.lines || []).join(', ') || '-');
+                setText('upNozzleDisplayText', `JUMLAH NOZZLE ${upFormData.nozzles || '-'}`);
+            }
+        } else {
+            if (unconfEl) unconfEl.style.setProperty('display', 'flex', 'important');
+            if (confEl) confEl.style.setProperty('display', 'none', 'important');
+        }
+
+        const footerEl = document.getElementById('bottomDocFooter');
+        if (footerEl) {
+            footerEl.textContent = `Dokumen ${doc.imCode || '-'} (MSC ADM)`;
+        }
+
+        ImSheetShared.renderReadonlyQcSection({
+            qcResult,
+            qcFillingData,
+            doc,
+            lineType: upFormData.lineType,
+            secA4Container: document.getElementById('secA4Content'),
+            secA4Header: document.getElementById('secA4HeaderBar'),
+            secA4Title: document.getElementById('a4HeaderTitle'),
+            volumeFgRow: document.getElementById('secVolumeFgBar'),
+            volumeFgValueEl: document.getElementById('viewVolumeFgText'),
+            onCalcClickName: 'openCalculationModal'
+        });
+
+        renderMscSheetSections();
+
+        ImSheetShared.renderOtherDivisions(divisionsList, {
+            batchEl: document.getElementById('viewBatchFormatContent'),
+            qsEl: document.getElementById('viewQualitySurveillanceArea'),
+            sigMap: {
+                'UP FILLING SPV': { elementId: 'sigSlotUpSpv', topLabel: 'Prepared by', defaultName: 'UP Filling Spv', bottomTitle: 'UP Filling Spv' },
+                'UP FILLING MANAGER': { elementId: 'sigSlotUpMgr', topLabel: 'Prepared by', defaultName: 'Ari Nugroho', bottomTitle: 'UP Filling manager' },
+                'PACKAGING & POLE': { elementId: 'sigSlotPkgPole', topLabel: 'Reviewed by', defaultName: 'Daniel A', bottomTitle: 'PACKAGING & POLE' },
+                'HEAD LAB': { elementId: 'sigSlotHeadLab', topLabel: 'Approved by', defaultName: 'Nia Indriyani', bottomTitle: 'Quality Lab Manager' }
+            }
+        });
+    }
+
+    function renderMscSheetSections() {
+        if (!sheetState) return;
+        const { poleData, a7List, isLipEye, isUpPrerequisiteMet } = sheetState;
+        const container = document.getElementById('secAppearanceContainer');
+        if (!container) return;
+
+        container.innerHTML = ImSheetShared.renderAppearanceSectionsHtml({
+            poleData,
+            isLipEye,
+            editableKey: isLipEye ? 'A.2' : 'A.3_MSC',
+            isBlockedByUp: !isUpPrerequisiteMet,
+            addButtonText: 'ADD DATA BY MSC ADM',
+            onOpenFn: 'openMscSectionEditor',
+            onDeleteFn: 'deleteMscSection'
+        });
+
+        const a6El = document.getElementById('viewA6Content');
+        if (a6El) {
+            a6El.innerHTML = ImSheetShared.renderAppearanceBoxHtml({
+                sectionKey: 'A.6',
+                sectionTitle: 'A.6. Paletisasi',
+                secData: poleData['A.6'],
+                isPaletload: true,
+                isEditable: false
+            });
+        }
+
+        const a7El = document.getElementById('viewA7Content');
+        if (a7El) {
+            a7El.style.backgroundColor = '#EAEFE3';
+            a7El.innerHTML = ImSheetShared.renderReadonlyA7BoxHtml(a7List);
+        }
+    }
+
+    // =========================================================================
+    // MSC ADM CANVAS EDITOR ACTIONS
+    // =========================================================================
+    function openMscSectionEditor(sectionKey, sectionTitle) {
+        if (!sheetState) return;
+        if (!sheetState.isUpPrerequisiteMet) {
+            showAlert('Peringatan', 'Dokumen ini memiliki lebih dari 1 No. FLA. Divisi UP harus mengisi data terlebih dahulu sebelum MSC ADM dapat melakukan pengisian.');
+            return;
+        }
+        const allowedKey = sheetState.isLipEye ? 'A.2' : 'A.3_MSC';
+        if (sectionKey !== allowedKey) return;
+
+        const boxH = sheetState.isLipEye ? 154 : (sheetState.isBiphase ? 115 : (sheetState.isDuo ? 162 : 175));
+        window.PoleCanvasEditor.open({
+            sectionKey,
+            sectionTitle,
+            isPaletload: false,
+            isBiphaseDoc: sheetState.isBiphase,
+            isMscSection: true,
+            modalTitlePrefix: 'MSC ADM DATA INPUT',
+            dims: { width: 302, height: boxH },
+            existingData: sheetState.poleData[sectionKey] || {},
+            specA6Data: null
+        });
+
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('modalPoleCanvas')).show();
+    }
+
+    function deleteMscSection(sectionKey) {
+        if (!sheetState) return;
+        if (!sheetState.isUpPrerequisiteMet) {
+            showAlert('Peringatan', 'Dokumen ini memiliki lebih dari 1 No. FLA. Divisi UP harus mengisi data terlebih dahulu.');
+            return;
+        }
+        const allowedKey = sheetState.isLipEye ? 'A.2' : 'A.3_MSC';
+        if (sectionKey !== allowedKey) return;
+
+        delete sheetState.poleData[sectionKey];
+        markDirty();
+        renderMscSheetSections();
+    }
+
+    function openCalculationModal() {
+        if (!sheetState || !window.openQcDetailModal) return;
+        const { doc, qcFillingData, qcResult } = sheetState;
+        const tmpl = (qcResult && qcResult.type) || qcFillingData.templateIm || 'Normal';
+        window.openQcDetailModal({
+            qcFillingData,
+            qcResult,
+            productName: doc ? doc.description : '',
+            imCode: doc ? doc.imCode : '',
+            templateType: tmpl
+        });
+    }
+
+    // =========================================================================
+    // SAVE & CLOSE + BACK CONFIRMATION + PDF EXPORT
+    // =========================================================================
+    async function saveMscData() {
+        if (!sheetState || !sheetState.doc) return;
+        if (!sheetState.isUpPrerequisiteMet) {
+            showAlert('Peringatan', 'Dokumen ini memiliki lebih dari 1 No. FLA. Divisi UP harus mengisi data terlebih dahulu sebelum MSC ADM dapat menyimpan data.');
+            return;
+        }
+        const btn = document.getElementById('btnSaveMscData');
+        const origHtml = btn ? btn.innerHTML : '';
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Menyimpan...';
+        }
+
+        const activeKey = sheetState.isLipEye ? 'A.2' : 'A.3_MSC';
+        const scopedPoleData = {};
+        if (sheetState.poleData && sheetState.poleData[activeKey]) {
+            scopedPoleData[activeKey] = sheetState.poleData[activeKey];
+        }
+
+        try {
+            const res = await fetch(`${MSC_BASE_URL}?handler=SaveMscData`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'RequestVerificationToken': getCsrfToken()
+                },
+                body: JSON.stringify({
+                    imId: sheetState.doc.id,
+                    poleData: scopedPoleData
+                })
+            });
+
+            const data = await res.json();
+            if (!res.ok || !data.success) {
+                showAlert('Peringatan', data.message || 'Gagal menyimpan data MSC ADM.');
+                return;
+            }
+
+            hasUnsavedChanges = false;
+            updateSaveStatusIndicator();
+            updateTableAndSidebarCounts(sheetState.doc.id, data.isFilled, data.pendingCounts);
+
+            await closeDocumentImmediate();
+            showAlert('Informasi', 'Data MSC ADM berhasil disimpan.', true);
+        } catch (err) {
+            console.error(err);
+            showAlert('Peringatan', 'Terjadi kesalahan saat menyimpan data MSC ADM.');
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = origHtml;
+            }
+        }
+    }
+
+    function updateTableAndSidebarCounts(imId, isFilled, pendingCounts) {
+        const row = document.querySelector(`.msc-doc-row[data-id="${imId}"]`);
+        if (row) {
+            row.setAttribute('data-category', isFilled ? 'completed' : 'pending');
+            const stCell = row.querySelector('.status-cell');
+            if (stCell) {
+                stCell.innerHTML = isFilled
+                    ? '<span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size: 11px; padding: 3px 8px; font-weight: 600;">Filled</span>'
+                    : '<span class="badge bg-warning-subtle text-warning border border-warning-subtle" style="font-size: 11px; padding: 3px 8px; font-weight: 600;">Not Filled</span>';
+            }
+        }
+
+        const allRows = Array.from(document.querySelectorAll('.msc-doc-row'));
+        const pend = allRows.filter(r => r.getAttribute('data-category') === 'pending').length;
+        const comp = allRows.filter(r => r.getAttribute('data-category') === 'completed').length;
+        const bp = document.getElementById('badgePending');
+        const bc = document.getElementById('badgeCompleted');
+        const ba = document.getElementById('badgeAll');
+        if (bp) bp.textContent = String(pend);
+        if (bc) bc.textContent = String(comp);
+        if (ba) ba.textContent = String(allRows.length);
+        filterDocs();
+
+        if (pendingCounts) {
+            const links = document.querySelectorAll('.sidebar-link');
+            Object.entries(pendingCounts).forEach(([k, v]) => {
+                const keyUpper = String(k).toUpperCase();
+                links.forEach(link => {
+                    const href = decodeURIComponent(link.getAttribute('href') || '').toUpperCase();
+                    if (href.endsWith('/' + keyUpper)) {
+                        let badge = link.querySelector('.badge-pending');
+                        if (!badge && v > 0) {
+                            badge = document.createElement('span');
+                            badge.className = 'badge-pending';
+                            link.appendChild(badge);
+                        }
+                        if (badge) {
+                            badge.textContent = String(v);
+                            badge.style.display = v > 0 ? '' : 'none';
+                        }
+                    }
+                });
+            });
+        }
+    }
+
+    function closeDocumentRequest() {
+        if (hasUnsavedChanges) {
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('modalBackConfirm')).show();
+            return;
+        }
+        closeDocumentImmediate();
+    }
+
+    function discardChangesAndClose() {
+        hasUnsavedChanges = false;
+        const inst = bootstrap.Modal.getInstance(document.getElementById('modalBackConfirm'));
+        if (inst) inst.hide();
+        closeDocumentImmediate();
+    }
+
+    async function closeDocumentImmediate() {
+        await releaseLock();
+        sheetState = null;
+        openedPurelyForPdf = false;
+        hasUnsavedChanges = false;
+        document.getElementById('mscDetailView').style.display = 'none';
+        document.getElementById('mscTableView').style.display = 'block';
+    }
+
+    function exportPdf(closeAfter) {
+        if (!sheetState || !sheetState.doc) return;
+        const originalTitle = document.title;
+        document.title = ImSheetShared.getDocumentPdfFileName(sheetState.doc);
+        window.print();
+        setTimeout(() => {
+            document.title = originalTitle;
+            if (closeAfter && openedPurelyForPdf) {
+                closeDocumentImmediate();
+            }
+        }, 500);
+    }
+
+    window.addEventListener('beforeunload', () => {
+        if (currentLockedCode) {
+            fetch(`${MSC_BASE_URL}?handler=ReleaseLock`, {
+                method: 'POST',
+                keepalive: true,
+                headers: {
+                    'Content-Type': 'application/json',
+                    'RequestVerificationToken': getCsrfToken()
+                },
+                body: JSON.stringify({ documentCode: currentLockedCode })
+            });
+        }
+    });
+</script>
+}

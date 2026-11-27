@@ -180,6 +180,11 @@ namespace UPMS.Web.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Submit(BarangKeluar model)
         {
+            if (!await UPMS.Web.Helpers.RbacHelper.HasPermissionAsync(_db, User.Identity?.Name, u => u.CanBarangKeluar))
+            {
+                return Forbid();
+            }
+
             if (!ModelState.IsValid || model.Qty <= 0)
             {
                 TempData["Error"] = "Please enter valid item details and quantity.";
@@ -235,6 +240,11 @@ namespace UPMS.Web.Controllers
         [HttpPost]
         public async Task<IActionResult> SubmitBatch([FromBody] List<BarangKeluar> items)
         {
+            if (!await UPMS.Web.Helpers.RbacHelper.HasPermissionAsync(_db, User.Identity?.Name, u => u.CanBarangKeluar))
+            {
+                return Json(new { success = false, message = "Akses ditolak: Izin CanBarangKeluar diperlukan." });
+            }
+
             if (items == null || !items.Any())
             {
                 return Json(new { success = false, message = "Daftar barang keluar kosong." });
@@ -279,6 +289,11 @@ namespace UPMS.Web.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> ReturnItem(int id, string? reason, string? returnUrl)
         {
+            if (!await UPMS.Web.Helpers.RbacHelper.HasPermissionAsync(_db, User.Identity?.Name, u => u.CanBarangKeluar))
+            {
+                return Forbid();
+            }
+
             string username = User.Identity?.Name ?? "system";
             bool success = await _inventoryService.ReturnBarangKeluarAsync(id, username, reason ?? "");
             if (success)
@@ -301,6 +316,11 @@ namespace UPMS.Web.Controllers
         [HttpPost]
         public async Task<IActionResult> ReturnItemJson([FromBody] ReturnRequestModel model)
         {
+            if (!await UPMS.Web.Helpers.RbacHelper.HasPermissionAsync(_db, User.Identity?.Name, u => u.CanBarangKeluar))
+            {
+                return Json(new { success = false, message = "Akses ditolak: Izin CanBarangKeluar diperlukan." });
+            }
+
             if (model == null || model.Id <= 0)
             {
                 return Json(new { success = false, message = "ID transaksi tidak valid." });

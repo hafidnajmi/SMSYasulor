@@ -1,0 +1,155 @@
+[
+  {
+    "timestamp": "2026-11-26 14:20:02",
+    "execution_mode": "manual",
+    "git_revision": "044f9c5",
+    "backup_snapshot": "C:\\Users\\Local User\\Downloads\\SMS-Website\\documentation\\testing\\backups\\snapshot_20261126_142001",
+    "files_synchronized": [
+      "Functional-Testing.xlsx",
+      "Security-Testing.xlsx",
+      "UAT-Documentation.xlsx",
+      "Master-Test-Management.xlsx"
+    ],
+    "security_scope": "Critical Vulnerabilities Only (SMS-001, SMS-002)",
+    "active_risks_maintained": [
+      "SMS-003",
+      "SMS-004",
+      "SMS-005",
+      "SMS-006",
+      "SMS-007",
+      "SMS-008"
+    ],
+    "status": "SUCCESS"
+  },
+  {
+    "timestamp": "2026-11-26 14:20:22",
+    "execution_mode": "test_preservation",
+    "git_revision": "044f9c5",
+    "backup_snapshot": "C:\\Users\\Local User\\Downloads\\SMS-Website\\documentation\\testing\\backups\\snapshot_20261126_142021",
+    "files_synchronized": [
+      "Functional-Testing.xlsx",
+      "Security-Testing.xlsx",
+      "UAT-Documentation.xlsx",
+      "Master-Test-Management.xlsx"
+    ],
+    "security_scope": "Critical Vulnerabilities Only (SMS-001, SMS-002)",
+    "active_risks_maintained": [
+      "SMS-003",
+      "SMS-004",
+      "SMS-005",
+      "SMS-006",
+      "SMS-007",
+      "SMS-008"
+    ],
+    "status": "SUCCESS"
+  },
+  {
+    "timestamp": "2026-11-26 14:20:33",
+    "execution_mode": "manual",
+    "git_revision": "044f9c5",
+    "backup_snapshot": "C:\\Users\\Local User\\Downloads\\SMS-Website\\documentation\\testing\\backups\\snapshot_20261126_142032",
+    "files_synchronized": [
+      "Functional-Testing.xlsx",
+      "Security-Testing.xlsx",
+      "UAT-Documentation.xlsx",
+      "Master-Test-Management.xlsx"
+    ],
+    "security_scope": "Critical Vulnerabilities Only (SMS-001, SMS-002)",
+    "active_risks_maintained": [
+      "SMS-003",
+      "SMS-004",
+      "SMS-005",
+      "SMS-006",
+      "SMS-007",
+      "SMS-008"
+    ],
+    "status": "SUCCESS"
+  },
+  {
+    "timestamp": "2026-11-26 14:37:55",
+    "execution_mode": "watcher",
+    "git_revision": "044f9c5",
+    "backup_snapshot": "C:\\Users\\Local User\\Downloads\\SMS-Website\\documentation\\testing\\backups\\snapshot_20261126_143754",
+    "files_synchronized": [
+      "Functional-Testing.xlsx",
+      "Security-Testing.xlsx",
+      "UAT-Documentation.xlsx",
+      "Master-Test-Management.xlsx"
+    ],
+    "security_scope": "Critical Vulnerabilities Only (SMS-001, SMS-002)",
+    "active_risks_maintained": [
+      "SMS-003",
+      "SMS-004",
+      "SMS-005",
+      "SMS-006",
+      "SMS-007",
+      "SMS-008"
+    ],
+    "status": "SUCCESS"
+  },
+  {
+    "timestamp": "2026-11-26 14:38:11",
+    "execution_mode": "watcher",
+    "git_revision": "044f9c5",
+    "backup_snapshot": "C:\\Users\\Local User\\Downloads\\SMS-Website\\documentation\\testing\\backups\\snapshot_20261126_143810",
+    "files_synchronized": [
+      "Functional-Testing.xlsx",
+      "Security-Testing.xlsx",
+      "UAT-Documentation.xlsx",
+      "Master-Test-Management.xlsx"
+    ],
+    "security_scope": "Critical Vulnerabilities Only (SMS-001, SMS-002)",
+    "active_risks_maintained": [
+      "SMS-003",
+      "SMS-004",
+      "SMS-005",
+      "SMS-006",
+      "SMS-007",
+      "SMS-008"
+    ],
+    "status": "SUCCESS"
+  },
+  {
+    "timestamp": "2026-11-26 14:38:22",
+    "execution_mode": "watcher",
+    "git_revision": "044f9c5",
+    "backup_snapshot": "C:\\Users\\Local User\\Downloads\\SMS-Website\\documentation\\testing\\backups\\snapshot_20261126_143821",
+    "files_synchronized": [
+      "Functional-Testing.xlsx",
+      "Security-Testing.xlsx",
+      "UAT-Documentation.xlsx",
+      "Master-Test-Management.xlsx"
+    ],
+    "security_scope": "Critical Vulnerabilities Only (SMS-001, SMS-002)",
+    "active_risks_maintained": [
+      "SMS-003",
+      "SMS-004",
+      "SMS-005",
+      "SMS-006",
+      "SMS-007",
+      "SMS-008"
+    ],
+    "status": "SUCCESS"
+  },
+  {
+    "timestamp": "2026-11-26 14:47:42",
+    "execution_mode": "manual",
+    "git_revision": "044f9c5",
+    "backup_snapshot": "C:\\Users\\Local User\\Downloads\\SMS-Website\\documentation\\testing\\backups\\snapshot_20261126_144741",
+    "files_synchronized": [
+      "Functional-Testing.xlsx",
+      "Security-Testing.xlsx",
+      "UAT-Documentation.xlsx",
+      "Master-Test-Management.xlsx"
+    ],
+    "security_scope": "All Audit Categories (Critical, High, Medium Remediated & Verified)",
+    "active_risks_maintained": [],
+    "remediation_summary": {
+      "critical_fixed": 2,
+      "high_fixed": 4,
+      "medium_fixed": 3,
+      "remediation_rate": "100.0%"
+    },
+    "status": "SUCCESS"
+  }
+]
