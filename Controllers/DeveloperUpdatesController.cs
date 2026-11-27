@@ -462,7 +462,15 @@ namespace UPMS.Web.Controllers
                 }
 
                 string testPrefix = isTest ? "[TEST PREVIEW] " : "";
-                string subject = $"{testPrefix}[SMS NOTIFICATION] {update.UpdateType.ToUpper()}: {update.Title} ({update.Version})";
+                string cleanTitle = (update.Title ?? "").Trim();
+                cleanTitle = System.Text.RegularExpressions.Regex.Replace(cleanTitle, @"\[SMS NOTIFICATION\]\s*:?\s*", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase).Trim();
+                cleanTitle = System.Text.RegularExpressions.Regex.Replace(cleanTitle, @"^(IMPROVEMENT|NEW FEATURE|BUG FIX|SYSTEM ALERT):\s*", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase).Trim();
+
+                string subject = $"{testPrefix}{cleanTitle}";
+                if (!string.IsNullOrWhiteSpace(update.Version) && !cleanTitle.Contains(update.Version, StringComparison.OrdinalIgnoreCase))
+                {
+                    subject += $" ({update.Version})";
+                }
                 string htmlBody = BuildMonochromeEmailBody(update, isTest);
 
                 using var client = new SmtpClient(server.Trim(), port)
@@ -474,7 +482,7 @@ namespace UPMS.Web.Controllers
 
                 using var message = new MailMessage
                 {
-                    From = new MailAddress(senderEmail.Trim(), "SMS Sparepart Management System"),
+                    From = new MailAddress(senderEmail.Trim(), "UPMS - Unified Production Platform"),
                     Subject = subject,
                     Body = htmlBody,
                     IsBodyHtml = true,
@@ -491,114 +499,99 @@ namespace UPMS.Web.Controllers
             }
             catch (Exception ex)
             {
-                return (false, 0, ex.Message);
+                string detail = ex.InnerException != null ? $"{ex.Message} ({ex.InnerException.Message})" : ex.Message;
+                return (false, 0, detail);
             }
         }
 
-        // High-standard professional corporate email template (Microsoft / SAS Blue & High Contrast)
+        // Clean professional corporate memo email template (Minimalist, elegant, non-AI corporate memo)
         private static string BuildMonochromeEmailBody(SystemUpdate update, bool isTest = false)
         {
-            string typeBadgeStyle = update.UpdateType.ToLower() switch
-            {
-                "bug fix" => "background:#032954; color:#ffffff; border:1px solid #032954;",
-                "new feature" => "background:#032954; color:#ffffff; border:1px solid #032954;",
-                "system alert" => "background:#991b1b; color:#ffffff; border:1px solid #991b1b; font-weight:bold;",
-                _ => "background:#032954; color:#ffffff; border:1px solid #032954;"
-            };
+            string cleanTitle = (update.Title ?? "").Trim();
+            cleanTitle = System.Text.RegularExpressions.Regex.Replace(cleanTitle, @"\[SMS NOTIFICATION\]\s*:?\s*", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase).Trim();
+            cleanTitle = System.Text.RegularExpressions.Regex.Replace(cleanTitle, @"^(IMPROVEMENT|NEW FEATURE|BUG FIX|SYSTEM ALERT):\s*", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase).Trim();
 
-            // Format multiline description into clean paragraphs / list items with high contrast
-            var lines = (update.Description ?? "").Split(new[] { '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries);
-            var descHtml = new StringBuilder();
-            foreach (var line in lines)
+            // Format description into clean corporate memo blocks (headings, paragraphs, bullet lists)
+            string descHtml = FormatMemoDescription(update.Description ?? "");
+
+            string actionHtml = "";
+            if (!string.IsNullOrWhiteSpace(update.ActionRequired))
             {
-                var clean = line.Trim();
-                if (clean.StartsWith("-") || clean.StartsWith("*") || clean.StartsWith("•"))
-                {
-                    descHtml.Append($"<li style=\"margin-bottom:7px; color:#0f172a; font-size:13.5px; line-height:1.6;\">{System.Net.WebUtility.HtmlEncode(clean.TrimStart('-', '*', '•', ' '))}</li>");
-                }
-                else
-                {
-                    descHtml.Append($"<p style=\"margin:0 0 10px 0; color:#0f172a; font-size:13.5px; line-height:1.6;\">{System.Net.WebUtility.HtmlEncode(clean)}</p>");
-                }
+                actionHtml = $@"
+                <div style=""margin: 18px 0; padding: 12px 16px; background-color: #f8fafc; border-left: 3px solid #0f52ba; font-size: 13.5px; color: #334155; line-height: 1.6;"">
+                    <strong style=""color: #0f172a;"">Tindakan Pengguna:</strong> {FormatInlineText(update.ActionRequired)}
+                </div>";
             }
+
+            var releaseDate = update.ReleaseDate ?? update.CreatedAt;
+            string dateStr = releaseDate.ToString("dd MMMM yyyy");
 
             return $@"
 <!DOCTYPE html>
 <html>
 <head>
     <meta charset=""utf-8"" />
-    <title>System Update Notification</title>
+    <title>{System.Net.WebUtility.HtmlEncode(cleanTitle)}</title>
 </head>
-<body style=""margin:0; padding:25px 0; background-color:#f1f5f9; font-family:'Segoe UI', -apple-system, BlinkMacSystemFont, Arial, sans-serif; color:#0f172a;"">
-    <table align=""center"" border=""0"" cellpadding=""0"" cellspacing=""0"" width=""620"" style=""max-width:620px; background:#ffffff; border:1px solid #cbd5e1; box-shadow:0 1px 3px rgba(0,0,0,0.05); border-radius:0px;"">
-        <!-- Top Microsoft / SAS Deep Blue Header -->
+<body style=""margin: 0; padding: 24px 0; background-color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1e293b;"">
+    <table align=""center"" border=""0"" cellpadding=""0"" cellspacing=""0"" width=""600"" style=""max-width: 600px; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; overflow: hidden;"">
+        <!-- Minimal Corporate Header -->
         <tr>
-            <td style=""background:#032954; padding:22px 28px; border-bottom:3px solid #021f3f;"">
+            <td style=""padding: 20px 28px; border-bottom: 1px solid #edf2f7;"">
                 <table border=""0"" cellpadding=""0"" cellspacing=""0"" width=""100%"">
                     <tr>
-                        <td>
-                            <div style=""color:#ffffff; font-size:15px; font-weight:700; letter-spacing:0.02em; text-transform:uppercase;"">SPAREPART MANAGEMENT SYSTEM</div>
-                            <div style=""color:#93c5fd; font-size:11px; margin-top:3px; letter-spacing:0.08em; text-transform:uppercase;"">SPAREPART INVENTORY &amp; MAINTENANCE SUITE &bull; SYSTEM UPDATE NOTICE</div>
+                        <td style=""vertical-align: middle;"">
+                            <span style=""font-size: 16px; font-weight: 700; color: #0f172a; letter-spacing: -0.3px;"">UPMS</span>
+                            <span style=""font-size: 13px; color: #64748b; margin-left: 8px;"">| &nbsp;Unified Production Platform</span>
                         </td>
-                        <td align=""right"">
-                            <span style=""font-family:'Segoe UI', sans-serif; background:#ffffff; color:#032954; font-size:11.5px; font-weight:bold; padding:4px 9px; border-radius:0px;"">{System.Net.WebUtility.HtmlEncode(update.Version)}</span>
+                        <td align=""right"" style=""vertical-align: middle; font-size: 12px; color: #64748b;"">
+                            {dateStr}
                         </td>
                     </tr>
                 </table>
             </td>
         </tr>
 
-        <!-- Content Area: Crisp White Background with High-Contrast Dark Text -->
+        <!-- Content Area -->
         <tr>
-            <td style=""padding:30px 28px;"">
-                {(isTest ? @"<div style=""margin-bottom:18px; padding:9px 14px; background:#eff6ff; border:1px solid #032954; color:#032954; font-size:11.5px; font-weight:bold; text-align:center; border-radius:0px;"">[DEVELOPER PORTAL TEST PREVIEW]</div>" : "")}
+            <td style=""padding: 28px 28px 24px 28px;"">
+                {(isTest ? @"<div style=""margin-bottom: 18px; padding: 8px 12px; background-color: #f1f5f9; border-left: 3px solid #64748b; font-size: 12px; color: #475569; font-weight: 600;"">[TEST PREVIEW] Email ini merupakan pratinjau pesan pengumuman sistem.</div>" : "")}
 
-                <!-- Category Badge & Date -->
-                <div style=""margin-bottom:14px;"">
-                    <span style=""display:inline-block; font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:0.06em; padding:3px 9px; border-radius:0px; {typeBadgeStyle}"">
-                        {System.Net.WebUtility.HtmlEncode(update.UpdateType)}
-                    </span>
-                    <span style=""font-size:12px; color:#64748b; margin-left:10px;"">
-                        {update.CreatedAt:dd MMMM yyyy, HH:mm}
-                    </span>
-                </div>
-
-                <!-- Update Title -->
-                <h2 style=""margin:0 0 16px 0; font-size:20px; font-weight:700; color:#0f172a; line-height:1.35; letter-spacing:-0.01em;"">
-                    {System.Net.WebUtility.HtmlEncode(update.Title)}
+                <h2 style=""margin: 0 0 8px 0; font-size: 17px; font-weight: 700; color: #0f172a; line-height: 1.45;"">
+                    {System.Net.WebUtility.HtmlEncode(cleanTitle)}
                 </h2>
 
-                <div style=""border-top:1px solid #e2e8f0; margin-bottom:18px;""></div>
-
-                <!-- Release Notes / Description -->
-                <div style=""margin-bottom:20px;"">
-                    <div style=""font-size:11.5px; font-weight:bold; text-transform:uppercase; color:#032954; letter-spacing:0.04em; margin-bottom:8px;"">CHANGELOG &amp; IMPROVEMENTS:</div>
-                    <ul style=""margin:0; padding-left:18px;"">
-                        {descHtml}
-                    </ul>
+                <div style=""font-size: 12px; color: #64748b; margin-bottom: 22px; padding-bottom: 14px; border-bottom: 1px solid #f1f5f9;"">
+                    Versi: <strong style=""color: #334155;"">{System.Net.WebUtility.HtmlEncode(update.Version)}</strong> &nbsp;&bull;&nbsp; Kategori: {System.Net.WebUtility.HtmlEncode(update.UpdateType)}
                 </div>
 
-                <!-- CTA Button in Microsoft / SAS Blue -->
-                <div style=""margin-top:28px; padding-top:20px; border-top:1px solid #e2e8f0; text-align:center;"">
-                    <a href=""http://localhost:5005"" target=""_blank"" style=""display:inline-block; background:#032954; color:#ffffff; text-decoration:none; font-size:13px; font-weight:600; padding:11px 26px; border:1px solid #032954; letter-spacing:0.02em; border-radius:0px;"">
-                        OPEN SMS SYSTEM &rarr;
+                <!-- Body Text -->
+                <div style=""font-size: 13.5px; line-height: 1.65; color: #334155;"">
+                    {descHtml}
+                </div>
+
+                {actionHtml}
+
+                <!-- Action Button -->
+                <div style=""margin-top: 26px; padding-top: 18px; border-top: 1px solid #f1f5f9;"">
+                    <a href=""http://localhost:5005"" target=""_blank"" style=""display: inline-block; background-color: #0f52ba; color: #ffffff; text-decoration: none; font-size: 13px; font-weight: 600; padding: 9px 20px; border-radius: 4px;"">
+                        Akses Portal UPMS &rarr;
                     </a>
                 </div>
             </td>
         </tr>
 
-        <!-- Professional Footer -->
+        <!-- Simple Footer -->
         <tr>
-            <td style=""background:#f8fafc; padding:18px 28px; border-top:1px solid #cbd5e1; font-size:11px; color:#64748b; line-height:1.6;"">
+            <td style=""padding: 16px 28px; background-color: #f8fafc; border-top: 1px solid #edf2f7; font-size: 11.5px; color: #64748b; line-height: 1.6;"">
                 <table border=""0"" cellpadding=""0"" cellspacing=""0"" width=""100%"">
                     <tr>
                         <td>
-                            <strong style=""color:#0f172a;"">SMS Yasulor Sparepart Operations</strong> &bull; Published by <span style=""color:#032954; font-weight:600;"">{System.Net.WebUtility.HtmlEncode(update.CreatedBy)}</span><br />
-                            Official sparepart inventory &amp; system release notes.
+                            Pemberitahuan resmi dari tim operasional UPMS (Unified Production Platform).<br />
+                            Pesan ini dikirimkan secara otomatis untuk seluruh pengguna terdaftar.
                         </td>
-                        <td align=""right"" style=""font-size:10px; color:#94a3b8;"">
-                            Enterprise TLS 1.3 Active<br />
-                            Confidential &bull; Internal
+                        <td align=""right"" style=""vertical-align: top; font-size: 11px; color: #94a3b8;"">
+                            Internal Memo
                         </td>
                     </tr>
                 </table>
@@ -607,6 +600,91 @@ namespace UPMS.Web.Controllers
     </table>
 </body>
 </html>";
+        }
+
+        private static string FormatMemoDescription(string raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) return "";
+
+            var lines = raw.Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.None);
+            var sb = new StringBuilder();
+            bool inList = false;
+
+            foreach (var line in lines)
+            {
+                var trimmed = line.Trim();
+
+                if (string.IsNullOrWhiteSpace(trimmed))
+                {
+                    if (inList)
+                    {
+                        sb.Append("</ul>\n");
+                        inList = false;
+                    }
+                    sb.Append("<div style=\"height: 10px;\"></div>\n");
+                    continue;
+                }
+
+                // Bullet points
+                if (trimmed.StartsWith("- ") || trimmed.StartsWith("* ") || trimmed.StartsWith("• "))
+                {
+                    if (!inList)
+                    {
+                        sb.Append("<ul style=\"margin: 6px 0 12px 0; padding-left: 20px;\">\n");
+                        inList = true;
+                    }
+                    var bulletText = trimmed.Substring(2).Trim();
+                    sb.Append($"<li style=\"margin-bottom: 6px; color: #334155; font-size: 13.5px; line-height: 1.6;\">{FormatInlineText(bulletText)}</li>\n");
+                    continue;
+                }
+
+                if (inList)
+                {
+                    sb.Append("</ul>\n");
+                    inList = false;
+                }
+
+                // Header lines like Kepada: / Perihal:
+                if (trimmed.StartsWith("Kepada:", StringComparison.OrdinalIgnoreCase) || 
+                    trimmed.StartsWith("Perihal:", StringComparison.OrdinalIgnoreCase))
+                {
+                    var parts = trimmed.Split(new[] { ':' }, 2);
+                    sb.Append($"<div style=\"font-size: 13.5px; color: #334155; margin-bottom: 4px;\"><strong>{System.Net.WebUtility.HtmlEncode(parts[0])}:</strong> {FormatInlineText(parts[1].Trim())}</div>\n");
+                    continue;
+                }
+
+                // Numbered headings e.g. "1. SMS (...)"
+                if (System.Text.RegularExpressions.Regex.IsMatch(trimmed, @"^\d+\.\s+"))
+                {
+                    sb.Append($"<div style=\"margin-top: 14px; margin-bottom: 4px; font-size: 14px; font-weight: 700; color: #0f172a;\">{FormatInlineText(trimmed)}</div>\n");
+                    continue;
+                }
+
+                // Header ending with colon e.g. "Panduan Akses Menu:"
+                if (trimmed.EndsWith(":") && trimmed.Length < 70)
+                {
+                    sb.Append($"<div style=\"margin-top: 14px; margin-bottom: 6px; font-size: 13.5px; font-weight: 700; color: #0f172a;\">{FormatInlineText(trimmed)}</div>\n");
+                    continue;
+                }
+
+                // Standard text paragraph
+                sb.Append($"<p style=\"margin: 0 0 8px 0; font-size: 13.5px; line-height: 1.6; color: #334155;\">{FormatInlineText(trimmed)}</p>\n");
+            }
+
+            if (inList)
+            {
+                sb.Append("</ul>\n");
+            }
+
+            return sb.ToString();
+        }
+
+        private static string FormatInlineText(string text)
+        {
+            string encoded = System.Net.WebUtility.HtmlEncode(text);
+            encoded = System.Text.RegularExpressions.Regex.Replace(encoded, @"\*\*(.+?)\*\*", "<strong>$1</strong>");
+            encoded = System.Text.RegularExpressions.Regex.Replace(encoded, @"\*(.+?)\*", "<em>$1</em>");
+            return encoded;
         }
 
         private static string GetRelativeTime(DateTime date)
