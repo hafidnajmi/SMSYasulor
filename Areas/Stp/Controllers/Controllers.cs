@@ -14,34 +14,53 @@ using global::Stp.Web.Services;
 namespace UPMS.Web.Areas.Stp.Controllers;
 
 [Area("Stp")]
-public class AccountController(UserService users) : Controller
+public class AccountController(UserService users, UPMS.Web.Services.IAuthService authService) : Controller
 {
     [AllowAnonymous, HttpGet]
-    public IActionResult Login(string? returnUrl) => View(model: returnUrl);
+    public IActionResult Login(string? returnUrl)
+    {
+        if (User.Identity?.IsAuthenticated == true)
+        {
+            return Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : RedirectToAction("Index", "Realization", new { area = "Stp" });
+        }
+        return View(model: returnUrl);
+    }
 
     [AllowAnonymous, HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Login(string username, string password, string? returnUrl, CancellationToken ct)
     {
+        // 1. Check STP native user accounts
         var u = await users.ValidateAsync(username ?? "", password ?? "", ct);
-        if (u is null)
+        if (u is not null)
         {
-            ViewBag.Error = "Username atau password salah, atau akun nonaktif.";
-            return View(model: returnUrl);
+            var identity = new ClaimsIdentity(new[]
+            {
+                new Claim(ClaimTypes.Name, u.Username),
+                new Claim("display_name", u.DisplayName),
+                new Claim(ClaimTypes.Role, u.Role)
+            }, CookieAuthenticationDefaults.AuthenticationScheme);
+            await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity));
+            return Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : RedirectToAction("Index", "Realization", new { area = "Stp" });
         }
-        var identity = new ClaimsIdentity(new[]
+
+        // 2. Also allow UPMS / SMS users (e.g. admin, superadmin, developer) to login seamlessly!
+        var upmsUser = await authService.ValidateUserAsync(username ?? "", password ?? "");
+        if (upmsUser != null && upmsUser.IsActive)
         {
-            new Claim(ClaimTypes.Name, u.Username),
-            new Claim("display_name", u.DisplayName),
-            new Claim(ClaimTypes.Role, u.Role)
-        }, CookieAuthenticationDefaults.AuthenticationScheme);
-        await HttpContext.SignInAsync(new ClaimsPrincipal(identity));
-        return Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : RedirectToAction("Index", "Realization", new { area = "Stp" });
+            var principal = authService.CreateClaimsPrincipal(upmsUser);
+            await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, principal);
+            await authService.UpdateLastLoginAsync(upmsUser.Id);
+            return Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : RedirectToAction("Index", "Realization", new { area = "Stp" });
+        }
+
+        ViewBag.Error = "Username atau password salah, atau akun nonaktif.";
+        return View(model: returnUrl);
     }
 
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Logout()
     {
-        await HttpContext.SignOutAsync();
+        await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
         return RedirectToAction(nameof(Login), new { area = "Stp" });
     }
 

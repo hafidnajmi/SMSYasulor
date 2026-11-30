@@ -1,8 +1,7 @@
 @model string?
 @{ 
-    ViewData["Title"] = "Masuk";
-    var refUrl = Context.Request.Headers["Referer"].ToString();
-    var portalUrl = !string.IsNullOrWhiteSpace(refUrl) ? refUrl : "http://localhost:5182";
+    ViewData["Title"] = "Masuk - STP Yasulor";
+    var portalUrl = "/";
 }
 <div class="row justify-content-center mt-5">
     <div class="col-12 col-sm-8 col-md-5 col-lg-4">
@@ -11,18 +10,24 @@
                 <i class="bi bi-arrow-left"></i> Kembali ke Menu Utama
             </a>
         </div>
-        <form method="post" class="card shadow-sm">
+        <form method="post" class="card shadow-sm border-0 rounded-3">
             <div class="card-body p-4">
                 <div class="text-center mb-3">
-                    <img src="/logo-stp.png" alt="STP Yasulor" style="max-height: 55px; max-width: 100%; object-fit: contain;" class="mb-2" />
+                    <img src="/stp/logo-stp.png" alt="STP Yasulor" style="max-height: 60px; max-width: 100%; object-fit: contain;" class="mb-2" />
                     <h5 class="mb-0 fw-semibold text-dark">Short Term Planner</h5>
-                    <small class="text-muted">Production Planning System</small>
+                    <small class="text-muted">Production Planning System · PT Yasulor Indonesia</small>
                 </div>
                 @if (ViewBag.Error is string e) { <div class="alert alert-danger py-2 small">@e</div> }
                 <input type="hidden" name="returnUrl" value="@Model" />
-                <div class="mb-2"><input name="username" class="form-control" placeholder="Username" autocomplete="username" required autofocus /></div>
-                <div class="mb-3"><input name="password" type="password" class="form-control" placeholder="Password" autocomplete="current-password" required /></div>
-                <button class="btn btn-primary w-100">Masuk</button>
+                <div class="mb-2">
+                    <label class="form-label small text-muted mb-1">Username</label>
+                    <input name="username" class="form-control" placeholder="Masukkan username" autocomplete="username" required autofocus />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small text-muted mb-1">Password</label>
+                    <input name="password" type="password" class="form-control" placeholder="Masukkan password" autocomplete="current-password" required />
+                </div>
+                <button class="btn btn-primary w-100 py-2 fw-medium shadow-sm">Masuk ke STP</button>
             </div>
         </form>
     </div>

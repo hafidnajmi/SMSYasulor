@@ -151,14 +151,17 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
                 context.Response.StatusCode = StatusCodes.Status401Unauthorized;
                 return Task.CompletedTask;
             }
+            if (context.Request.Path.StartsWithSegments("/stp"))
+            {
+                context.Response.Redirect("/stp/Account/Login?returnUrl=" + Uri.EscapeDataString(context.Request.Path + context.Request.QueryString));
+                return Task.CompletedTask;
+            }
             if (context.Request.Path.StartsWithSegments("/im-digital"))
             {
                 context.Response.Redirect("/im-digital/login?ReturnUrl=" + Uri.EscapeDataString(context.Request.Path + context.Request.QueryString));
+                return Task.CompletedTask;
             }
-            else
-            {
-                context.Response.Redirect(context.RedirectUri);
-            }
+            context.Response.Redirect(context.RedirectUri);
             return Task.CompletedTask;
         };
         options.Events.OnRedirectToAccessDenied = context =>
@@ -168,14 +171,17 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
                 context.Response.StatusCode = StatusCodes.Status403Forbidden;
                 return Task.CompletedTask;
             }
+            if (context.Request.Path.StartsWithSegments("/stp"))
+            {
+                context.Response.Redirect("/stp/Account/Denied");
+                return Task.CompletedTask;
+            }
             if (context.Request.Path.StartsWithSegments("/im-digital"))
             {
                 context.Response.Redirect("/im-digital/login");
+                return Task.CompletedTask;
             }
-            else
-            {
-                context.Response.Redirect(context.RedirectUri);
-            }
+            context.Response.Redirect(context.RedirectUri);
             return Task.CompletedTask;
         };
     });

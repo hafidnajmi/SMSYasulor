@@ -1,6 +1,6 @@
 @inject AlertService Alerts
 @{
-    var isStp = User.IsInRole(Roles.Stp);
+    var isStp = User.IsInRole(Roles.Stp) || User.IsInRole("Admin") || User.IsInRole("SuperAdmin") || User.IsInRole("DEVELOPER") || User.IsInRole("admin") || User.IsInRole("developer");
     var badge = User.Identity?.IsAuthenticated == true ? await Alerts.BadgeCountAsync(CurrentUser.From(User), Context.RequestAborted) : 0;
     var ctrl = ViewContext.RouteData.Values["controller"]?.ToString();
     string Active(string c) => ctrl == c ? "active" : "";
@@ -51,9 +51,12 @@
                         </a>
                         @{
                             var userDisp = User.FindFirst("display_name")?.Value ?? User.FindFirst(System.Security.Claims.ClaimTypes.GivenName)?.Value ?? User.Identity?.Name ?? "";
-                            var userRole = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? "";
+                            var rawRole = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? "";
+                            var roleDisplay = rawRole.Equals("Admin", StringComparison.OrdinalIgnoreCase) || rawRole.Equals("SuperAdmin", StringComparison.OrdinalIgnoreCase) ? "Administrator" :
+                                              rawRole.Equals("DEVELOPER", StringComparison.OrdinalIgnoreCase) ? "Developer" :
+                                              Roles.Label(rawRole);
                         }
-                        <span class="small text-secondary">@userDisp · @Roles.Label(userRole)</span>
+                        <span class="small text-secondary">@userDisp · @roleDisplay</span>
                         <button class="btn btn-sm btn-outline-secondary"><i class="bi bi-box-arrow-right"></i> Keluar</button>
                     </form>
                 </div>
