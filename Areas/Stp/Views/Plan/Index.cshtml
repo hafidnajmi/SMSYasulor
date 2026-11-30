@@ -1,0 +1,152 @@
+@model PlanView
+@{
+    ViewData["Title"] = "Plan & Kapasitas";
+    var id = CultureInfo.GetCultureInfo("id-ID");
+    string N(double v) => v.ToString("N0", id);
+    string P(double? v) => v is null ? "–" : v.Value.ToString("P0", id);
+    string Sc(double? s) => s is null ? "" : s > 1 ? "table-danger fw-semibold" : s > 0.85 ? "table-warning" : "";
+    var r = Model.Report;
+}
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div>
+        <h4 class="mb-0">Plan & Kapasitas per Line</h4>
+        <div class="small-muted">Plan bulan berjalan + 2 bulan ke depan dari Production Plan. Saturation = shift dibutuhkan ÷ shift tersedia; shift dibutuhkan = plan ÷ (Speed × EEM × 430 menit); shift tersedia = 3 × hari kerja − shift PM (Plan/Execute 1, Overhaul 3; bila jadwal PM bulan itu belum diupload: 2 shift per line).</div>
+    </div>
+    <form method="get">
+        <select name="period" class="form-select form-select-sm" onchange="this.form.submit()">
+            @foreach (var p in Model.Periods.DefaultIfEmpty(Model.Period))
+            {
+                <option value="@p" selected="@(p == Model.Period)">Plan @DateTime.ParseExact(p, "yyyy-MM", null).ToString("MMMM yyyy", id)</option>
+            }
+        </select>
+    </form>
+</div>
+
+@if (Model.Error is not null)
+{
+    <div class="alert alert-info"><i class="bi bi-info-circle"></i> @Model.Error
+        @if (User.IsInRole(Roles.Stp)) { <a asp-controller="Upload" asp-action="Index" class="alert-link ms-1">Upload data</a> }
+    </div>
+}
+else if (r is not null)
+{
+    foreach (var w in r.Warnings) { <div class="alert alert-warning py-1 small mb-2">@w</div> }
+
+    <div class="row g-3 mb-3">
+        @foreach (var (unit, months) in r.ByUnit())
+        {
+            <div class="col-12 col-lg-6">
+                <div class="card shadow-sm h-100"><div class="card-body">
+                    <h6>@unit</h6>
+                    <table class="table table-sm table-num mb-0">
+                        <thead><tr><th></th>@for (var i = 0; i < 3; i++) { <th class="num">@r.MonthLabels[i]</th> }</tr></thead>
+                        <tbody>
+                            <tr><td>Plan (Eqv)</td>@foreach (var m in months) { <td class="num">@N(m.PlanEqv)</td> }</tr>
+                            <tr><td>Plan (1-1)</td>@foreach (var m in months) { <td class="num">@N(m.PlanQty)</td> }</tr>
+                            <tr><td>Hari kerja</td>@foreach (var m in months) { <td class="num">@m.WorkingDays.ToString("0.#", id)</td> }</tr>
+                            <tr><td>Shift dibutuhkan / tersedia</td>@foreach (var m in months) { <td class="num">@N(m.RequiredShifts) / @N(m.AvailableShifts)</td> }</tr>
+                            <tr><td>Saturation rata-rata</td>@foreach (var m in months) { <td class="num @Sc(m.Saturation)">@P(m.Saturation)</td> }</tr>
+                        </tbody>
+                    </table>
+                </div></div>
+            </div>
+        }
+    </div>
+
+    <div class="card shadow-sm mb-3"><div class="card-body">
+        <h6 class="mb-2">Saturation per line (M, M+1, M+2)</h6>
+        <canvas id="satChart" height="70"></canvas>
+    </div></div>
+
+    <div class="bg-white border p-2 mb-4">
+        <div class="d-flex flex-wrap gap-2 mb-2 align-items-center">
+            <input id="lineFilter" class="form-control form-control-sm" style="max-width:240px" placeholder="Cari line / kategori…" />
+            <span class="small-muted">Klik baris line untuk melihat SKU. Merah = &gt; 100%, kuning = &gt; 85%.</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm table-hover table-num table-sticky align-middle" id="capTable">
+                <thead>
+                    <tr><th rowspan="2">Site</th><th rowspan="2">Kategori</th><th rowspan="2">Line</th>
+                        @for (var i = 0; i < 3; i++) { <th colspan="3" class="text-center border-start">@r.MonthLabels[i]</th> }
+                        <th rowspan="2" class="num border-start">Output/hari @@100%</th><th rowspan="2" class="num">PPDS @r.MonthLabels[0]</th></tr>
+                    <tr>@for (var i = 0; i < 3; i++) { <th class="num border-start">Plan Eqv</th><th class="num">PM shift</th><th class="num">Saturation</th> }</tr>
+                </thead>
+                <tbody>
+                @foreach (var l in r.Lines)
+                {
+                    var rid = "l" + l.Line;
+                    <tr class="line-row" data-target="@rid" style="cursor:pointer">
+                        <td>@l.ProductionUnit</td><td>@l.CatLine</td>
+                        <td class="fw-semibold"><i class="bi bi-caret-right-fill small text-secondary"></i> @l.Line @if (l.SkusWithoutParams > 0) { <span class="badge text-bg-warning" title="SKU tanpa Speed/EEM">@l.SkusWithoutParams</span> }</td>
+                        @foreach (var m in l.Months)
+                        {
+                            <td class="num border-start">@N(m.PlanEqv)</td>
+                            <td class="num">@(m.PmShifts == 0 ? "" : m.PmShifts.ToString())</td>
+                            <td class="num @Sc(m.Saturation)">@P(m.Saturation)</td>
+                        }
+                        <td class="num border-start">@(l.Months[0].DailyOutput is { } d ? N(d) : "–")</td>
+                        <td class="num">@N(l.Months[0].PpdsQty)</td>
+                    </tr>
+                    <tr class="sku-row d-none" id="@rid"><td colspan="14" class="bg-light">
+                        <table class="table table-sm table-num mb-1 small">
+                            <thead><tr><th>Material</th><th>Deskripsi</th><th class="num">Eqv</th><th class="num">Speed</th><th class="num">EEM</th><th class="num">Output/shift</th>
+                                @for (var i = 0; i < 3; i++) { <th class="num">Plan M@(i == 0 ? "" : "+" + i)</th> }
+                                <th class="num">Shift M</th><th class="num">PPDS M</th>
+                                @if (r.HasPreviousPlan) { <th class="num" title="Selisih vs versi plan sebelumnya">Δ vs versi lalu</th> }
+                            </tr></thead>
+                            <tbody>
+                            @foreach (var s in l.Skus)
+                            {
+                                var delta = s.PrevPlanM0 is null ? (double?)null : s.Plan.PlanM0 - s.PrevPlanM0.Value;
+                                <tr>
+                                    <td>@s.Plan.MaterialCode</td><td>@s.Plan.Description</td><td class="num">@s.Plan.Eqv.ToString("0.###", id)</td>
+                                    <td class="num">@(s.Speed?.ToString("0.#", id) ?? "–")</td><td class="num">@(s.Eem?.ToString("0.00", id) ?? "–")</td>
+                                    <td class="num">@(s.ShiftlyOutput is { } so ? N(so) : "–")</td>
+                                    <td class="num">@N(s.Plan.PlanM0)</td><td class="num">@N(s.Plan.PlanM1)</td><td class="num">@N(s.Plan.PlanM2)</td>
+                                    <td class="num">@s.RequiredShifts[0].ToString("0.0", id)</td>
+                                    <td class="num @(s.PpdsQtyM0 > 0 && Math.Abs(s.PpdsQtyM0 - s.Plan.PlanM0) > 0.05 * Math.Max(1, s.Plan.PlanM0) ? "text-danger" : "")">@N(s.PpdsQtyM0)</td>
+                                    @if (r.HasPreviousPlan) { <td class="num @(delta is null || delta == 0 ? "" : delta > 0 ? "text-success" : "text-danger")">@(delta is null ? "baru" : delta == 0 ? "" : N(delta.Value))</td> }
+                                </tr>
+                            }
+                            </tbody>
+                        </table>
+                    </td></tr>
+                }
+                </tbody>
+            </table>
+        </div>
+        <div class="small-muted">
+            Plan: @Model.Plan!.FileName (@Model.Plan.UploadedBy) @if (Model.PreviousPlan is not null) { <span>· dibandingkan dengan versi sebelumnya @Model.PreviousPlan.FileName</span> }
+            · Format Code: @Model.FormatCode!.FileName · PPDS M = qty order PPDS FG/SF yang mulai di bulan @r.MonthLabels[0] (merah bila beda &gt; 5% dari plan).
+        </div>
+    </div>
+
+    @section Scripts {
+        <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+        <script>
+            (function () {
+                const lines = @Json.Serialize(r.Lines.Where(l => l.ProductionUnit is "UP1" or "UP2").Select(l => new { line = l.Line, s = l.Months.Select(m => m.Saturation is null ? 0 : Math.Round(m.Saturation.Value * 100, 1)) }));
+                const labels = @Json.Serialize(r.MonthLabels);
+                const colors = ['rgba(13,110,253,.75)', 'rgba(13,110,253,.45)', 'rgba(13,110,253,.2)'];
+                new Chart(document.getElementById('satChart'), {
+                    type: 'bar',
+                    data: { labels: lines.map(l => l.line), datasets: labels.map((lb, i) => ({ label: lb, data: lines.map(l => l.s[i]), backgroundColor: colors[i] })) },
+                    options: { responsive: true, plugins: { legend: { position: 'bottom' } },
+                        scales: { y: { ticks: { callback: v => v + '%' }, suggestedMax: 120 } } }
+                });
+                document.querySelectorAll('.line-row').forEach(tr => tr.addEventListener('click', () => {
+                    document.getElementById(tr.dataset.target).classList.toggle('d-none');
+                }));
+                const f = document.getElementById('lineFilter');
+                f.addEventListener('input', () => {
+                    const q = f.value.toLowerCase();
+                    document.querySelectorAll('.line-row').forEach(tr => {
+                        const show = tr.innerText.toLowerCase().includes(q);
+                        tr.style.display = show ? '' : 'none';
+                        if (!show) document.getElementById(tr.dataset.target).classList.add('d-none');
+                    });
+                });
+            })();
+        </script>
+    }
+}

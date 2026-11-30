@@ -1,0 +1,93 @@
+@model IReadOnlyList<DatasetInfo>
+@{
+    ViewData["Title"] = "Upload Data";
+    var id = CultureInfo.GetCultureInfo("id-ID");
+    string Local(DateTime utc) => TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.SpecifyKind(utc, DateTimeKind.Utc), "Asia/Jakarta").ToString("dd MMM yyyy HH:mm", id);
+    var forms = new[]
+    {
+        (DatasetKinds.Mb51, "MB51 (harian)", "bi-box-seam", "Export SAP MB51 dari tanggal 1 bulan berjalan. Baris dikelompokkan otomatis per bulan tanggal produksi dan digabung dengan data yang sudah ada (tanpa dobel), jadi file yang mencakup akhir bulan lalu juga masuk ke bulan lalu.", true),
+        (DatasetKinds.Plan, "Production Plan (bulanan)", "bi-table", "File asli dari CP: Detail Production Plan_Snapshot (dibaca dari sheet \"Monthly (1-1)\" dan \"Monthly (Eqv)\"). Upload Format Code dulu supaya SKU Mitrapak mendapat line.", true),
+        (DatasetKinds.Calendar, "Kalender kerja", "bi-calendar-check", "Calendar.xlsx dengan kolom WorkDays dan Status. Hanya status \"Working\" yang dihitung.", false),
+        (DatasetKinds.FormatCode, "Format Code (kapasitas)", "bi-speedometer2", "Format Code.xlsx: sheet \"Format Code\" (Item Code, Line UP, Format Code, Speed, EEM) + sheet \"Code\" (MOD/Speed/EEM per bulan).", false),
+        (DatasetKinds.PmSchedule, "Jadwal PM mesin (SMS)", "bi-tools", "Export Manage PM dari SMS (Jadwal_PM_YYYY_MM.xlsx). Kode line SMS + \"L\" = line produksi (J4 → LJ4).", false),
+        (DatasetKinds.PoMitrapak, "PO Mitrapak (harian)", "bi-truck", "Export SAP PO subcon (POMitrapak_….xlsx): Purchasing Document, Material, Delivery Date, Still to be delivered (qty). Dipakai untuk \"MTD with PO\".", false),
+        (DatasetKinds.VupProd, "V_UP_PROD Realization (harian)", "bi-diagram-3", "Sheet V_UP_PROD_REALIZATION (ProductionLine, OCNumber, ProductNo, …): line aktual tiap order, karena MB51 tidak memuat line. Bisa upload workbook Daily Realization_MB51 langsung.", false)
+    };
+}
+<h4>Upload Data</h4>
+<p class="small-muted">Setiap upload disimpan sebagai versi baru; laporan selalu memakai versi terakhir per periode. Data lebih dari 12 bulan dihapus otomatis.</p>
+
+<div class="row g-3 mb-4">
+    @foreach (var (kind, title, icon, hint, hasPeriod) in forms)
+    {
+        <div class="col-12 col-md-6 col-xl-3">
+            <form method="post" enctype="multipart/form-data" class="card h-100 shadow-sm">
+                <div class="card-body">
+                    <h6><i class="bi @icon text-primary"></i> @title</h6>
+                    <p class="small-muted">@hint</p>
+                    <input type="hidden" name="kind" value="@kind" />
+                    <input type="file" name="file" accept=".xlsx" class="form-control form-control-sm mb-2" required />
+                    @if (hasPeriod)
+                    {
+                        <label class="small-muted">Bulan (opsional)</label>
+                        <input type="month" name="period" class="form-control form-control-sm mb-1" title="Kosongkan untuk deteksi otomatis" />
+                        <div class="small-muted mb-2">@(kind == DatasetKinds.Mb51
+                            ? "Kosongkan = otomatis per bulan. Isi = hanya baris bulan itu (mis. memasukkan data bulan lalu)."
+                            : "Kosongkan = bulan pertama di file. Isi = ambil kolom bulan itu dari file (mis. plan bulan lalu).")</div>
+                        @if (kind == DatasetKinds.Mb51)
+                        {
+                            <label class="form-check-label small mb-2"><input type="checkbox" name="replace" value="true" class="form-check-input" />
+                                Ganti total data bulan tsb (bukan digabung)</label>
+                        }
+                    }
+                    <button class="btn btn-primary btn-sm"><i class="bi bi-upload"></i> Upload</button>
+                </div>
+            </form>
+        </div>
+    }
+</div>
+
+<h5 class="mt-2">Data feasibility (snapshot harian, Modul C)</h5>
+<p class="small-muted">Upload versi terbaru tiap pagi. Halaman Feasibility memakai versi terakhir dari masing-masing file.</p>
+<div class="row g-3 mb-4">
+    @{
+        var feasHints = new Dictionary<string, string>
+        {
+            [DatasetKinds.Feasitool] = "Export Zfeasitool asli (sebelum diolah): baris @3T@ = FG/SF, di bawahnya komponen; kolom minggu '48 (2026.11.23)'.",
+            [DatasetKinds.Ppds] = "Snapshot PPDS dari SAP. Bila workbook punya sheet ORIG, sheet itu yang dibaca.",
+            [DatasetKinds.Procockpit] = "Export Procockpit (Data Name 'projected stock A + B' & 'Requirements', kolom W48, W49, …).",
+            [DatasetKinds.Stock] = "Export stock SAP (Unrestricted, In Quality Insp., Blocked, Restricted). Stock OK = UU + QI.",
+            [DatasetKinds.Bom] = "Export BOM SAP (header, alternative, item, qty, unit, material type, loss %). Cukup diupload saat ada perubahan.",
+            [DatasetKinds.ProcessPlan] = "File Daily Plan Process & Weighing (sheet Planning). Dipakai sebagai jadwal bulk siap menggantikan jadwal bulk PPDS.",
+            [DatasetKinds.PmException] = "Daftar komponen yang boleh menyusul (kolom Component, EXCEPTION = OK). Bisa pakai sheet 'Exception PM' dari FeasitoolRPM."
+        };
+    }
+    @foreach (var (kind, label, required) in FeasibilityService.Kinds)
+    {
+        <div class="col-12 col-md-6 col-xl-4">
+            <form method="post" enctype="multipart/form-data" class="card h-100 shadow-sm">
+                <div class="card-body">
+                    <h6><i class="bi bi-file-earmark-spreadsheet text-primary"></i> @label @(required ? "" : "(opsional)")</h6>
+                    <p class="small-muted">@feasHints[kind]</p>
+                    <input type="hidden" name="kind" value="@kind" />
+                    <input type="file" name="file" accept=".xlsx" class="form-control form-control-sm mb-2" required />
+                    <button class="btn btn-primary btn-sm"><i class="bi bi-upload"></i> Upload</button>
+                </div>
+            </form>
+        </div>
+    }
+</div>
+
+<h6>Riwayat upload</h6>
+<div class="table-responsive bg-white border">
+    <table class="table table-sm mb-0">
+        <thead><tr><th>Waktu (WIB)</th><th>Jenis</th><th>Periode</th><th>File</th><th class="text-end">Baris</th><th>Oleh</th></tr></thead>
+        <tbody>
+        @foreach (var d in Model)
+        {
+            <tr><td>@Local(d.UploadedAtUtc)</td><td>@d.Kind</td><td>@d.Period</td><td>@d.FileName</td><td class="text-end">@d.RowCount.ToString("N0", id)</td><td>@d.UploadedBy</td></tr>
+        }
+        @if (Model.Count == 0) { <tr><td colspan="6" class="text-center text-secondary">Belum ada upload.</td></tr> }
+        </tbody>
+    </table>
+</div>

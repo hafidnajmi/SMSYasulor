@@ -1,0 +1,117 @@
+@model IReadOnlyList<FeedbackItem>
+@{
+    ViewData["Title"] = "Feedback";
+    var id = CultureInfo.GetCultureInfo("id-ID");
+    var u = CurrentUser.From(User);
+    var pre = (FeedbackForm)ViewBag.Prefill;
+    var statusFilter = ViewBag.StatusFilter as string;
+    string Local(DateTime utc) => TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.SpecifyKind(utc, DateTimeKind.Utc), "Asia/Jakarta").ToString("dd MMM HH:mm", id);
+    string StatusBadge(string s) => s switch
+    {
+        FeedbackStatus.New => "text-bg-primary", FeedbackStatus.InProgress => "text-bg-warning",
+        FeedbackStatus.Accepted => "text-bg-success", _ => "text-bg-secondary"
+    };
+}
+<h4>Feedback ke Short Term Planner</h4>
+<p class="small-muted">Usulan sequence (kurangi changeover), perubahan kedatangan PM/RM, jadwal perbaikan mesin, atau komentar. Setiap feedback terikat ke order, material, atau line, dan STP memberi keputusan.</p>
+
+<div class="row g-3">
+    @if (u.CanGiveFeedback)
+    {
+        <div class="col-12 col-xl-4">
+            <form asp-action="Create" method="post" class="card shadow-sm" id="fbForm">
+                <div class="card-body">
+                    <h6 class="mb-3"><i class="bi bi-chat-square-text text-primary"></i> Feedback baru</h6>
+                    <div class="mb-2">
+                        <label class="form-label small mb-0">Jenis</label>
+                        <select name="Type" id="fbType" class="form-select form-select-sm">
+                            @foreach (var t in FeedbackTypes.All) { <option value="@t" selected="@(t == pre.Type)">@FeedbackTypes.Label(t)</option> }
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small mb-0">Kategori alasan</label>
+                        <select name="Reason" class="form-select form-select-sm">
+                            <option value="">–</option>
+                            @foreach (var r in ReasonCategories.Default) { <option>@r</option> }
+                        </select>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-4"><label class="form-label small mb-0">Line</label><input name="Line" value="@pre.Line" class="form-control form-control-sm" placeholder="LB5" /></div>
+                        <div class="col-8"><label class="form-label small mb-0">Order PPDS</label><input name="OrderNumber" value="@pre.OrderNumber" class="form-control form-control-sm" placeholder="300000306302" /></div>
+                    </div>
+                    <div class="mb-2"><label class="form-label small mb-0">Material / komponen</label><input name="Material" value="@pre.Material" class="form-control form-control-sm" placeholder="G5080200 / 3612625555536" /></div>
+                    <div class="row g-2 mb-2 fb-eta">
+                        <div class="col-6"><label class="form-label small mb-0">ETA</label><input type="date" name="EtaDate" class="form-control form-control-sm" /></div>
+                        <div class="col-6"><label class="form-label small mb-0">Qty datang</label><input type="number" step="any" name="EtaQty" class="form-control form-control-sm" /></div>
+                    </div>
+                    <div class="row g-2 mb-2 fb-machine">
+                        <div class="col-6"><label class="form-label small mb-0">Tanggal mulai</label><input type="date" name="DownDate" class="form-control form-control-sm" /></div>
+                        <div class="col-6"><label class="form-label small mb-0">Durasi (shift)</label><input type="number" min="1" max="21" name="DownShifts" value="1" class="form-control form-control-sm" /></div>
+                    </div>
+                    <div class="mb-2"><label class="form-label small mb-0">Pesan</label><textarea name="Message" rows="3" class="form-control form-control-sm" required placeholder="Mis. gabungkan order G5080100 & G5080200 di LB5 supaya changeover berkurang"></textarea></div>
+                    <button class="btn btn-primary btn-sm"><i class="bi bi-send"></i> Kirim</button>
+                </div>
+            </form>
+        </div>
+    }
+    <div class="col-12 @(u.CanGiveFeedback ? "col-xl-8" : "")">
+        <div class="d-flex gap-2 mb-2 small">
+            <a class="btn btn-sm @(string.IsNullOrEmpty(statusFilter) ? "btn-dark" : "btn-outline-secondary")" asp-action="Index">Semua</a>
+            <a class="btn btn-sm @(statusFilter == "open" ? "btn-dark" : "btn-outline-secondary")" asp-action="Index" asp-route-status="open">Belum selesai</a>
+            @foreach (var s in new[] { FeedbackStatus.Accepted, FeedbackStatus.Rejected })
+            {
+                <a class="btn btn-sm @(statusFilter == s ? "btn-dark" : "btn-outline-secondary")" asp-action="Index" asp-route-status="@s">@s</a>
+            }
+        </div>
+        @if (Model.Count == 0) { <div class="alert alert-light border">Belum ada feedback.</div> }
+        @foreach (var f in Model)
+        {
+            <div class="card shadow-sm mb-2" id="fb@(f.Id)">
+                <div class="card-body py-2">
+                    <div class="d-flex flex-wrap justify-content-between gap-2">
+                        <div>
+                            <span class="badge @StatusBadge(f.Status)">@f.Status</span>
+                            <span class="badge text-bg-light border">@FeedbackTypes.Label(f.Type)</span>
+                            @if (!string.IsNullOrEmpty(f.Reason)) { <span class="badge text-bg-light border">@f.Reason</span> }
+                            <strong class="ms-1">#@f.Id · @CollaborationService.Target(f)</strong>
+                        </div>
+                        <div class="small-muted">@f.AuthorName (@Roles.Label(f.AuthorRole)) · @Local(f.CreatedAtUtc)</div>
+                    </div>
+                    <div class="mt-1" style="white-space:pre-line">@f.Message</div>
+                    @if (f.EtaDate is not null) { <div class="small mt-1"><i class="bi bi-truck"></i> ETA @f.EtaDate.Value.ToString("ddd dd MMM yyyy", id)@(f.EtaQty is null ? "" : $" · {f.EtaQty.Value.ToString("N0", id)}")</div> }
+                    @if (f.DownDate is not null) { <div class="small mt-1"><i class="bi bi-tools"></i> Mesin berhenti mulai @f.DownDate.Value.ToString("ddd dd MMM yyyy", id) · @f.DownShifts shift</div> }
+                    @if (f.RespondedAtUtc is not null)
+                    {
+                        <div class="small mt-2 p-2 bg-light border rounded"><strong>@f.RespondedBy</strong> (@Local(f.RespondedAtUtc.Value)): @(f.Response ?? f.Status)</div>
+                    }
+                    @if (u.IsStp && FeedbackStatus.IsOpen(f.Status))
+                    {
+                        <form asp-action="Respond" method="post" class="row g-2 mt-1">
+                            <input type="hidden" name="id" value="@f.Id" />
+                            <div class="col-md-3">
+                                <select name="status" class="form-select form-select-sm">
+                                    @foreach (var s in FeedbackStatus.All.Skip(1)) { <option>@s</option> }
+                                </select>
+                            </div>
+                            <div class="col-md-7"><input name="response" class="form-control form-control-sm" placeholder="Tanggapan / alasan (wajib bila ditolak)" /></div>
+                            <div class="col-md-2"><button class="btn btn-outline-primary btn-sm w-100">Simpan</button></div>
+                        </form>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const t = document.getElementById('fbType'); if (!t) return;
+            function toggle() {
+                document.querySelectorAll('.fb-eta').forEach(e => e.style.display = t.value === 'material_eta' ? '' : 'none');
+                document.querySelectorAll('.fb-machine').forEach(e => e.style.display = t.value === 'machine' ? '' : 'none');
+            }
+            t.addEventListener('change', toggle); toggle();
+        })();
+    </script>
+}

@@ -1,0 +1,9 @@
+body { background: #f5f6f8; font-size: .925rem; }
+.kpi-card .value { font-size: 1.6rem; font-weight: 600; line-height: 1.1; }
+.kpi-card .label { font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; color: #6c757d; }
+.table-num td.num, .table-num th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.table-sticky thead th { position: sticky; top: 0; background: #fff; z-index: 1; }
+.trend-bad { color: #b02a37; font-weight: 600; }
+.trend-warn { color: #997404; font-weight: 600; }
+.trend-good { color: #146c43; font-weight: 600; }
+.small-muted { font-size: .78rem; color: #6c757d; }

@@ -1,0 +1,270 @@
+@using Stp.Core.CallOff
+@model CallOffView
+@{
+    ViewData["Title"] = "RM Call Off";
+    var id = CultureInfo.GetCultureInfo("id-ID");
+    string N(double v) => v.ToString("N0", id);
+    string Local(DateTime utc) => TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.SpecifyKind(utc, DateTimeKind.Utc), "Asia/Jakarta").ToString("dd MMM yyyy HH:mm", id);
+    var canEdit = User.IsInRole(Roles.Stp) || User.IsInRole(Roles.Procurement);
+    var isStp = User.IsInRole(Roles.Stp);
+    var r = Model.Report;
+    var s = Model.Settings;
+    var today = CallOffService.Today;
+    string UrgClass(SuggestionUrgency u) => u switch { SuggestionUrgency.Late => "danger", SuggestionUrgency.Today => "danger", SuggestionUrgency.Soon => "warning", _ => "secondary" };
+    string UrgLabel(SuggestionUrgency u) => u switch { SuggestionUrgency.Late => "Terlambat", SuggestionUrgency.Today => "Request hari ini", SuggestionUrgency.Soon => "Segera", _ => "Terjadwal" };
+    string StatusLabel(CallOffStatus st) => st switch { CallOffStatus.Requested => "Direquest", CallOffStatus.Confirmed => "Dikonfirmasi supplier", CallOffStatus.Arrived => "Sudah datang", _ => "Batal" };
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div>
+        <h4 class="mb-0">RM Call Off</h4>
+        <div class="small-muted">RM @string.Join(", ", s.Materials) · request ke supplier minimal <strong>@s.LeadDays hari kalender</strong> sebelum kedatangan ·
+            kedatangan @s.BufferDays hari sebelum tanggal processing (Daily Plan Process &amp; Weighing)@(s.KeepTankFull ? " · tangki diisi lagi begitu ada ruang untuk 1 truk" : "") · semua qty dalam kg</div>
+    </div>
+</div>
+
+@if (Model.Error is not null)
+{
+    <div class="alert alert-info"><i class="bi bi-info-circle"></i> @Model.Error
+        @if (isStp) { <a asp-controller="Upload" asp-action="Index" class="alert-link ms-1">Upload data</a> }</div>
+}
+else if (r is not null)
+{
+    @foreach (var w in r.Warnings) { <div class="alert alert-warning py-2 small mb-2">@w</div> }
+
+    var sug = r.Suggestions.OrderBy(x => x.RequestBy).ToList();
+    <div class="row g-3 mb-3">
+        @foreach (var m in r.Materials)
+        {
+            var next = m.Suggestions.OrderBy(x => x.RequestBy).FirstOrDefault();
+            <div class="col-12 col-lg-4">
+                <div class="card kpi-card shadow-sm h-100 @(next is { Urgency: SuggestionUrgency.Late or SuggestionUrgency.Today } ? "border-danger" : next is { Urgency: SuggestionUrgency.Soon } ? "border-warning" : "")">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between">
+                            <div><div class="label">RM @m.Material</div><div class="fw-semibold">@m.Description</div><div class="small-muted">@(m.Supplier.Length > 0 ? m.Supplier : "supplier tidak diketahui")</div></div>
+                            <div class="text-end"><div class="small-muted">Stock OK</div><div class="value fs-4">@N(m.StockOkKg)</div><div class="small-muted">@(m.CoverDays is { } cd ? $"cover ±{cd.ToString("N0", id)} hari" : "")</div></div>
+                        </div>
+                        <table class="table table-sm table-borderless small mb-0 mt-2">
+                            <tr><td>Kebutuhan s.d. @r.HorizonEnd.ToString("dd MMM", id)</td><td class="num">@N(m.Needs.Sum(n => n.RmKg)) kg · @m.Needs.Count batch</td></tr>
+                            <tr><td>Call off terbuka</td><td class="num">@N(m.OpenCallOffs.Sum(c => c.QtyKg)) kg · @m.OpenCallOffs.Count kali</td></tr>
+                            <tr><td>Stock kurang mulai</td><td class="num @(m.FirstShortDate is null ? "text-success" : "text-danger fw-semibold")">@(m.FirstShortDate?.ToString("ddd, dd MMM", id) ?? "aman s.d. horizon")</td></tr>
+                            <tr><td>Kelipatan call off (1 truk)</td><td class="num">@(m.RoundingKg > 0 ? N(m.RoundingKg) + " kg" : "–")@(m.SafetyKg > 0 ? $" · safety {N(m.SafetyKg)} kg" : "")</td></tr>
+                            @if (m.TankKg > 0)
+                            {
+                                var fill = m.StockOkKg / m.TankKg;
+                                <tr><td>Tangki</td><td class="num">@N(m.TankKg) kg · terisi @fill.ToString("P0", id) · ruang @N(Math.Max(0, m.TankKg - m.StockOkKg))</td></tr>
+                                <tr><td colspan="2" class="pt-0"><div class="progress" style="height:6px"><div class="progress-bar @(fill > 1 ? "bg-danger" : "")" style="width:@(Math.Min(100, fill * 100).ToString(CultureInfo.InvariantCulture))%"></div></div></td></tr>
+                            }
+                        </table>
+                        @if (next is not null)
+                        {
+                            <div class="alert alert-@UrgClass(next.Urgency) py-1 px-2 small mb-0 mt-2">
+                                <strong>@UrgLabel(next.Urgency):</strong> request s.d. @next.RequestBy.ToString("ddd dd MMM", id) · @N(next.QtyKg) kg datang @next.ArrivalDate.ToString("dd MMM", id)
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    <div class="card shadow-sm mb-3"><div class="card-body">
+        <h6>Usulan call off <span class="small-muted fw-normal">(isi tangki begitu ada ruang 1 truk, atau tambahan bila stock kurang; qty kelipatan truk dari Procockpit; tidak melebihi kapasitas tangki)</span></h6>
+        @if (sug.Count == 0)
+        {
+            <div class="small text-success"><i class="bi bi-check-circle"></i> Tidak ada call off baru yang perlu direquest sampai @r.HorizonEnd.ToString("dd MMM yyyy", id).</div>
+        }
+        else
+        {
+            <div class="table-responsive"><table class="table table-sm table-hover table-num mb-0">
+                <thead><tr><th>Status</th><th>RM</th><th>Jenis</th><th>Request paling lambat</th><th>Datang</th><th>Stock kurang</th><th class="num">Kurang (kg)</th><th class="num">Usulan qty (kg)</th><th class="num">Stock setelah datang</th><th></th></tr></thead>
+                <tbody>
+                @foreach (var x in sug)
+                {
+                    <tr>
+                        <td><span class="badge text-bg-@UrgClass(x.Urgency)">@UrgLabel(x.Urgency)</span></td>
+                        <td class="fw-semibold">@x.Material</td>
+                        <td>@(x.TankRefill ? "Isi tangki" : "Stock kurang")@if (x.OverCapacity) { <span class="badge text-bg-warning ms-1" title="Qty ini melebihi ruang tangki pada tanggal datang; pecah kedatangan atau geser jadwal">&gt; tangki</span> }</td>
+                        <td>@x.RequestBy.ToString("ddd, dd MMM", id)</td><td>@x.ArrivalDate.ToString("ddd, dd MMM", id)</td><td>@(x.TankRefill ? "–" : x.NeededDate.ToString("ddd, dd MMM", id))</td>
+                        <td class="num">@(x.ShortKg > 0 ? N(x.ShortKg) : "")</td><td class="num fw-semibold">@N(x.QtyKg)</td>
+                        @{ var pl = r.Materials.First(mm => mm.Material == x.Material); var dd = pl.Days.FirstOrDefault(z => z.Date == x.ArrivalDate); }
+                        <td class="num @(pl.TankKg > 0 && dd is not null && dd.PeakKg > pl.TankKg + 1 ? "text-danger fw-semibold" : "")">@(dd is null ? "" : N(dd.PeakKg))@(pl.TankKg > 0 ? $" / {N(pl.TankKg)}" : "")</td>
+                        <td class="text-end">@if (canEdit)
+                        {
+                            <button type="button" class="btn btn-sm btn-outline-primary py-0" data-fill='@Json.Serialize(new { m = x.Material, a = x.ArrivalDate.ToString("yyyy-MM-dd"), q = x.QtyKg })'>Catat call off</button>
+                        }</td>
+                    </tr>
+                }
+                </tbody>
+            </table></div>
+            <div class="small-muted mt-1">Isi tangki = dijadwalkan pada hari pertama (≥ @s.LeadDays hari dari sekarang) ketika stock awal hari + 1 truk muat di tangki. Stock kurang = tambahan karena projected di bawah safety stock sebelum itu; Terlambat = tanggal datang kurang dari @s.LeadDays hari dari hari ini, perlu konfirmasi khusus ke supplier atau geser jadwal processing.</div>
+        }
+    </div></div>
+
+    <div class="card shadow-sm mb-3"><div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between gap-2 mb-1">
+            <h6 class="mb-0">Projected stock harian</h6>
+            <div class="small-muted">Stock OK Procockpit (@Model.Procockpit!.FileName, @Local(Model.Procockpit.UploadedAtUtc)) + call off tercatat − kebutuhan batch. Jadwal manual s.d. @(r.ManualPlanEnd?.ToString("dd MMM", id) ?? "–")@(s.ExtendWithPpds ? ", sesudahnya order bulk PPDS" : "").</div>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm table-bordered table-num small mb-0" style="white-space:nowrap">
+                <thead><tr><th>RM</th><th></th>
+                    @foreach (var d in r.Materials[0].Days)
+                    {
+                        var off = d.Date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday;
+                        <th class="num @(off ? "text-danger" : "") @(r.ManualPlanEnd is { } me && d.Date == me.AddDays(1) ? "border-start border-2 border-secondary" : "")">@d.Date.ToString("ddd", id)<br>@d.Date.ToString("dd/MM")</th>
+                    }</tr></thead>
+                <tbody>
+                @foreach (var m in r.Materials)
+                {
+                    var rows = new (string Label, Func<RmDay, double> V, string Cls)[] {
+                        ("Butuh", d => d.NeedKg, ""), ("Call off datang", d => d.ArrivalKg, "text-primary"), ("Usulan datang", d => d.SuggestedKg, "text-warning-emphasis"), ("Projected", d => d.ProjectedKg, "fw-semibold"), ("Ruang tangki", d => m.TankKg > 0 ? m.TankKg - d.PeakKg : 0, "small-muted") };
+                    var first = true;
+                    foreach (var (label, v, cls) in rows)
+                    {
+                        <tr class="@(label == "Projected" ? "table-light" : "")">
+                            @if (first) { <td rowspan="5" class="fw-semibold align-middle">@m.Material<br><span class="small-muted fw-normal">@m.Description</span></td> first = false; }
+                            <td class="small-muted">@label</td>
+                            @foreach (var d in m.Days)
+                            {
+                                var x = v(d);
+                                var neg = (label == "Projected" && x < m.SafetyKg) || (label == "Ruang tangki" && m.TankKg > 0 && x < -1);
+                                <td class="num @cls @(neg ? "table-danger text-danger" : "")">@(label == "Ruang tangki" && m.TankKg <= 0 ? "" : x == 0 && label is not ("Projected" or "Ruang tangki") ? "" : N(x))</td>
+                            }
+                        </tr>
+                    }
+                }
+                </tbody>
+            </table>
+        </div>
+        <div class="small-muted mt-1">Ruang tangki = kapasitas − stock setelah kedatangan hari itu (minus = melebihi tangki). Projected sudah termasuk usulan call off. Merah = di bawah safety stock walaupun dengan usulan (biasanya karena sudah lewat lead time).</div>
+    </div></div>
+
+    @if (canEdit)
+    {
+        <div class="card shadow-sm mb-3" id="formCard"><div class="card-body">
+            <h6>Catat call off ke supplier</h6>
+            <form method="post" asp-action="Add" class="row g-2 align-items-end">
+                <div class="col-6 col-md-2"><label class="form-label small mb-0">RM</label>
+                    <select name="material" id="fMat" class="form-select form-select-sm">@foreach (var m in r.Materials) { <option value="@m.Material">@m.Material · @m.Description</option> }</select></div>
+                <div class="col-6 col-md-2"><label class="form-label small mb-0">Tanggal request</label><input type="date" name="requestDate" id="fReq" class="form-control form-control-sm" value="@today.ToString("yyyy-MM-dd")" required /></div>
+                <div class="col-6 col-md-2"><label class="form-label small mb-0">Tanggal datang</label><input type="date" name="arrivalDate" id="fArr" class="form-control form-control-sm" value="@today.AddDays(s.LeadDays).ToString("yyyy-MM-dd")" required /></div>
+                <div class="col-6 col-md-2"><label class="form-label small mb-0">Qty (kg)</label><input type="number" step="any" min="1" name="qty" id="fQty" class="form-control form-control-sm" required /></div>
+                <div class="col-6 col-md-2"><label class="form-label small mb-0">No. SA / referensi</label><input name="reference" class="form-control form-control-sm" placeholder="opsional" /></div>
+                <div class="col-6 col-md-2"><label class="form-label small mb-0">Catatan</label><input name="note" class="form-control form-control-sm" placeholder="opsional" /></div>
+                <div class="col-12 d-flex align-items-center gap-3">
+                    <button class="btn btn-sm btn-primary"><i class="bi bi-plus-lg"></i> Simpan call off</button>
+                    <span class="small" id="fLead"></span>
+                </div>
+            </form>
+        </div></div>
+    }
+
+    <details class="mb-3">
+        <summary class="fw-semibold">Rincian kebutuhan per batch</summary>
+        <div class="table-responsive mt-2"><table class="table table-sm table-hover table-num small">
+            <thead><tr><th>Tanggal</th><th>RM</th><th>Sumber</th><th>Skid</th><th>Bulk</th><th>Deskripsi</th><th>Order</th><th class="num">Batch (kg)</th><th class="num">RM (kg)</th></tr></thead>
+            <tbody>
+            @foreach (var n in r.Materials.SelectMany(m => m.Needs).OrderBy(n => n.Date).ThenBy(n => n.Material))
+            {
+                <tr><td>@n.Date.ToString("ddd dd/MM", id)</td><td>@n.Material</td><td>@n.Source</td><td>@n.Skid</td><td>@n.Bulk</td><td>@n.BulkDescription</td><td>@n.Order</td><td class="num">@N(n.BulkKg)</td><td class="num">@n.RmKg.ToString("N1", id)</td></tr>
+            }
+            </tbody>
+        </table></div>
+    </details>
+
+    <details class="mb-3">
+        <summary class="fw-semibold">Schedule line SAP di Procockpit (pembanding)</summary>
+        <div class="small-muted my-1">Qty per minggu dari baris "Current Sched. Line(A+B)" Procockpit. Tidak dihitung otomatis supaya tidak dobel dengan call off yang dicatat di sini.</div>
+        <table class="table table-sm table-num small" style="max-width:900px">
+            @{ var weeks = r.Materials.SelectMany(m => m.SapScheduleLines.Keys).Distinct().ToList(); }
+            <thead><tr><th>RM</th>@foreach (var w in weeks) { <th class="num">W@(w)</th> }</tr></thead>
+            <tbody>@foreach (var m in r.Materials) { <tr><td>@m.Material</td>@foreach (var w in weeks) { var v = m.SapScheduleLines.GetValueOrDefault(w); <td class="num">@(v == 0 ? "" : N(v))</td> }</tr> }</tbody>
+        </table>
+    </details>
+}
+
+<div class="card shadow-sm mb-3"><div class="card-body">
+    <h6>Riwayat call off</h6>
+    @if (Model.Records.Count == 0) { <div class="small-muted">Belum ada call off yang dicatat.</div> }
+    else
+    {
+        <div class="table-responsive"><table class="table table-sm table-hover table-num small mb-0">
+            <thead><tr><th>RM</th><th>Request</th><th>Datang</th><th class="num">Lead (hari)</th><th class="num">Qty (kg)</th><th>Referensi</th><th>Catatan</th><th>Status</th><th>Oleh</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var c in Model.Records)
+            {
+                <tr class="@(c.Status == CallOffStatus.Cancelled ? "text-decoration-line-through text-muted" : "")">
+                    <td class="fw-semibold">@c.Material</td><td>@c.RequestDate.ToString("dd MMM yyyy", id)</td><td>@c.ArrivalDate.ToString("ddd dd MMM yyyy", id)</td>
+                    <td class="num @(c.LeadDays < s.LeadDays ? "text-danger fw-semibold" : "")">@c.LeadDays</td><td class="num">@N(c.QtyKg)</td>
+                    <td>@c.Reference</td><td>@c.Note</td><td>@StatusLabel(c.Status)</td><td>@c.CreatedBy</td>
+                    <td class="text-end text-nowrap">
+                        <button type="button" class="btn btn-link btn-sm p-0 me-2" data-copy="@($"Dear {(r?.Materials.FirstOrDefault(m => m.Material == c.Material)?.Supplier ?? "Supplier")},\nMohon kirim RM {c.Material} ({r?.Materials.FirstOrDefault(m => m.Material == c.Material)?.Description}) sebanyak {N(c.QtyKg)} kg, tiba di PT Yasulor Indonesia (Cikarang) pada {c.ArrivalDate.ToString("dddd, dd MMMM yyyy", id)}.{(c.Reference.Length > 0 ? $" Ref: {c.Reference}." : "")}\nTerima kasih.")">salin pesan</button>
+                        @if (canEdit && c.Status is CallOffStatus.Requested or CallOffStatus.Confirmed)
+                        {
+                            <form method="post" asp-action="Status" class="d-inline">
+                                <input type="hidden" name="id" value="@c.Id" />
+                                @if (c.Status == CallOffStatus.Requested) { <button name="status" value="@CallOffStatus.Confirmed" class="btn btn-link btn-sm p-0 me-2">konfirmasi</button> }
+                                <button name="status" value="@CallOffStatus.Arrived" class="btn btn-link btn-sm p-0 me-2">datang</button>
+                                <button name="status" value="@CallOffStatus.Cancelled" class="btn btn-link btn-sm p-0 text-danger">batal</button>
+                            </form>
+                        }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table></div>
+        <div class="small-muted mt-1">Call off berstatus Direquest/Dikonfirmasi dengan tanggal datang ≥ tanggal stock Procockpit dihitung sebagai kedatangan. Setelah barang masuk stock, tandai "datang" (atau otomatis tidak dihitung lagi setelah Procockpit baru diupload sesudah tanggal datang).</div>
+    }
+</div></div>
+
+@if (isStp)
+{
+    <details class="mb-4">
+        <summary class="fw-semibold">Pengaturan RM Call Off</summary>
+        <form method="post" asp-action="Settings" class="mt-2">
+            <div class="row g-2 align-items-end">
+                <div class="col-12 col-md-4"><label class="form-label small mb-0">RM yang di-call off (pisahkan koma)</label><input name="materials" class="form-control form-control-sm" value="@string.Join(", ", s.Materials)" /></div>
+                <div class="col-6 col-md-2"><label class="form-label small mb-0">Lead time request (hari kalender)</label><input type="number" name="leadDays" min="0" class="form-control form-control-sm" value="@s.LeadDays" /></div>
+                <div class="col-6 col-md-2"><label class="form-label small mb-0">Datang H-… sebelum processing</label><input type="number" name="bufferDays" min="0" class="form-control form-control-sm" value="@s.BufferDays" /></div>
+                <div class="col-12 col-md-4"><label class="form-check-label small d-block"><input type="checkbox" class="form-check-input" name="extendWithPpds" value="true" @(s.ExtendWithPpds ? "checked" : "") /> Setelah jadwal manual habis, pakai order bulk PPDS</label>
+                    <label class="form-check-label small d-block"><input type="checkbox" class="form-check-input" name="keepTankFull" value="true" @(s.KeepTankFull ? "checked" : "") /> Isi tangki lagi begitu ada ruang untuk 1 truk</label></div>
+            </div>
+            <table class="table table-sm small mt-2" style="max-width:820px">
+                <thead><tr><th>RM</th><th>Kapasitas tangki (kg)</th><th>Safety stock (kg)</th><th>Kelipatan call off (kg, kosong = Procockpit)</th></tr></thead>
+                <tbody>@foreach (var m in s.Materials)
+                {
+                    <tr><td>@m</td>
+                        <td><input type="number" step="any" min="0" name="tank[@m]" class="form-control form-control-sm" value="@(s.TankKg.TryGetValue(m, out var tkv) ? tkv.ToString(CultureInfo.InvariantCulture) : "")" /></td>
+                        <td><input type="number" step="any" min="0" name="safety[@m]" class="form-control form-control-sm" value="@(s.SafetyKg.TryGetValue(m, out var sk) ? sk.ToString(CultureInfo.InvariantCulture) : "")" /></td>
+                        <td><input type="number" step="any" min="0" name="rounding[@m]" class="form-control form-control-sm" value="@(s.RoundingKg.TryGetValue(m, out var rk) ? rk.ToString(CultureInfo.InvariantCulture) : "")" /></td></tr>
+                }</tbody>
+            </table>
+            <button class="btn btn-sm btn-outline-primary">Simpan pengaturan</button>
+        </form>
+    </details>
+}
+
+@section Scripts {
+<script>
+(function () {
+    const lead = @s.LeadDays;
+    const req = document.getElementById('fReq'), arr = document.getElementById('fArr'), info = document.getElementById('fLead');
+    function check() {
+        if (!req || !arr || !req.value || !arr.value) return;
+        const d = Math.round((new Date(arr.value) - new Date(req.value)) / 864e5);
+        info.className = 'small ' + (d < lead ? 'text-danger fw-semibold' : 'text-success');
+        info.textContent = d < lead ? `Hanya ${d} hari sebelum kedatangan (minimal ${lead} hari kalender).` : `${d} hari sebelum kedatangan: memenuhi lead time ${lead} hari.`;
+    }
+    req && req.addEventListener('change', check); arr && arr.addEventListener('change', check); check();
+    document.querySelectorAll('[data-fill]').forEach(b => b.addEventListener('click', () => {
+        const f = JSON.parse(b.dataset.fill);
+        document.getElementById('fMat').value = f.m; arr.value = f.a; document.getElementById('fQty').value = f.q; check();
+        document.getElementById('formCard').scrollIntoView({ behavior: 'smooth' });
+    }));
+    document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'tersalin ✓'; } catch { prompt('Salin pesan:', b.dataset.copy); }
+    }));
+})();
+</script>
+}

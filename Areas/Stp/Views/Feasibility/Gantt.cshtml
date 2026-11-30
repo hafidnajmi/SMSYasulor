@@ -1,0 +1,239 @@
+@model GanttView
+@{
+    ViewData["Title"] = "Gantt PPDS";
+    var id = CultureInfo.GetCultureInfo("id-ID");
+    string Local(DateTime utc) => TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.SpecifyKind(utc, DateTimeKind.Utc), "Asia/Jakarta").ToString("dd MMM yyyy HH:mm", id);
+    var cal = (ViewBag.Calendar as List<Stp.Core.Models.CalendarDay>) ?? new();
+    var now = DateTime.UtcNow.AddHours(7);
+    var soon = Model.Orders.Where(o => !o.Complete && o.Order.End >= now && o.Order.Start < now.Date.AddDays(3)).OrderBy(o => o.Order.Start).ToList();
+}
+<style>
+    .gantt-wrap { position: relative; overflow: auto; max-height: 75vh; border: 1px solid #dee2e6; background: #fff; }
+    .gantt-grid { position: relative; }
+    .g-line { display: flex; border-bottom: 1px solid #adb5bd; }
+    .g-line.hd { position: sticky; top: 0; z-index: 4; border-bottom: 1px solid #999; }
+    .g-head { position: relative; background: #fff8d6; height: 40px; flex: none; }
+    .g-track { position: relative; flex: none; }
+    .g-res { position: sticky; left: 0; z-index: 3; flex: none; background: #9be36b; border-right: 1px solid #999; font-weight: 700; padding: 2px 6px; overflow: hidden; }
+    .g-res small { display: block; font-weight: 400; color: #333; font-size: .7rem; }
+    .g-corner { position: sticky; left: 0; z-index: 5; flex: none; background: #e9ecef; border-right: 1px solid #999; font-weight: 600; padding: 4px 6px; height: 40px; }
+    .g-off { position: absolute; top: 0; bottom: 0; background: #bdbdbd; opacity: .55; }
+    .g-day { position: absolute; top: 0; height: 40px; border-left: 1px solid #c9b86a; font-size: .72rem; padding-left: 3px; white-space: nowrap; }
+    .g-hour { position: absolute; top: 20px; font-size: .6rem; color: #6c5d1a; }
+    .g-vline { position: absolute; top: 0; bottom: 0; border-left: 1px solid #f0f0f0; }
+    .g-now { position: absolute; top: 0; bottom: 0; border-left: 2px dashed #dc3545; z-index: 2; }
+    .g-bar { position: absolute; height: 26px; border: 1px solid #333; font-size: .72rem; font-weight: 600; line-height: 24px; padding: 0 4px;
+             overflow: hidden; white-space: nowrap; cursor: pointer; z-index: 1; font-family: "Times New Roman", serif; }
+    .g-bar.conv { background: #bdbdbd; color: #111; }
+    .g-bar.conv.warn { color: #ffd400; text-shadow: 0 0 2px #000, 0 0 1px #000; }
+    .g-bar.ok { background: #19e3ee; }
+    .g-bar.ko { background: #fff200; }
+    .g-bar.nobom { background-image: repeating-linear-gradient(45deg, transparent 0 6px, rgba(0,0,0,.12) 6px 8px); }
+    .g-bar.sel { outline: 3px solid #0d6efd; z-index: 2; }
+    .legend span.sw { display: inline-block; width: 26px; height: 14px; border: 1px solid #333; vertical-align: middle; margin-right: 4px; }
+</style>
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-2">
+    <div>
+        <h4 class="mb-0">Gantt PPDS</h4>
+        <div class="small-muted">
+            Order per resource seperti planning table SAP. Kelengkapan packaging material dihitung dari <strong>stock saja</strong>
+            (Unrestricted + QI, snapshot @Model.StockAt.ToString("dd MMM HH:mm", id)), tanpa rencana kedatangan; order lebih awal memakai stock lebih dulu.
+        </div>
+    </div>
+    <a asp-action="Index" class="btn btn-sm btn-outline-secondary"><i class="bi bi-ui-checks-grid"></i> Feasibility detail</a>
+</div>
+
+@if (Model.Error is not null)
+{
+    <div class="alert alert-info"><i class="bi bi-info-circle"></i> @Model.Error
+        @if (User.IsInRole(Roles.Stp)) { <a asp-controller="Upload" asp-action="Index" class="alert-link ms-1">Upload data</a> }</div>
+    return;
+}
+@if (Model.Warning is not null)
+{
+    <div class="alert alert-warning small"><i class="bi bi-exclamation-triangle"></i> @Model.Warning</div>
+}
+
+<div class="legend small mb-2 d-flex flex-wrap gap-3">
+    <span><span class="sw" style="background:#bdbdbd"></span>Sudah dikonvert STP (300000 / 400000)</span>
+    <span><span class="sw" style="background:#bdbdbd"></span><b style="color:#ffd400;text-shadow:0 0 2px #000">Teks kuning</b> = dikonvert, PM belum lengkap</span>
+    <span><span class="sw" style="background:#19e3ee"></span>Belum dikonvert, PM lengkap</span>
+    <span><span class="sw" style="background:#fff200"></span>Belum dikonvert, PM belum lengkap</span>
+    <span><span class="sw" style="background:#fff;background-image:repeating-linear-gradient(45deg,transparent 0 6px,rgba(0,0,0,.2) 6px 8px)"></span>BOM tidak ditemukan</span>
+    <span><span class="sw" style="background:#bdbdbd;opacity:.55;border-color:#bdbdbd"></span>Hari libur</span>
+</div>
+
+@if (soon.Count > 0)
+{
+    <div class="alert alert-danger py-2 small">
+        <strong><i class="bi bi-bell"></i> @soon.Count order mulai s.d. @now.Date.AddDays(2).ToString("dd MMM", id) dengan PM belum lengkap:</strong>
+        @string.Join(" · ", soon.Take(12).Select(o => $"{o.Order.Line} {o.Order.Product} ({o.Order.Start:dd/MM HH:mm})"))@(soon.Count > 12 ? " …" : "")
+    </div>
+}
+
+<div class="d-flex flex-wrap gap-2 align-items-center mb-2 small">
+    <input id="gFilter" class="form-control form-control-sm" style="max-width:220px" placeholder="Cari line / produk / order…" />
+    <div class="btn-group btn-group-sm" role="group">
+        <button class="btn btn-outline-secondary" data-zoom="3">Minggu</button>
+        <button class="btn btn-outline-secondary active" data-zoom="6">Hari</button>
+        <button class="btn btn-outline-secondary" data-zoom="14">Jam</button>
+    </div>
+    <label class="form-check-label"><input type="checkbox" class="form-check-input" id="gFill" checked /> Filling</label>
+    <label class="form-check-label"><input type="checkbox" class="form-check-input" id="gSf" checked /> SF</label>
+    <label class="form-check-label"><input type="checkbox" class="form-check-input" id="gBulk" /> Bulk (MVP)</label>
+    <label class="form-check-label"><input type="checkbox" class="form-check-input" id="gBad" /> Hanya line dengan order bermasalah</label>
+    <span class="ms-auto small-muted">PPDS: @Model.Ppds!.FileName · @Local(Model.Ppds.UploadedAtUtc)</span>
+</div>
+
+<div class="gantt-wrap" id="gWrap"><div class="gantt-grid" id="gGrid"></div></div>
+
+<div class="small-muted mt-1"><i class="bi bi-hand-index"></i> Klik bar order untuk melihat qty, production version, dan material yang kurang.</div>
+
+<div class="modal fade" id="gModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header py-2"><h6 class="modal-title" id="gModalTitle"></h6><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button></div>
+            <div class="modal-body small" id="gDetailBody"></div>
+        </div>
+    </div>
+</div>
+
+<h6 class="mt-4">Order dengan PM belum lengkap (14 hari ke depan)</h6>
+<div class="table-responsive bg-white border mb-4">
+    <table class="table table-sm table-hover table-num mb-0">
+        <thead><tr><th>Mulai</th><th>Line</th><th>Order</th><th>Status</th><th>Produk</th><th class="num">Qty</th><th>PV</th><th>Komponen kurang (stock saat ini · tersedia untuk order / butuh)</th></tr></thead>
+        <tbody>
+        @foreach (var o in Model.Orders.Where(o => !o.Complete && o.Order.End >= now && o.Order.Start < now.Date.AddDays(14)).OrderBy(o => o.Order.Start))
+        {
+            <tr>
+                <td>@o.Order.Start.ToString("dd/MM HH:mm", id)</td><td>@o.Order.Line</td><td>@o.Order.OrderNumber</td>
+                <td>@(o.Order.IsConverted ? "Dikonvert" : "Planned")</td>
+                <td>@o.Order.Product · @o.Order.Description</td><td class="num">@o.Order.Quantity.ToString("N0", id)</td>
+                <td>@(o.ProductionVersion ?? "–")</td>
+                <td>@string.Join("; ", o.Gaps.Take(4).Select(g => $"{g.Component} {g.Description} ({g.StockNow.ToString("N0", id)} · {Math.Max(0, g.AvailableBefore).ToString("N0", id)} / {g.Need.ToString("N0", id)})"))@(o.Gaps.Count > 4 ? $" +{o.Gaps.Count - 4}" : "")</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    const orders = @Json.Serialize(Model.Orders.Select(o => new {
+        res = o.Order.Resource, line = o.Order.Line, s = o.Order.Start.ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture), e = o.Order.End.ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture),
+        ord = o.Order.OrderNumber, prod = o.Order.Product, desc = o.Order.Description, qty = o.Order.Quantity, unit = o.Order.Unit,
+        kind = o.Kind.ToString(), conv = o.Order.IsConverted, ok = o.Complete, bom = o.HasBom, alt = o.Alternative, pv = o.ProductionVersion, bulk = o.Order.IsBulkOrder,
+        gaps = o.Gaps.Select(g => new { c = g.Component, d = g.Description, need = Math.Round(g.Need), avail = Math.Round(g.AvailableBefore), stock = Math.Round(g.StockNow) })
+    }));
+    const offDays = new Set(@Json.Serialize(cal.Where(c => !c.IsWorking).Select(c => c.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))));
+    const canFeedback = @Json.Serialize(!User.IsInRole(Roles.Viewer));
+    const now = new Date('@now.ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture)');
+    const DAY = 864e5, LABEL_W = 150, LANE_H = 32, HEAD_H = 40;
+    let pxH = 6;
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 2);
+    const maxEnd = orders.reduce((m, o) => Math.max(m, new Date(o.e)), now.getTime() + 7 * DAY);
+    const end = new Date(Math.min(maxEnd, start.getTime() + 42 * DAY));
+    const fmt = n => n.toLocaleString('id-ID');
+    const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const type = o => /SF$/i.test(o.line) ? 'sf' : /^MV/i.test(o.line) || o.bulk ? 'bulk' : 'fill';
+
+    function render() {
+        const q = document.getElementById('gFilter').value.toLowerCase();
+        const show = { fill: gFill.checked, sf: gSf.checked, bulk: gBulk.checked };
+        const onlyBad = gBad.checked;
+        const vis = orders.filter(o => show[type(o)] && new Date(o.e) > start && new Date(o.s) < end);
+        const byRes = {};
+        vis.forEach(o => (byRes[o.res] = byRes[o.res] || []).push(o));
+        let resources = Object.keys(byRes).sort((a, b) => {
+            const ta = type(byRes[a][0]), tb = type(byRes[b][0]), rank = { fill: 0, sf: 1, bulk: 2 };
+            return rank[ta] - rank[tb] || byRes[a][0].line.localeCompare(byRes[b][0].line, undefined, { numeric: true });
+        });
+        if (q) resources = resources.filter(r => r.toLowerCase().includes(q) || byRes[r].some(o => (o.prod + ' ' + o.desc + ' ' + o.ord).toLowerCase().includes(q)));
+        if (onlyBad) resources = resources.filter(r => byRes[r].some(o => !o.ok && new Date(o.e) > now));
+
+        const W = (end - start) / 36e5 * pxH;
+        const x = d => (new Date(d) - start) / 36e5 * pxH;
+        // latar per hari (libur abu-abu) + garis hari, dipakai ulang di tiap baris
+        let head = '', bg = '';
+        for (let d = new Date(start); d < end; d = new Date(d.getTime() + DAY)) {
+            const iso = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+            const dx = x(d);
+            head += `<div class="g-day" style="left:${dx}px;width:${24 * pxH}px">${d.toLocaleDateString('id-ID', { weekday: 'short', day: '2-digit', month: '2-digit' })}</div>`;
+            if (pxH >= 6) for (let h = 0; h < 24; h += pxH >= 14 ? 2 : 6) head += `<div class="g-hour" style="left:${dx + h * pxH + 2}px">${String(h).padStart(2, '0')}</div>`;
+            bg += `<div class="g-vline" style="left:${dx}px"></div>`;
+            if (offDays.has(iso)) bg += `<div class="g-off" style="left:${dx}px;width:${24 * pxH}px"></div>`;
+        }
+        if (now > start && now < end) bg += `<div class="g-now" style="left:${x(now)}px"></div>`;
+        let html = `<div class="g-line hd" style="width:${LABEL_W + W}px"><div class="g-corner" style="width:${LABEL_W}px">Resource</div><div class="g-head" style="width:${W}px">${head}</div></div>`;
+        let y = HEAD_H;
+
+        resources.forEach(r => {
+            const list = byRes[r].slice().sort((a, b) => new Date(a.s) - new Date(b.s));
+            const lanes = [];
+            list.forEach(o => {
+                let i = lanes.findIndex(endT => endT <= new Date(o.s));
+                if (i < 0) { i = lanes.length; lanes.push(0); }
+                lanes[i] = new Date(o.e); o._lane = i;
+            });
+            const h = Math.max(1, lanes.length) * LANE_H + 8;
+            let bars = '';
+            list.forEach(o => {
+                const left = Math.max(0, x(o.s)), right = Math.min(W, x(o.e));
+                const cls = o.conv ? 'conv' + (o.ok ? '' : ' warn') : o.ok ? 'ok' : 'ko';
+                const label = o.prod + ', ' + o.desc;
+                bars += `<div class="g-bar ${cls}${o.bom ? '' : ' nobom'}" data-i="${orders.indexOf(o)}" style="left:${left}px;width:${Math.max(4, right - left)}px;top:${4 + o._lane * LANE_H}px" title="${esc(label)}">${esc(label)}</div>`;
+            });
+            html += `<div class="g-line" style="width:${LABEL_W + W}px"><div class="g-res" style="width:${LABEL_W}px;height:${h}px">${esc(list[0].line)}<small>${esc(r)}</small></div>`
+                  + `<div class="g-track" style="width:${W}px;height:${h}px">${bg}${bars}</div></div>`;
+            y += h;
+        });
+        if (resources.length === 0) html += `<div class="p-3 small-muted">Tidak ada order untuk filter ini.</div>`;
+        const grid = document.getElementById('gGrid');
+        grid.style.width = (LABEL_W + W) + 'px';
+        grid.innerHTML = html;
+    }
+
+    const modal = new bootstrap.Modal(document.getElementById('gModal'));
+    function detail(o) {
+        const st = o.conv ? (o.ok ? 'Sudah dikonvert, PM lengkap' : 'Sudah dikonvert, PM BELUM lengkap')
+                          : (o.ok ? 'Belum dikonvert, PM lengkap' : 'Belum dikonvert, PM BELUM lengkap');
+        const badge = o.conv ? (o.ok ? 'background:#bdbdbd' : 'background:#bdbdbd;color:#b38f00') : (o.ok ? 'background:#19e3ee' : 'background:#fff200');
+        const dt = d => new Date(d).toLocaleString('id-ID', { weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+        document.getElementById('gModalTitle').innerHTML = `${esc(o.line)} · order ${esc(o.ord)} <span class="badge text-dark ms-1" style="${badge}">${st}</span>`;
+        let h = `<table class="table table-sm table-borderless mb-2" style="max-width:640px">
+            <tr><th class="text-nowrap" style="width:170px">Produk</th><td>${esc(o.prod)} · ${esc(o.desc)}</td></tr>
+            <tr><th>Qty order</th><td class="fw-semibold fs-6">${fmt(o.qty)} ${esc(o.unit)}</td></tr>
+            <tr><th>Production version</th><td>${o.pv ? esc(o.pv) : '<span class="small-muted">tidak ada di Zfeasitoolorig</span>'}${o.alt ? ' · BOM alternative ' + esc(o.alt) : ''}${o.bom || o.bulk ? '' : ' · <span class="text-danger">BOM tidak ditemukan</span>'}</td></tr>
+            <tr><th>Jadwal</th><td>${dt(o.s)} – ${dt(o.e)}</td></tr>
+            <tr><th>Resource</th><td>${esc(o.res)}</td></tr></table>`;
+        if (o.gaps.length) {
+            h += `<div class="fw-semibold text-danger mb-1"><i class="bi bi-exclamation-triangle"></i> ${o.gaps.length} packaging material masih kurang</div>`;
+            h += '<div class="table-responsive"><table class="table table-sm table-num mb-1"><thead><tr><th>Komponen</th><th>Deskripsi</th><th class="num">Stock saat ini</th><th class="num">Tersedia untuk order ini</th><th class="num">Butuh</th><th class="num">Kurang</th></tr></thead><tbody>';
+            o.gaps.forEach(g => h += `<tr><td>${esc(g.c)}</td><td>${esc(g.d)}</td><td class="num">${fmt(g.stock)}</td><td class="num">${fmt(Math.max(0, g.avail))}</td><td class="num">${fmt(g.need)}</td><td class="num text-danger fw-semibold">${fmt(g.need - Math.max(0, g.avail))}</td></tr>`);
+            h += '</tbody></table></div><div class="small-muted">Stock saat ini = Unrestricted + QI (snapshot upload Stock). Tersedia untuk order ini = stock setelah dipakai order-order yang mulai lebih dulu.</div>';
+        } else if (o.bulk) h += '<div class="text-muted">Order bulk: tidak memakai packaging material.</div>';
+        else if (o.bom) h += '<div class="text-success"><i class="bi bi-check-circle"></i> Semua packaging material tersedia dari stock.</div>';
+        if (canFeedback) h += `<div class="mt-3"><a class="btn btn-sm btn-outline-primary" href="/Feedback?order=${encodeURIComponent(o.ord)}&material=${encodeURIComponent(o.prod)}&line=${encodeURIComponent(o.line)}"><i class="bi bi-chat-square-text"></i> Beri feedback</a></div>`;
+        document.getElementById('gDetailBody').innerHTML = h;
+        modal.show();
+    }
+
+    const gFill = document.getElementById('gFill'), gSf = document.getElementById('gSf'), gBulk = document.getElementById('gBulk'), gBad = document.getElementById('gBad');
+    [gFill, gSf, gBulk, gBad].forEach(c => c.addEventListener('change', render));
+    document.getElementById('gFilter').addEventListener('input', render);
+    document.querySelectorAll('[data-zoom]').forEach(b => b.addEventListener('click', () => {
+        document.querySelectorAll('[data-zoom]').forEach(x => x.classList.remove('active')); b.classList.add('active');
+        pxH = +b.dataset.zoom; render(); scrollToNow();
+    }));
+    document.getElementById('gGrid').addEventListener('click', e => {
+        const b = e.target.closest('.g-bar'); if (!b) return;
+        document.querySelectorAll('.g-bar.sel').forEach(x => x.classList.remove('sel')); b.classList.add('sel');
+        detail(orders[+b.dataset.i]);
+    });
+    function scrollToNow() { document.getElementById('gWrap').scrollLeft = Math.max(0, (now - start) / 36e5 * pxH - 12 * pxH); }
+    render(); scrollToNow();
+})();
+</script>
+}

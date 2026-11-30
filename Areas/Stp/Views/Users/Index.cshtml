@@ -1,0 +1,32 @@
+@model IReadOnlyList<UserAccount>
+@{ ViewData["Title"] = "User"; }
+<h4>User & Role</h4>
+<p class="small-muted">STP: edit & upload · CP, Procurement, Tim UP: lihat + feedback (modul feedback menyusul) · Viewer: lihat saja.</p>
+
+<form asp-action="Save" method="post" class="card shadow-sm mb-3" style="max-width:720px">
+    <div class="card-body row g-2">
+        <div class="col-md-4"><input name="username" class="form-control form-control-sm" placeholder="Username" required /></div>
+        <div class="col-md-4"><input name="displayName" class="form-control form-control-sm" placeholder="Nama tampilan" /></div>
+        <div class="col-md-4">
+            <select name="role" class="form-select form-select-sm">
+                @foreach (var r in Roles.All) { <option value="@r" selected="@(r == Roles.Viewer)">@Roles.Label(r)</option> }
+            </select>
+        </div>
+        <div class="col-md-6"><input name="password" type="password" class="form-control form-control-sm" placeholder="Password (min. 8; kosongkan bila tidak diubah)" autocomplete="new-password" /></div>
+        <div class="col-md-3 form-check ms-2 mt-2"><input name="active" type="checkbox" value="true" class="form-check-input" id="act" checked /><label for="act" class="form-check-label">Aktif</label></div>
+        <div class="col-md-2"><button class="btn btn-primary btn-sm w-100">Simpan</button></div>
+        <div class="small-muted">Untuk mengubah user yang sudah ada, isi username yang sama.</div>
+    </div>
+</form>
+
+<div class="table-responsive bg-white border" style="max-width:720px">
+    <table class="table table-sm mb-0">
+        <thead><tr><th>Username</th><th>Nama</th><th>Role</th><th>Status</th></tr></thead>
+        <tbody>
+        @foreach (var u in Model)
+        {
+            <tr><td>@u.Username</td><td>@u.DisplayName</td><td>@Roles.Label(u.Role)</td><td>@(u.Active ? "Aktif" : "Nonaktif")</td></tr>
+        }
+        </tbody>
+    </table>
+</div>

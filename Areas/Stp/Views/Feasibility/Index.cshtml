@@ -1,0 +1,363 @@
+@model FeasibilityView
+@{
+    ViewData["Title"] = "Feasibility";
+    var id = CultureInfo.GetCultureInfo("id-ID");
+    string N(double v) => v.ToString("N0", id);
+    string Badge(Status s) => s switch { Status.OK => "<span class=\"badge text-bg-success\">OK</span>", Status.KO => "<span class=\"badge text-bg-danger\">KO</span>", _ => "<span class=\"badge text-bg-light text-secondary\">–</span>" };
+    // bulk & RM = informasi (bukan kriteria KO)
+    string Info(Status s) => s switch { Status.OK => "<span class=\"badge text-bg-light text-success border\">OK</span>", Status.KO => "<span class=\"badge text-bg-warning\">Cek</span>", _ => "<span class=\"badge text-bg-light text-secondary\">–</span>" };
+    string Local(DateTime utc) => TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.SpecifyKind(utc, DateTimeKind.Utc), "Asia/Jakarta").ToString("dd MMM HH:mm", id);
+    var r = Model.Report;
+    var openFb = ViewBag.OpenFeedback as ILookup<string, FeedbackItem>;
+    var etas = ViewBag.Etas as Dictionary<string, FeedbackItem> ?? new();
+    var pm = ViewBag.PmSchedule as List<PmScheduleEntry> ?? new();
+    var canFb = CurrentUser.From(User).CanGiveFeedback;
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div>
+        <h4 class="mb-0">Feasibility Material</h4>
+        @if (r is not null)
+        {
+            <div class="small-muted">PM (packaging) · Bulk · RM untuk setiap order PPDS · horizon W@(r.Weeks[0].Label)–W@(r.Weeks[^1].Label) · data per @r.AsOf.ToString("dd MMM yyyy", id)</div>
+        }
+    </div>
+</div>
+
+@if (Model.Error is not null)
+{
+    <div class="alert alert-info"><i class="bi bi-info-circle"></i> @Model.Error
+        @if (User.IsInRole(Roles.Stp)) { <a asp-controller="Upload" asp-action="Index" class="alert-link ms-1">Upload data</a> }
+    </div>
+}
+else if (r is not null)
+{
+    var fg = r.Orders.Where(o => !o.Order.IsBulkOrder).ToList();
+    var next3 = r.AsOf.AddDays(3);
+    var urgentKo = fg.Count(o => o.Overall == Status.KO && DateOnly.FromDateTime(o.Order.Start) <= next3);
+
+    <div class="row g-3 mb-3">
+        <div class="col-6 col-lg-3"><div class="card kpi-card shadow-sm h-100"><div class="card-body">
+            <div class="label">Order FG/SF di PPDS</div><div class="value">@fg.Count</div>
+            <div class="small-muted">@r.Orders.Count(o => o.Order.IsBulkOrder) order bulk</div></div></div></div>
+        <div class="col-6 col-lg-3"><div class="card kpi-card shadow-sm h-100 @(urgentKo > 0 ? "border-danger" : "")"><div class="card-body">
+            <div class="label">PM KO dalam 3 hari</div><div class="value @(urgentKo > 0 ? "trend-bad" : "trend-good")">@urgentKo</div>
+            <div class="small-muted">order mulai s.d. @next3.ToString("dd MMM", id)</div></div></div></div>
+        <div class="col-6 col-lg-3"><div class="card kpi-card shadow-sm h-100"><div class="card-body">
+            <div class="label">PM KO (tanpa box)</div><div class="value">@fg.Count(o => o.PmWithoutBox == Status.KO)</div>
+            <div class="small-muted">dengan box: @fg.Count(o => o.PmWithBox == Status.KO)</div></div></div></div>
+        <div class="col-6 col-lg-3"><div class="card kpi-card shadow-sm h-100"><div class="card-body">
+            <div class="label">Perlu cek bulk / RM</div><div class="value">@fg.Count(o => o.BulkStatus == Status.KO) / @fg.Count(o => o.RmStatus == Status.KO)</div>
+            <div class="small-muted">informasi, bukan kriteria KO</div></div></div></div>
+    </div>
+
+    @if (ViewBag.Summary is Stp.Core.Feasibility.FeasibilitySummaryReport sm)
+    {
+        string Pc(double? v) => v is null ? "" : v.Value.ToString("P0", id);
+        string Cc(double? v) => v is null ? "" : v >= 0.95 ? "fs-ok" : v >= 0.7 ? "fs-warn" : "fs-bad";
+        string D1(double? v) => v is null ? "" : v.Value.ToString("N1", id);
+        <style>
+            .fs-ok{background:#d1f0d8!important;color:#146c2e} .fs-warn{background:#fff3c4!important;color:#7a5b00} .fs-bad{background:#f8d3d7!important;color:#9b1c2c}
+            .fs-tbl th,.fs-tbl td{white-space:nowrap} .fs-tbl .tot td{font-weight:600;background:#f1f3f5}
+            .fs-tbl thead th{background:#fff8c5} .fs-grp{border-left:2px solid #adb5bd!important}
+        </style>
+        <div class="card shadow-sm mb-3"><div class="card-body py-2">
+            <div class="d-flex justify-content-between flex-wrap gap-2 mb-1">
+                <div class="fw-semibold">Summary feasibility per UP</div>
+                <div class="small-muted">% FG/SF yang OK ÷ (OK + KO) di antara yang ada plan minggu itu · mengacu sheet Summary FeasitoolRPM</div>
+            </div>
+            <div class="row g-3">
+                @foreach (var (title, sel) in new (string, Func<Stp.Core.Feasibility.FeasSummaryRow, double?[]>)[] { ("PM Feasibility (dengan box)", x => x.WithBox), ("PM Feasibility (excl. box/cello/spout/partisi)", x => x.WithoutBox) })
+                {
+                    var withBox = title.Contains("dengan");
+                    <div class="col-12 col-xl-4"><div class="small fw-semibold text-center">@title</div>
+                        <table class="table table-sm table-bordered table-num fs-tbl mb-0 small">
+                            <thead><tr><th>UP</th>@foreach (var w in sm.Weeks) { <th class="num">W@(w.Label)</th> }<th class="num">TOTAL</th></tr></thead>
+                            <tbody>
+                            @foreach (var u in sm.Units.Append(sm.Grand))
+                            {
+                                var tot = withBox ? u.TotalWithBox : u.TotalWithoutBox;
+                                <tr class="@(u == sm.Grand ? "tot" : "")"><td>@(u == sm.Grand ? "Availability %" : u.Unit)</td>
+                                    @foreach (var v in sel(u)) { <td class="num @Cc(v)">@Pc(v)</td> }
+                                    <td class="num fw-semibold @Cc(tot)">@Pc(tot)</td></tr>
+                            }
+                            </tbody>
+                        </table></div>
+                }
+                <div class="col-12 col-xl-4"><div class="small fw-semibold text-center">RM Feasibility <span class="small-muted fw-normal">(jumlah order PPDS FG/SF)</span></div>
+                    <table class="table table-sm table-bordered table-num fs-tbl mb-0 small">
+                        <thead><tr><th></th>@foreach (var w in sm.Weeks) { <th class="num">W@(w.Label)</th> }<th class="num">TOTAL</th></tr></thead>
+                        <tbody>
+                            <tr><td class="fs-ok">OK</td>@foreach (var x in sm.Rm) { <td class="num">@x.Ok</td> }<td class="num">@sm.RmTotal.Ok</td></tr>
+                            <tr><td class="fs-bad">KO</td>@foreach (var x in sm.Rm) { <td class="num">@x.Ko</td> }<td class="num">@sm.RmTotal.Ko</td></tr>
+                            <tr><td class="fs-warn">NA</td>@foreach (var x in sm.Rm) { <td class="num">@x.Na</td> }<td class="num">@sm.RmTotal.Na</td></tr>
+                            <tr class="tot"><td>TOTAL (OK+KO)</td>@foreach (var x in sm.Rm) { <td class="num">@x.Total</td> }<td class="num">@sm.RmTotal.Total</td></tr>
+                            <tr class="tot"><td>Availability %</td>@foreach (var x in sm.Rm) { <td class="num @Cc(x.Availability)">@Pc(x.Availability)</td> }<td class="num @Cc(sm.RmTotal.Availability)">@Pc(sm.RmTotal.Availability)</td></tr>
+                        </tbody>
+                    </table></div>
+            </div>
+
+            <details class="mt-3" open>
+                <summary class="fw-semibold">Summary PM feasibility per line</summary>
+                @if (sm.Excluded.Count > 0) { <div class="small-muted">Tidak dihitung (subcon eksternal / tanpa UP di plan): @string.Join(", ", sm.Excluded)</div> }
+                <div class="small-muted my-1">B50 = output/hari @@100% (Plan &amp; Kapasitas bulan berjalan) · Stock cover = plan 3 minggu pertama yang PM-nya OK ÷ B50 (hari) · Line saturation = beban plan ÷ shift tersedia bulan berjalan · Total = FG/SF yang OK di semua minggu ber-plan · 2W = 2 minggu pertama (tanpa box).</div>
+                <div class="table-responsive">
+                    <table class="table table-sm table-bordered table-num fs-tbl small mb-0">
+                        <thead>
+                            <tr><th rowspan="2">UP</th><th rowspan="2">Line</th><th rowspan="2" class="num">B50</th><th rowspan="2" class="num">Stock cover<br>(hari)</th><th rowspan="2" class="num">Stock cover<br>excl. box</th><th rowspan="2" class="num">Line<br>saturation</th>
+                                <th colspan="@(sm.Weeks.Count + 1)" class="text-center fs-grp">Availability PM (dengan box)</th>
+                                <th colspan="@(sm.Weeks.Count + 1)" class="text-center fs-grp">Availability PM (excl. box/cello/spout/partisi)</th><th rowspan="2" class="num fs-grp">2W</th></tr>
+                            <tr>@for (var k = 0; k < 2; k++) { foreach (var w in sm.Weeks) { <th class="num @(w == sm.Weeks[0] ? "fs-grp" : "")">W@(w.Label)</th> } <th class="num">Total</th> }</tr>
+                        </thead>
+                        <tbody>
+                        @foreach (var grp in sm.Lines.GroupBy(l => l.Unit))
+                        {
+                            foreach (var l in grp)
+                            {
+                                <tr><td>@l.Unit</td><td class="fw-semibold">@l.Line</td><td class="num">@(l.B50 is null ? "" : l.B50.Value.ToString("N0", id))</td>
+                                    <td class="num @(l.StockCoverDays is < 1 ? "text-danger fw-semibold" : "")">@D1(l.StockCoverDays)</td>
+                                    <td class="num @(l.StockCoverDaysExBox is < 1 ? "text-danger fw-semibold" : "")">@D1(l.StockCoverDaysExBox)</td>
+                                    <td class="num @(l.Saturation is > 1 ? "fs-bad" : l.Saturation is > 0.9 ? "fs-warn" : "")">@Pc(l.Saturation)</td>
+                                    @for (var k = 0; k < 2; k++)
+                                    {
+                                        var vals = k == 0 ? l.WithBox : l.WithoutBox; var tot = k == 0 ? l.TotalWithBox : l.TotalWithoutBox;
+                                        for (var i = 0; i < vals.Length; i++) { <td class="num @(i == 0 ? "fs-grp" : "") @Cc(vals[i])">@Pc(vals[i])</td> }
+                                        <td class="num fw-semibold @Cc(tot)">@Pc(tot)</td>
+                                    }
+                                    <td class="num fs-grp @Cc(l.TwoWeeks)">@Pc(l.TwoWeeks)</td></tr>
+                            }
+                            var u = sm.Units.First(x => x.Unit == grp.Key);
+                            <tr class="tot"><td colspan="6">@u.LineGroup</td>
+                                @for (var k = 0; k < 2; k++)
+                                {
+                                    var vals = k == 0 ? u.WithBox : u.WithoutBox; var tot = k == 0 ? u.TotalWithBox : u.TotalWithoutBox;
+                                    for (var i = 0; i < vals.Length; i++) { <td class="num @(i == 0 ? "fs-grp" : "") @Cc(vals[i])">@Pc(vals[i])</td> }
+                                    <td class="num @Cc(tot)">@Pc(tot)</td>
+                                }
+                                <td class="num fs-grp @Cc(u.TwoWeeks)">@Pc(u.TwoWeeks)</td></tr>
+                        }
+                        <tr class="tot"><td colspan="6">Grand Total</td>
+                            @for (var k = 0; k < 2; k++)
+                            {
+                                var vals = k == 0 ? sm.Grand.WithBox : sm.Grand.WithoutBox; var tot = k == 0 ? sm.Grand.TotalWithBox : sm.Grand.TotalWithoutBox;
+                                for (var i = 0; i < vals.Length; i++) { <td class="num @(i == 0 ? "fs-grp" : "") @Cc(vals[i])">@Pc(vals[i])</td> }
+                                <td class="num @Cc(tot)">@Pc(tot)</td>
+                            }
+                            <td class="num fs-grp @Cc(sm.Grand.TwoWeeks)">@Pc(sm.Grand.TwoWeeks)</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </details>
+        </div></div>
+    }
+
+    <ul class="nav nav-tabs" role="tablist">
+        <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tOrders" type="button">Board order PPDS</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tPm" type="button">Shortage PM/SF (@r.ComponentShortages.Count)</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tBulk" type="button">Stock cover bulk</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tProc" type="button">Jadwal processing bulk</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tRm" type="button">Shortage RM (@r.RmShortages.Count)</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tPmSched" type="button">Jadwal PM mesin (@pm.Count)</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tSrc" type="button">Sumber data</button></li>
+    </ul>
+    <div class="tab-content bg-white border border-top-0 p-2 mb-4">
+        <div class="tab-pane fade show active" id="tOrders">
+            <div class="d-flex flex-wrap gap-2 mb-2 align-items-center">
+                <input id="ordFilter" class="form-control form-control-sm" style="max-width:240px" placeholder="Cari line / SKU / order…" />
+                <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="koOnly"><label class="form-check-label small" for="koOnly">Hanya KO</label></div>
+                <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="showBulk"><label class="form-check-label small" for="showBulk">Tampilkan order bulk</label></div>
+                <span class="small-muted ms-auto">Status KO = PM tanpa box (box/cello boleh menyusul; status dengan box di tooltip). *Bulk & RM hanya informasi.</span>
+            </div>
+            <div class="table-responsive" style="max-height:70vh">
+                <table class="table table-sm table-hover table-sticky align-middle" id="ordTable">
+                    <thead><tr><th>Line</th><th>Mulai</th><th>Order</th><th>Produk</th><th class="text-end">Qty</th><th>W</th><th>PM</th><th title="Informasi, bukan kriteria KO">Bulk*</th><th title="Informasi, bukan kriteria KO">RM*</th><th>Catatan</th><th></th></tr></thead>
+                    <tbody>
+                    @foreach (var o in r.Orders)
+                    {
+                        var notes = new List<string>();
+                        if (o.PmKoComponents.Count > 0) notes.Add("PM: " + string.Join(", ", o.PmKoComponents.Take(4)) + (o.PmKoComponents.Count > 4 ? " …" : ""));
+                        foreach (var b in o.Bulks.Where(b => b.Status == Status.KO)) notes.Add($"Bulk {b.Bulk}: perlu {N(b.NeedKg)} kg, tersedia {N(Math.Max(0, b.AvailableBeforeKg))} kg");
+                        if (o.RmKoMaterials.Count > 0) notes.Add("RM: " + string.Join(", ", o.RmKoMaterials.Take(4)));
+                        foreach (var c in o.PmKoComponents.Where(etas.ContainsKey).Take(3))
+                            notes.Add($"ETA {c}: {etas[c].EtaDate:dd/MM}{(etas[c].EtaQty is null ? "" : " " + N(etas[c].EtaQty!.Value))}");
+                        var pmHits = pm.Where(p => CollaborationService.SameLine(o.Order.Line, p.Line)
+                            && p.Date >= DateOnly.FromDateTime(o.Order.Start) && p.Date <= DateOnly.FromDateTime(o.Order.End)).ToList();
+                        var fbCount = openFb?[o.Order.OrderNumber].Count() ?? 0;
+                        <tr data-ko="@(o.Overall == Status.KO ? 1 : 0)" data-bulk="@(o.Order.IsBulkOrder ? 1 : 0)" style="@(o.Order.IsBulkOrder ? "display:none" : "")">
+                            <td class="fw-semibold">@o.Order.Line</td>
+                            <td class="text-nowrap">@o.Order.Start.ToString("ddd dd/MM HH:mm", id)</td>
+                            <td class="small">@o.Order.OrderNumber @(o.Order.IsConverted ? "" : "(planned)")</td>
+                            <td><div>@o.Order.Product</div><div class="small-muted">@o.Order.Description</div></td>
+                            <td class="text-end text-nowrap">@N(o.Order.Quantity) @o.Order.Unit</td>
+                            <td>@o.Week</td>
+                            <td title="Dengan box: @o.PmWithBox">@Html.Raw(Badge(o.PmWithoutBox))</td>
+                            <td>@Html.Raw(Info(o.BulkStatus))</td>
+                            <td>@Html.Raw(Info(o.RmStatus))</td>
+                            <td class="small">
+                                @foreach (var p in pmHits) { <span class="badge text-bg-info me-1" title="@p.StatusText @p.Note">PM @p.Date.ToString("dd/MM") · @p.Shifts shift</span> }
+                                @string.Join(" · ", notes)
+                            </td>
+                            <td class="text-nowrap">
+                                @if (fbCount > 0) { <a asp-controller="Feedback" asp-action="Index" asp-route-status="open" class="badge text-bg-primary text-decoration-none" title="Feedback terbuka">@fbCount</a> }
+                                @if (canFb) { <a asp-controller="Feedback" asp-action="Index" asp-route-order="@o.Order.OrderNumber" asp-route-line="@o.Order.Line" asp-route-material="@o.Order.Product" asp-route-type="sequence" class="btn btn-sm btn-link p-0 ms-1" title="Beri feedback"><i class="bi bi-chat-square-text"></i></a> }
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="tab-pane fade" id="tPm">
+            <p class="small-muted mb-2">Komponen dengan proyeksi stock negatif di minggu yang ada plan. PM = proyeksi Procockpit dikurangi stock supplier; SF = stock OK dikurangi plan kumulatif. Bertanda "boleh menyusul" = ada di daftar exception.</p>
+            <div class="table-responsive" style="max-height:70vh">
+                <table class="table table-sm table-hover table-num table-sticky">
+                    <thead><tr><th>Komponen</th><th>Deskripsi</th><th>Vendor</th><th>ETA (procurement)</th><th class="num">UU</th><th class="num">QI</th>
+                        @foreach (var w in r.Weeks) { <th class="num">W@(w.Label)</th> }
+                        <th>KO mulai</th><th>SKU terdampak</th></tr></thead>
+                    <tbody>
+                    @foreach (var c in r.ComponentShortages)
+                    {
+                        <tr>
+                            <td>@c.Component <span class="badge text-bg-light">@c.Kind</span></td>
+                            <td>@c.Description @if (c.IsException) { <span class="badge text-bg-secondary">boleh menyusul</span> }</td>
+                            <td class="small">@c.Vendor</td>
+                            <td class="small text-nowrap">
+                                @if (etas.TryGetValue(c.Component, out var eta)) { <span title="@eta.Message">@eta.EtaDate?.ToString("dd MMM", id) @(eta.EtaQty is null ? "" : N(eta.EtaQty.Value))</span> }
+                                @if (canFb) { <a asp-controller="Feedback" asp-action="Index" asp-route-type="material_eta" asp-route-material="@c.Component" class="ms-1" title="Isi ETA"><i class="bi bi-truck"></i></a> }
+                            </td>
+                            <td class="num">@N(c.Unrestricted)</td><td class="num">@N(c.QualityInspection)</td>
+                            @foreach (var v in c.Projection) { <td class="num @(v < 0 ? "text-danger fw-semibold" : "")">@N(v)</td> }
+                            <td>W@(c.FirstKoWeek)</td>
+                            <td class="small">@string.Join(", ", c.AffectedMaterials.Take(6))@(c.AffectedMaterials.Count > 6 ? $" +{c.AffectedMaterials.Count - 6}" : "")</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="tab-pane fade" id="tBulk">
+            <p class="small-muted mb-2"><strong>Informasi</strong> (bukan kriteria KO). Kebutuhan = qty order × BOM (termasuk loss %), dikonsumsi berurutan sesuai jadwal PPDS. Tersedia = stock OK (UU + QI) + bulk yang siap sebelum order filling selesai — dari jadwal processing manual bila sudah diupload, selain itu dari order bulk PPDS. Selisih &lt; 1% tidak dihitung KO.</p>
+            <div class="table-responsive" style="max-height:70vh">
+                <table class="table table-sm table-hover table-num table-sticky">
+                    <thead><tr><th>Bulk</th><th>Deskripsi</th><th class="num">Stock OK (kg)</th><th class="num">Produksi terjadwal (kg)</th><th class="num">Kebutuhan PPDS (kg)</th><th class="num">Order</th><th>Kurang mulai</th><th class="num">Cover (hari)</th></tr></thead>
+                    <tbody>
+                    @foreach (var c in r.BulkCovers)
+                    {
+                        <tr>
+                            <td>@c.Bulk</td><td>@c.Description</td>
+                            <td class="num">@N(c.StockOkKg)</td><td class="num">@N(c.PlannedProductionKg)</td><td class="num">@N(c.NeedKg)</td><td class="num">@c.Orders</td>
+                            <td class="@(c.FirstShortDate is null ? "" : "text-danger fw-semibold")">@(c.FirstShortDate?.ToString("ddd dd MMM", id) ?? "aman s.d. akhir PPDS")</td>
+                            <td class="num">@(c.CoverDays?.ToString("0.#", id) ?? "")</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="tab-pane fade" id="tProc">
+            @{
+                var procFrom = r.AsOf;
+                var proc = Model.ProcessPlan.Where(e => e.Date >= procFrom).ToList();
+                var ppdsBulk = r.Orders.Where(o => o.Order.IsBulkOrder).GroupBy(o => o.Order.OrderNumber).ToDictionary(g => g.Key, g => g.First().Order);
+            }
+            <p class="small-muted mb-2">Dari file Daily Plan Process & Weighing. Siap = akhir shift terakhir yang diberi inisial operator; tanpa inisial = baris ke-n skid selesai di akhir shift ke-n (S1 15:00, S2 23:00, S3 07:00 besok). Selisih = jam siap di jadwal processing − jam selesai order bulk di PPDS.</p>
+            @if (proc.Count == 0) { <div class="alert alert-light border small">Jadwal processing belum diupload (cek bulk memakai jadwal bulk PPDS).</div> }
+            else
+            {
+                <div class="table-responsive" style="max-height:70vh">
+                    <table class="table table-sm table-hover table-num table-sticky">
+                        <thead><tr><th>Tanggal</th><th>Skid</th><th>Bulk</th><th>Deskripsi</th><th class="num">Qty (kg)</th><th>Order</th><th>Shift</th><th>Siap</th><th>Selesai di PPDS</th><th class="num">Selisih (jam)</th></tr></thead>
+                        <tbody>
+                        @foreach (var e in proc)
+                        {
+                            var key = e.Order.TrimStart('0');
+                            ppdsBulk.TryGetValue(key, out var po);
+                            var diff = po is null ? (double?)null : (e.ReadyAt - po.End).TotalHours;
+                            <tr>
+                                <td>@e.Date.ToString("ddd dd/MM", id)</td><td>@e.Skid</td><td>@e.Bulk</td><td class="small">@e.Description</td>
+                                <td class="num">@N(e.QtyKg)</td><td class="small">@e.Order</td>
+                                <td>@(e.ShiftsAssigned.Length == 0 ? $"est. S{Math.Min(e.RowInSkid, 3)}" : string.Join("+", e.ShiftsAssigned.Select(s => "S" + s)))@(e.Done ? " ✓" : "")</td>
+                                <td class="text-nowrap">@e.ReadyAt.ToString("ddd dd/MM HH:mm", id)</td>
+                                <td class="text-nowrap small">@(po is null ? "tidak ada di PPDS" : po.End.ToString("ddd dd/MM HH:mm", id))</td>
+                                <td class="num @(diff > 12 ? "text-danger fw-semibold" : diff < -12 ? "text-success" : "")">@(diff is null ? "" : diff.Value.ToString("+0;-0;0", id))</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+
+        <div class="tab-pane fade" id="tRm">
+            <p class="small-muted mb-2">Raw material dengan proyeksi Procockpit negatif (dikurangi stock supplier) di minggu yang ada requirement. "Bulk terdampak" = bulk di PPDS yang memakai RM ini (dari BOM).</p>
+            <div class="table-responsive" style="max-height:70vh">
+                <table class="table table-sm table-hover table-num table-sticky">
+                    <thead><tr><th>Material</th><th>Deskripsi</th><th>Vendor</th><th class="num">Stock OK</th>
+                        @foreach (var w in r.Weeks) { <th class="num">W@(w.Label)</th> }
+                        <th>KO mulai</th><th>Bulk terdampak</th></tr></thead>
+                    <tbody>
+                    @foreach (var m in r.RmShortages)
+                    {
+                        <tr>
+                            <td>@m.Material</td><td>@m.Description</td><td class="small">@m.Vendor</td><td class="num">@N(m.StockOk)</td>
+                            @foreach (var w in r.Weeks) { var v = m.Projected.GetValueOrDefault(w.Label); <td class="num @(v < 0 ? "text-danger fw-semibold" : "")">@N(v)</td> }
+                            <td>W@(m.FirstKoWeek)</td>
+                            <td class="small">@(m.AffectedBulks.Count == 0 ? "–" : string.Join(", ", m.AffectedBulks.Take(5)) + (m.AffectedBulks.Count > 5 ? $" +{m.AffectedBulks.Count - 5}" : ""))</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="tab-pane fade" id="tPmSched">
+            <p class="small-muted mb-2">Dari export Jadwal PM SMS. Plan/Execute/Revision = 1 shift, Overhoul = 3 shift. Order PPDS di line & tanggal yang sama diberi tanda PM di board.</p>
+            @if (pm.Count == 0) { <div class="alert alert-light border small">Jadwal PM untuk periode PPDS belum diupload.</div> }
+            else
+            {
+                <div class="table-responsive" style="max-height:70vh">
+                    <table class="table table-sm table-hover table-sticky">
+                        <thead><tr><th>Tanggal</th><th>Area</th><th>Line</th><th>Mesin</th><th>Status</th><th class="text-end">Shift</th><th>Teknisi</th><th>Catatan</th></tr></thead>
+                        <tbody>
+                        @foreach (var p in pm)
+                        {
+                            <tr class="@(p.IsOverhaul ? "table-warning" : "")"><td>@p.Date.ToString("ddd dd MMM", id)</td><td>@p.Area</td><td class="fw-semibold">@p.Line</td><td>@p.Machine</td><td>@p.StatusText</td><td class="text-end">@p.Shifts</td><td class="small">@p.Technician</td><td class="small">@p.Note</td></tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+
+        <div class="tab-pane fade small" id="tSrc">
+            <ul class="mb-2">
+                @foreach (var (kind, label, _) in FeasibilityService.Kinds)
+                {
+                    var d = Model.Sources.GetValueOrDefault(kind);
+                    <li>@label: @(d is null ? "belum diupload" : $"{d.FileName} · {d.RowCount:N0} baris · {d.UploadedBy}, {Local(d.UploadedAtUtc)}")</li>
+                }
+            </ul>
+            @foreach (var w in r.Warnings) { <div class="alert alert-warning py-1 small mb-1">@w</div> }
+        </div>
+    </div>
+
+    @section Scripts {
+        <script>
+            (function () {
+                const f = document.getElementById('ordFilter'), ko = document.getElementById('koOnly'), bk = document.getElementById('showBulk');
+                function apply() {
+                    const q = f.value.toLowerCase();
+                    document.querySelectorAll('#ordTable tbody tr').forEach(tr => {
+                        const show = (!ko.checked || tr.dataset.ko === '1') && (bk.checked || tr.dataset.bulk === '0') && tr.innerText.toLowerCase().includes(q);
+                        tr.style.display = show ? '' : 'none';
+                    });
+                }
+                [f, ko, bk].forEach(el => el.addEventListener('input', apply));
+                apply();
+            })();
+        </script>
+    }
+}

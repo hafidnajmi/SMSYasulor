@@ -5,7 +5,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>ROOT</AssemblyName>
-    <DefaultItemExcludes>$(DefaultItemExcludes);IM_DIGITAL\**;stp-yasulor\**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);IM_DIGITAL\**;stp-yasulor\**;STP_YASULOR\**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>
@@ -25,6 +25,8 @@
     <ProjectReference Include="IM_DIGITAL\PPI.IM.Domain\PPI.IM.Domain.csproj" />
     <ProjectReference Include="IM_DIGITAL\PPI.IM.Application\PPI.IM.Application.csproj" />
     <ProjectReference Include="IM_DIGITAL\PPI.IM.Infrastructure\PPI.IM.Infrastructure.csproj" />
+    <ProjectReference Include="STP_YASULOR\Stp.Core\Stp.Core.csproj" />
+    <ProjectReference Include="STP_YASULOR\Stp.Postgres\Stp.Postgres.csproj" />
   </ItemGroup>
 
   <Target Name="CopyAsUPMSWeb" AfterTargets="Build;Publish">

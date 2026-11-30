@@ -6,6 +6,8 @@ using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.EntityFrameworkCore;
 using UPMS.Web.Data;
 using UPMS.Web.Services;
+using Stp.Core.Storage;
+using Stp.Web.Services;
 
 // Enable Legacy Timestamp Behavior for PostgreSQL Npgsql
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
@@ -304,6 +306,84 @@ builder.Services.AddSingleton<PPI.IM.Application.Services.AuthService>();
 builder.Services.AddSingleton<PPI.IM.Application.Services.QcCalculationService>();
 builder.Services.AddSingleton<PPI.IM.Application.Services.IUpLockService, PPI.IM.Application.Services.UpLockService>();
 
+// STP Yasulor Authorization Policies
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("StpOnly", p => p.RequireAssertion(ctx =>
+        ctx.User.IsInRole("STP") ||
+        ctx.User.IsInRole("Admin") ||
+        ctx.User.IsInRole("SuperAdmin") ||
+        ctx.User.IsInRole("DEVELOPER") ||
+        ctx.User.IsInRole("admin") ||
+        ctx.User.IsInRole("developer")));
+
+    options.AddPolicy("CallOffEdit", p => p.RequireAssertion(ctx =>
+        ctx.User.IsInRole("STP") ||
+        ctx.User.IsInRole("Procurement") ||
+        ctx.User.IsInRole("Admin") ||
+        ctx.User.IsInRole("SuperAdmin") ||
+        ctx.User.IsInRole("DEVELOPER") ||
+        ctx.User.IsInRole("admin") ||
+        ctx.User.IsInRole("developer")));
+});
+
+// Configure STP Yasulor DI Services & PostgreSQL Store
+string stpConnString = builder.Configuration.GetConnectionString("StpConnection") ?? "";
+var stpDbSection = builder.Configuration.GetSection("StpDatabase");
+string? stpServer = stpDbSection["Server"];
+string? stpUser = stpDbSection["Username"];
+string? stpPass = stpDbSection["Password"];
+string? stpDb = stpDbSection["Database"] ?? "stp_yasulor";
+int stpPort = int.TryParse(stpDbSection["Port"], out var sp) ? sp : 5432;
+
+if (!string.IsNullOrWhiteSpace(rawCloudConn))
+{
+    try
+    {
+        if (rawCloudConn.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase) || 
+            rawCloudConn.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase))
+        {
+            var uri = new Uri(rawCloudConn);
+            var userInfo = uri.UserInfo.Split(':');
+            stpServer = uri.Host;
+            stpPort = uri.Port > 0 ? uri.Port : 5432;
+            if (userInfo.Length > 0 && !string.IsNullOrEmpty(userInfo[0])) stpUser = Uri.UnescapeDataString(userInfo[0]);
+            if (userInfo.Length > 1 && !string.IsNullOrEmpty(userInfo[1])) stpPass = Uri.UnescapeDataString(userInfo[1]);
+        }
+    }
+    catch { }
+}
+
+if (string.IsNullOrWhiteSpace(stpPass) && !string.IsNullOrWhiteSpace(connectionString))
+{
+    try
+    {
+        var nb = new Npgsql.NpgsqlConnectionStringBuilder(connectionString);
+        if (!string.IsNullOrWhiteSpace(nb.Password)) stpPass = nb.Password;
+        if (!string.IsNullOrWhiteSpace(nb.Host)) stpServer = nb.Host;
+        if (!string.IsNullOrWhiteSpace(nb.Username)) stpUser = nb.Username;
+        if (nb.Port > 0) stpPort = nb.Port;
+    }
+    catch { }
+}
+
+if (string.IsNullOrWhiteSpace(stpConnString))
+{
+    stpConnString = $"Host={stpServer ?? "localhost"};Port={stpPort};Database={stpDb};Username={stpUser ?? "postgres"};Password={stpPass};Trust Server Certificate=true;SSL Mode=Prefer;";
+}
+
+builder.Services.AddSingleton<IStpStore>(new Stp.Postgres.PostgresStpStore(stpConnString));
+builder.Services.AddSingleton<DatasetService>();
+builder.Services.AddSingleton<ReportService>();
+builder.Services.AddSingleton<FeasibilityService>();
+builder.Services.AddSingleton<CollaborationService>();
+builder.Services.AddSingleton<AlertService>();
+builder.Services.AddSingleton<PlanService>();
+builder.Services.AddSingleton<MitrapakService>();
+builder.Services.AddSingleton<OvertimeService>();
+builder.Services.AddSingleton<CallOffService>();
+builder.Services.AddSingleton<UserService>();
+
 // Scheduled Auto-Alert background service
 // FAST-frequency parts: alert every 14 days (2 weeks)
 // SLOW-frequency parts: alert every 30 days (1 month)
@@ -406,24 +486,37 @@ app.Use(async (context, next) =>
 
 app.UseAuthorization();
 
+app.MapAreaControllerRoute(
+    name: "StpArea",
+    areaName: "Stp",
+    pattern: "stp/{controller=Realization}/{action=Index}/{id?}");
+
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Portal}/{action=Index}/{id?}");
 
-app.MapGet("/stp", (IConfiguration config, HttpContext ctx) =>
-{
-    var stpUrl = config["StpYasulor:Url"] ?? "http://localhost:5080";
-    ctx.Response.Redirect(stpUrl);
-});
-
-app.MapGet("/stp-yasulor", (IConfiguration config, HttpContext ctx) =>
-{
-    var stpUrl = config["StpYasulor:Url"] ?? "http://localhost:5080";
-    ctx.Response.Redirect(stpUrl);
-});
+app.MapGet("/stp-yasulor", (HttpContext ctx) => ctx.Response.Redirect("/stp"));
 
 app.MapControllers();
 app.MapRazorPages();
+
+// Run STP Yasulor DB initialization asynchronously on background startup
+_ = Task.Run(async () =>
+{
+    try
+    {
+        await Task.Delay(3500);
+        using var scope = app.Services.CreateScope();
+        var stpStore = scope.ServiceProvider.GetRequiredService<IStpStore>();
+        await stpStore.InitializeAsync();
+        var stpUsers = scope.ServiceProvider.GetRequiredService<UserService>();
+        await stpUsers.EnsureFirstAdminAsync("stpadmin", "Admin1234!", app.Logger);
+    }
+    catch (Exception ex)
+    {
+        Console.WriteLine($"[STP DB Init Error] {ex.Message}");
+    }
+});
 
 // Run IM Digital DB initialization asynchronously on background startup
 _ = Task.Run(async () =>

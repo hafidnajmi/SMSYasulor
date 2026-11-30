@@ -1,0 +1,410 @@
+@model ReportView
+@{
+    ViewData["Title"] = "Realisasi";
+    var id = CultureInfo.GetCultureInfo("id-ID");
+    string N(double v) => v.ToString("N0", id);
+    // ribuan unit (kpcs) dengan 1 desimal, format Indonesia: titik = ribuan, koma = desimal
+    string K(double v) => (v / 1000).ToString("N1", id);
+    string P(double v) => v.ToString("P1", id);
+    string Tc(double? t) => t is null ? "" : t < 0.95 ? "trend-bad" : t < 1 ? "trend-warn" : "trend-good";
+    string Local(DateTime utc) => TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.SpecifyKind(utc, DateTimeKind.Utc), "Asia/Jakarta").ToString("dd MMM yyyy HH:mm", id);
+    var r = Model.Report;
+}
+
+<div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-3">
+    <div>
+        <h4 class="mb-0">Realisasi Produksi</h4>
+        @if (r is not null)
+        {
+            <div class="small-muted">
+                Data produksi s.d. <strong>@r.Cutoff.ToString("dddd, dd MMM yyyy", id)</strong> ·
+                hari kerja @r.WorkingDays.Passed.ToString("0.#", id) dari @r.WorkingDays.Total.ToString("0.#", id)
+                (sisa @r.WorkingDays.Remaining.ToString("0.#", id)) · satuan <strong>kpcs Eqv</strong> (ribuan unit Eqv) kecuali disebut lain
+            </div>
+        }
+    </div>
+    <form method="get" class="d-flex gap-2">
+        <select name="period" class="form-select form-select-sm" onchange="this.form.submit()">
+            @foreach (var p in Model.Periods.DefaultIfEmpty(Model.Period))
+            {
+                <option value="@p" selected="@(p == Model.Period)">@DateTime.ParseExact(p, "yyyy-MM", null).ToString("MMMM yyyy", id)</option>
+            }
+        </select>
+    </form>
+</div>
+
+@if (Model.Error is not null)
+{
+    <div class="alert alert-info">
+        <i class="bi bi-info-circle"></i> @Model.Error
+        @if (User.IsInRole(Roles.Stp)) { <a asp-controller="Upload" asp-action="Index" class="alert-link ms-1">Upload data</a> }
+    </div>
+}
+else if (r is not null)
+{
+    var cards = new[] { (RealizationCalculator.InHouseTotal, "Total UP1 + UP2"), ("UP1", "UP1"), ("UP2", "UP2") };
+    <div class="row g-3 mb-3">
+        @foreach (var (key, label) in cards)
+        {
+            if (!r.ByUnit.TryGetValue(key, out var k)) { continue; }
+            <div class="col-12 col-md-4">
+                <div class="card kpi-card h-100 shadow-sm @(key == RealizationCalculator.InHouseTotal ? "border-primary" : "")">
+                    <div class="card-body">
+                        <div class="label">@label</div>
+                        <div class="d-flex justify-content-between align-items-baseline mt-1">
+                            <div class="value @Tc(k.Trend)">@(k.Trend is null ? "–" : P(k.Trend.Value))</div>
+                            <div class="small-muted">trend</div>
+                        </div>
+                        <table class="table table-sm table-borderless mb-0 mt-2 small table-num">
+                            <tr><td>Plan</td><td class="num">@K(k.Figures.PlanEqv)</td><td></td></tr>
+                            <tr><td>Gross</td><td class="num">@K(k.Figures.GrossEqv)</td><td class="num">@P(k.GrossPct)</td></tr>
+                            <tr><td>Net</td><td class="num">@K(k.Figures.NetEqv)</td><td class="num">@P(k.NetPct)</td></tr>
+                            <tr><td>Target MTD</td><td class="num">@K(k.MtdTarget)</td><td class="num">@P(k.MtdTargetPct)</td></tr>
+                            <tr><td>Gap MTD</td><td class="num @(k.MtdGap < 0 ? "text-danger" : "text-success")">@K(k.MtdGap)</td><td></td></tr>
+                            @if (key == RealizationCalculator.InHouseTotal && r.Mitrapak is { HasPo: true })
+                            {
+                                <tr title="Net + PO Mitrapak yang masih berjalan (delivery s.d. akhir bulan, maks. sisa plan per SKU)">
+                                    <td>Net + PO Mitrapak</td><td class="num fw-semibold">@K(r.NetWithPoEqv)</td>
+                                    <td class="num">@(k.Figures.PlanEqv == 0 ? "" : P(r.NetWithPoEqv / k.Figures.PlanEqv))</td></tr>
+                            }
+                        </table>
+                        <div class="small-muted text-end">kpcs Eqv</div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    var monthOt = Model.Overtime.Where(o => o.Date.Year == r.Year && o.Date.Month == r.Month).ToList();
+    <div class="card shadow-sm mb-3">
+        <div class="card-body">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                <h6 class="mb-0">Output harian UP1 + UP2 vs target harian <span class="small-muted">(kpcs Eqv, per tanggal produksi 07:00–07:00)</span></h6>
+                <div class="btn-group btn-group-sm" role="group" id="dailyMode">
+                    @foreach (var v in r.DailyViews)
+                    {
+                        <button type="button" class="btn @(v.Key == "sf" ? "btn-primary" : "btn-outline-primary")" data-mode="@v.Key">@(v.Key == "sf" ? "Inhouse + SF" : "Inhouse FG (SC Mitra)")</button>
+                    }
+                </div>
+            </div>
+            <canvas id="dailyChart" height="85"></canvas>
+            <div class="small-muted mt-1">
+                <span class="text-danger fw-semibold">Tanggal merah</span> = weekend / libur nasional (kalender).
+                <span id="modeNote"></span>
+                @if (!r.UsesActualLines) { <span class="text-warning-emphasis">· Line aktual belum ada (upload V_UP_PROD_REALIZATION); line diambil dari plan.</span> }
+                @if (r.DailyUnmappedSfRows > 0) { <span>· @r.DailyUnmappedSfRows baris SF belum ketemu FG-nya di BOM (tidak masuk grafik).</span> }
+            </div>
+
+            <details class="mt-2" @(monthOt.Count > 0 ? "open" : "")>
+                <summary class="small fw-semibold">Lembur (overtime) di hari libur · @monthOt.Count entri bulan ini</summary>
+                <div class="small-muted mb-2">Line yang diisi boleh jalan di tanggal libur/weekend: hari kerja &amp; target line itu bertambah (3 shift = 1 hari), dan shift tersedia di Plan &amp; Kapasitas ikut bertambah.</div>
+                @if (User.IsInRole(Roles.Stp))
+                {
+                    <form method="post" asp-action="AddOvertime" class="row g-2 align-items-end mb-2">
+                        <input type="hidden" name="period" value="@Model.Period" />
+                        <div class="col-auto"><label class="form-label small mb-0">Tanggal</label>
+                            <input type="date" name="date" required class="form-control form-control-sm" min="@($"{r.Year:0000}-{r.Month:00}-01")" max="@(new DateOnly(r.Year, r.Month, 1).AddMonths(1).AddDays(-1).ToString("yyyy-MM-dd"))" /></div>
+                        <div class="col-auto"><label class="form-label small mb-0">Line</label>
+                            <input name="line" required list="otLines" class="form-control form-control-sm" style="width:120px" placeholder="mis. LB17" />
+                            <datalist id="otLines">@foreach (var l in r.ByLine.Where(l => l.Key.StartsWith("L")).Select(l => l.Key).Distinct().OrderBy(l => l)) { <option value="@l"></option> }</datalist></div>
+                        <div class="col-auto"><label class="form-label small mb-0">Shift</label>
+                            <select name="shifts" class="form-select form-select-sm"><option value="3">3 shift</option><option value="2">2 shift</option><option value="1">1 shift</option></select></div>
+                        <div class="col-auto"><button class="btn btn-sm btn-outline-primary"><i class="bi bi-plus-lg"></i> Tambah lembur</button></div>
+                    </form>
+                }
+                @if (monthOt.Count > 0)
+                {
+                    <table class="table table-sm small mb-0" style="max-width:520px">
+                        <thead><tr><th>Tanggal</th><th>Line</th><th class="num">Shift</th><th></th></tr></thead>
+                        <tbody>
+                        @foreach (var o in monthOt)
+                        {
+                            <tr><td>@o.Date.ToString("ddd, dd MMM", id)</td><td>@o.Line</td><td class="num">@o.Shifts</td>
+                                <td class="text-end">@if (User.IsInRole(Roles.Stp))
+                                {
+                                    <form method="post" asp-action="RemoveOvertime" class="d-inline">
+                                        <input type="hidden" name="period" value="@Model.Period" /><input type="hidden" name="date" value="@o.Date.ToString("yyyy-MM-dd")" /><input type="hidden" name="line" value="@o.Line" />
+                                        <button class="btn btn-link btn-sm p-0 text-danger">hapus</button></form>
+                                }</td></tr>
+                        }
+                        </tbody>
+                    </table>
+                }
+            </details>
+        </div>
+    </div>
+
+    <ul class="nav nav-tabs" role="tablist">
+        <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tLine" type="button">Per Line</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tFormat" type="button">Per Format</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tDaily" type="button">Harian per Line</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tSku" type="button">SKU gap terbesar</button></li>
+        @if (r.Mitrapak is not null)
+        {
+            <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tMitra" type="button">Mitrapak</button></li>
+        }
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tInfo" type="button">Sumber data</button></li>
+    </ul>
+    <div class="tab-content bg-white border border-top-0 p-2 mb-4">
+        <div class="tab-pane fade show active" id="tLine">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <input id="lineFilter" class="form-control form-control-sm" style="max-width:260px" placeholder="Cari line / kategori…" />
+                <span class="small-muted">Satuan: <strong>kpcs Eqv</strong> (1 = 1.000 unit Eqv) · persen dengan koma desimal</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover table-num table-sticky" id="lineTable">
+                    <thead><tr>
+                        <th>Site</th><th>Kategori</th><th>Line</th>
+                        <th class="num">Plan<br><span class="fw-normal small-muted">kpcs</span></th><th class="num">Gross<br><span class="fw-normal small-muted">kpcs</span></th><th class="num">Gross %</th>
+                        <th class="num">Net<br><span class="fw-normal small-muted">kpcs</span></th><th class="num">Net %</th><th class="num">Trend</th>
+                        <th class="num">Target MTD<br><span class="fw-normal small-muted">kpcs</span></th><th class="num">Gap MTD<br><span class="fw-normal small-muted">kpcs</span></th><th class="num">Sisa / hari<br><span class="fw-normal small-muted">kpcs</span></th>
+                    </tr></thead>
+                    <tbody>
+                    @foreach (var g in r.ByLine.Where(g => g.Kpi.Figures.PlanEqv != 0 || g.Kpi.Figures.GrossEqv != 0))
+                    {
+                        var k = g.Kpi;
+                        <tr>
+                            <td>@g.ProductionUnit</td><td>@g.CatLine</td><td class="fw-semibold">@g.Key</td>
+                            <td class="num">@K(k.Figures.PlanEqv)</td><td class="num">@K(k.Figures.GrossEqv)</td><td class="num">@P(k.GrossPct)</td>
+                            <td class="num">@K(k.Figures.NetEqv)</td><td class="num">@P(k.NetPct)</td>
+                            <td class="num @Tc(k.Trend)">@(k.Trend is null ? "" : P(k.Trend.Value))</td>
+                            <td class="num">@K(k.MtdTarget)</td><td class="num @(k.MtdGap < 0 ? "text-danger" : "")">@K(k.MtdGap)</td>
+                            <td class="num">@(k.RemainingPerDay is null ? "" : K(Math.Max(0, k.RemainingPerDay.Value)))</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="tab-pane fade" id="tFormat">
+            <div class="table-responsive">
+                <table class="table table-sm table-hover table-num">
+                    <thead><tr><th>Site</th><th>Kategori</th><th class="num">Plan (kpcs)</th><th class="num">Gross (kpcs)</th><th class="num">Gross %</th><th class="num">Net (kpcs)</th><th class="num">Net %</th><th class="num">Trend</th><th class="num">Gap MTD (kpcs)</th></tr></thead>
+                    <tbody>
+                    @foreach (var g in r.ByFormat.Where(g => g.Kpi.Figures.PlanEqv != 0 || g.Kpi.Figures.GrossEqv != 0))
+                    {
+                        var k = g.Kpi;
+                        <tr><td>@g.ProductionUnit</td><td class="fw-semibold">@(string.IsNullOrEmpty(g.Key) ? "(tanpa kategori)" : g.Key)</td>
+                            <td class="num">@K(k.Figures.PlanEqv)</td><td class="num">@K(k.Figures.GrossEqv)</td><td class="num">@P(k.GrossPct)</td>
+                            <td class="num">@K(k.Figures.NetEqv)</td><td class="num">@P(k.NetPct)</td>
+                            <td class="num @Tc(k.Trend)">@(k.Trend is null ? "" : P(k.Trend.Value))</td>
+                            <td class="num @(k.MtdGap < 0 ? "text-danger" : "")">@K(k.MtdGap)</td></tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="tab-pane fade" id="tDaily">
+            <p class="small-muted mb-2">Output harian per line (kpcs Eqv), mengikuti sheet Summary di Daily Realization_MB51. Pilihan Inhouse + SF / Inhouse FG mengikuti tombol di grafik. Kolom merah = weekend/libur.</p>
+            @foreach (var v in r.DailyViews)
+            {
+                var days = v.Points;
+                <div class="table-responsive daily-table" data-mode="@v.Key" style="@(v.Key == "sf" ? "" : "display:none")">
+                    <table class="table table-sm table-hover table-num table-sticky small">
+                        <thead><tr><th>UP</th><th>Line</th>
+                            @foreach (var d in days) { <th class="num @(d.OffDay ? "text-danger" : "")" title="@d.Date.ToString("dddd", id)@(d.OvertimeLines.Count > 0 ? " · lembur: " + string.Join(", ", d.OvertimeLines) : "")">@d.Date.Day</th> }
+                            <th class="num">Total</th></tr></thead>
+                        <tbody>
+                        @foreach (var unit in v.Lines.GroupBy(l => l.Unit))
+                        {
+                            foreach (var l in unit)
+                            {
+                                <tr><td>@l.Unit</td><td class="fw-semibold">@l.Line</td>
+                                    @foreach (var d in days) { var x = l.Eqv.GetValueOrDefault(d.Date); <td class="num @(d.OffDay ? "table-danger" : "")">@(x == 0 ? "" : K(x))</td> }
+                                    <td class="num fw-semibold">@K(l.Eqv.Values.Sum())</td></tr>
+                            }
+                            <tr class="table-light fw-semibold"><td colspan="2">@unit.Key Total</td>
+                                @foreach (var d in days) { var x = unit.Sum(l => l.Eqv.GetValueOrDefault(d.Date)); <td class="num">@(x == 0 ? "" : K(x))</td> }
+                                <td class="num">@K(unit.Sum(l => l.Eqv.Values.Sum()))</td></tr>
+                        }
+                        <tr class="table-secondary fw-semibold"><td colspan="2">Grand Total</td>
+                            @foreach (var d in days) { <td class="num">@(d.TotalEqv == 0 ? "" : K(d.TotalEqv))</td> }
+                            <td class="num">@K(days.Sum(d => d.TotalEqv))</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+        <div class="tab-pane fade" id="tSku">
+            <p class="small-muted mb-2">30 SKU dengan sisa plan terbesar (plan − gross, Eqv). Kandidat Blocking Points.</p>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover table-num">
+                    <thead><tr><th>Line</th><th>Material</th><th>Deskripsi</th><th class="num">Plan (pcs)</th><th class="num">Gross (pcs)</th><th class="num">Sisa (kpcs Eqv)</th><th class="num">Gross %</th></tr></thead>
+                    <tbody>
+                    @foreach (var s in r.Skus.Where(s => s.Plan.ProductionUnit != "Subcontracting UP")
+                                             .OrderByDescending(s => s.Figures.PlanEqv - s.Figures.GrossEqv).Take(30))
+                    {
+                        <tr><td>@s.Plan.Line</td><td>@s.Plan.MaterialCode</td><td>@s.Plan.Description</td>
+                            <td class="num">@N(s.Figures.Plan)</td><td class="num">@N(s.Figures.Gross)</td>
+                            <td class="num text-danger">@K(s.Figures.PlanEqv - s.Figures.GrossEqv)</td>
+                            <td class="num">@(s.Figures.Plan == 0 ? "" : P(s.Figures.Gross / s.Figures.Plan))</td></tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        @if (r.Mitrapak is { } mp)
+        {
+            var mk = mp.Kpi;
+            <div class="tab-pane fade" id="tMitra">
+                @if (Model.Mitrapak is { Missing.Count: > 0 } mc)
+                {
+                    <div class="alert alert-warning small py-2 mb-2"><i class="bi bi-exclamation-triangle"></i>
+                        Belum diupload: @string.Join(", ", mc.Missing).
+                        @if (mc.Missing.Contains("PO Mitrapak")) { <span>Tanpa PO, angka Net + PO tidak dihitung.</span> }
+                        @if (mc.Missing.Contains("BOM")) { <span>Tanpa BOM, SF tidak bisa dicari.</span> }</div>
+                }
+                <div class="row g-2 mb-2 small">
+                    <div class="col-6 col-lg"><div class="border rounded p-2"><div class="small-muted">Plan (kpcs Eqv)</div><div class="fs-6 fw-semibold">@K(mk.Figures.PlanEqv)</div></div></div>
+                    <div class="col-6 col-lg"><div class="border rounded p-2"><div class="small-muted">FG diterima dari Mitrapak</div><div class="fs-6 fw-semibold">@K(mk.Figures.GrossEqv) <span class="small-muted">(@P(mk.GrossPct))</span></div></div></div>
+                    <div class="col-6 col-lg"><div class="border rounded p-2"><div class="small-muted">SF diproduksi in-house MTD</div><div class="fs-6 fw-semibold">@K(mp.SfProducedEqv) <span class="small-muted">(@(mk.Figures.PlanEqv == 0 ? "" : P(mp.SfProducedEqv / mk.Figures.PlanEqv)))</span></div></div></div>
+                    <div class="col-6 col-lg"><div class="border rounded p-2"><div class="small-muted">PO berjalan (dihitung)</div><div class="fs-6 fw-semibold">@(mp.HasPo ? K(mp.PoCountedEqv) : "–")</div><div class="small-muted">total sisa PO @(mp.HasPo ? K(mp.OpenPoEqv) : "–")</div></div></div>
+                    <div class="col-6 col-lg"><div class="border rounded p-2"><div class="small-muted">Net + PO</div><div class="fs-6 fw-semibold">@K(mk.Figures.NetEqv + mp.PoCountedEqv) <span class="small-muted">(@(mk.Figures.PlanEqv == 0 ? "" : P((mk.Figures.NetEqv + mp.PoCountedEqv) / mk.Figures.PlanEqv)))</span></div></div></div>
+                </div>
+                <p class="small-muted mb-2">
+                    SF dicari dari BOM FG (alternative sesuai production version di Feasitool), line = line order SF di PPDS.
+                    PO dihitung = sisa PO dengan delivery s.d. akhir bulan, maksimal sisa plan (plan − FG diterima). SF yang dipakai beberapa FG dibagi sebanding plan.
+                    @if (mp.SkusWithoutSf > 0) { <span class="text-danger">@mp.SkusWithoutSf SKU berplan belum ketemu SF-nya di BOM.</span> }
+                </p>
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover table-num table-sticky">
+                        <thead><tr>
+                            <th>Line</th><th>FG</th><th>Deskripsi</th><th>SF</th>
+                            <th class="num">Plan</th><th class="num">FG diterima</th><th class="num">SF diproduksi</th><th class="num">Stock SF OK</th>
+                            <th class="num">Sisa PO</th><th class="num">PO dihitung</th><th class="num">Kurang (plan − FG − PO)</th>
+                        </tr></thead>
+                        <tbody>
+                        @foreach (var m in mp.Skus.Where(m => m.Plan.PlanM0 != 0 || m.FgReceived != 0 || m.SfProduced != 0 || m.OpenPo != 0))
+                        {
+                            var shortQ = m.Plan.PlanM0 - m.FgReceived - m.PoCounted;
+                            <tr>
+                                <td>@m.Plan.Line</td><td>@m.Plan.MaterialCode</td><td>@m.Plan.Description</td>
+                                <td>@(m.Sf ?? "–")</td>
+                                <td class="num">@N(m.Plan.PlanM0)</td><td class="num">@N(m.FgReceived)</td><td class="num">@N(m.SfProduced)</td>
+                                <td class="num">@N(m.SfStockOk)</td><td class="num">@N(m.OpenPo)</td><td class="num">@N(m.PoCounted)</td>
+                                <td class="num @(shortQ > 0 ? "text-danger" : "")">@N(Math.Max(0, shortQ))</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+                <div class="small-muted">Angka per SKU dalam pcs (unit 1-1); ringkasan di atas dalam kpcs Eqv.</div>
+            </div>
+        }
+        <div class="tab-pane fade small" id="tInfo">
+            <ul class="mb-2">
+                <li>Plan: @Model.Plan!.FileName · @Model.Plan.RowCount SKU · diupload @Model.Plan.UploadedBy, @Local(Model.Plan.UploadedAtUtc)</li>
+                <li>MB51: @Model.Mb51!.FileName · @N(Model.Mb51.RowCount) baris · diupload @Model.Mb51.UploadedBy, @Local(Model.Mb51.UploadedAtUtc)</li>
+                <li>Kalender: @Model.Calendar!.FileName · diupload @Local(Model.Calendar.UploadedAtUtc)</li>
+                @if (Model.VupProd is { } vp)
+                {
+                    <li>V_UP_PROD_REALIZATION (line aktual per order): @vp.FileName · @N(vp.RowCount) order · diupload @vp.UploadedBy, @Local(vp.UploadedAtUtc)</li>
+                }
+                else
+                {
+                    <li class="text-warning-emphasis">V_UP_PROD_REALIZATION belum diupload: line per SKU diambil dari plan.</li>
+                }
+                @if (Model.Mitrapak?.Po is { } po)
+                {
+                    <li>PO Mitrapak: @po.FileName · @N(po.RowCount) PO · diupload @po.UploadedBy, @Local(po.UploadedAtUtc)</li>
+                }
+            </ul>
+            @if (r.UnplannedMaterials.Count > 0)
+            {
+                <div class="small-muted">
+                    @r.UnplannedMaterials.Count material di MB51 tidak ada di plan (umumnya SF di SL01; total qty @N(r.UnplannedQty)) dan tidak dihitung di realisasi FG:
+                    @string.Join(", ", r.UnplannedMaterials.Take(40))@(r.UnplannedMaterials.Count > 40 ? " …" : "")
+                </div>
+            }
+        </div>
+    </div>
+
+    @section Scripts {
+        <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+        <script>
+            (function () {
+                const views = @Json.Serialize(r.DailyViews.ToDictionary(v => v.Key, v => new {
+                    label = v.Label,
+                    pts = v.Points.Select(d => new {
+                        d = d.Date.ToString("dd"), day = d.Date.ToString("ddd, dd MMM", id),
+                        u1 = Math.Round(d.Up1Eqv / 1000, 1), u2 = Math.Round(d.Up2Eqv / 1000, 1), t = Math.Round(d.TargetEqv / 1000, 1),
+                        off = d.OffDay, ot = d.OvertimeLines
+                    })
+                }));
+                const fmt = v => v.toLocaleString('id-ID', { maximumFractionDigits: 0 });
+                // label angka di dalam batang + total di atas tumpukan
+                const labels = {
+                    id: 'stackLabels',
+                    afterDatasetsDraw(chart) {
+                        const { ctx } = chart;
+                        ctx.save();
+                        ctx.font = '10px system-ui, sans-serif';
+                        ctx.textAlign = 'center';
+                        const bars = [0, 1].map(i => chart.getDatasetMeta(i)).filter(m => !m.hidden);
+                        chart.data.labels.forEach((_, i) => {
+                            let total = 0, top = null;
+                            bars.forEach(m => {
+                                const el = m.data[i]; const v = chart.data.datasets[m.index].data[i] || 0;
+                                total += v;
+                                if (!el || !v) return;
+                                top = top === null ? el.y : Math.min(top, el.y);
+                                const h = Math.abs(el.base - el.y);
+                                if (h >= 14) { ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle'; ctx.fillText(fmt(v), el.x, (el.y + el.base) / 2); }
+                            });
+                            if (total > 0 && top !== null) { ctx.fillStyle = '#212529'; ctx.textBaseline = 'bottom'; ctx.font = 'bold 10px system-ui, sans-serif'; ctx.fillText(fmt(total), bars[0].data[i].x, top - 2); ctx.font = '10px system-ui, sans-serif'; }
+                        });
+                        ctx.restore();
+                    }
+                };
+                let mode = 'sf';
+                const cur = () => views[mode].pts;
+                const chart = new Chart(document.getElementById('dailyChart'), {
+                    data: {
+                        labels: cur().map(p => p.d),
+                        datasets: [
+                            { type: 'bar', label: 'UP1', data: cur().map(p => p.u1), backgroundColor: 'rgba(13,110,253,.75)', stack: 'out', order: 2 },
+                            { type: 'bar', label: 'UP2', data: cur().map(p => p.u2), backgroundColor: 'rgba(32,201,151,.8)', stack: 'out', order: 2 },
+                            { type: 'line', label: 'Target harian', data: cur().map(p => p.t), borderColor: '#dc3545', borderDash: [4, 4], pointRadius: 0, stepped: 'middle', order: 1 }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        layout: { padding: { top: 14 } },
+                        plugins: {
+                            legend: { position: 'bottom' },
+                            tooltip: { callbacks: {
+                                title: items => { const p = cur()[items[0].dataIndex]; return p.day + (p.off ? ' (libur)' : '') + (p.ot.length ? ' · lembur: ' + p.ot.join(', ') : ''); },
+                                label: c => c.dataset.label + ': ' + c.parsed.y.toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' kpcs',
+                                footer: items => { const p = cur()[items[0].dataIndex]; return 'Total: ' + (p.u1 + p.u2).toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' kpcs'; }
+                            } }
+                        },
+                        scales: {
+                            x: { stacked: true, ticks: { color: c => (cur()[c.index] && cur()[c.index].off) ? '#dc3545' : '#495057', font: c => ({ weight: (cur()[c.index] && cur()[c.index].off) ? 'bold' : 'normal' }) } },
+                            y: { stacked: true, title: { display: true, text: 'kpcs Eqv' }, ticks: { callback: v => v.toLocaleString('id-ID') } }
+                        }
+                    },
+                    plugins: [labels]
+                });
+                const note = document.getElementById('modeNote');
+                const notes = { sf: 'Inhouse + SF: FG produksi in-house + SF (125…) yang dibuat di line, dikonversi dengan Eqv FG-nya.', fg: 'Inhouse FG: FG yang dideclare line in-house saja (tanpa SF, tanpa FG terima dari Mitrapak).' };
+                function setMode(m) {
+                    mode = m;
+                    chart.data.datasets[0].data = cur().map(p => p.u1);
+                    chart.data.datasets[1].data = cur().map(p => p.u2);
+                    chart.data.datasets[2].data = cur().map(p => p.t);
+                    chart.update();
+                    document.querySelectorAll('#dailyMode button').forEach(b => { b.classList.toggle('btn-primary', b.dataset.mode === m); b.classList.toggle('btn-outline-primary', b.dataset.mode !== m); });
+                    document.querySelectorAll('.daily-table').forEach(t => t.style.display = t.dataset.mode === m ? '' : 'none');
+                    note.textContent = '· ' + notes[m];
+                }
+                document.querySelectorAll('#dailyMode button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+                setMode('sf');
+                const f = document.getElementById('lineFilter');
+                f && f.addEventListener('input', () => {
+                    const q = f.value.toLowerCase();
+                    document.querySelectorAll('#lineTable tbody tr').forEach(tr => tr.style.display = tr.innerText.toLowerCase().includes(q) ? '' : 'none');
+                });
+            })();
+        </script>
+    }
+}
