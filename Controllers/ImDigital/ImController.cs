@@ -29,6 +29,17 @@ namespace PPI.IM.WebApi.Controllers
             public DateTime UpdatedAt { get; set; }
         }
 
+        private class PoleSubDivisionHistoryDto
+        {
+            public string Code { get; set; } = string.Empty;
+            public string Division { get; set; } = string.Empty;
+            public bool IsFilled { get; set; }
+            public string Status { get; set; } = "Not Filled";
+            public string FilledBy { get; set; } = "-";
+            public string SubmissionTime { get; set; } = "-";
+            public string Comments { get; set; } = "-";
+        }
+
         public ImController(ImRepository imRepository, UserRepository userRepository, DbConnectionFactory dbFactory)
         {
             _imRepository = imRepository;
@@ -363,10 +374,7 @@ namespace PPI.IM.WebApi.Controllers
                     // 9 divisions in order
                     bool hasUp       = allDocDivs.Any(x => x.Division.Equals("UP", StringComparison.OrdinalIgnoreCase) && ImRepository.CheckIsUpFilled(doc.Id, x.DataJson));
                     var poleDiv      = allDocDivs.FirstOrDefault(x => x.Division.Equals("POLE", StringComparison.OrdinalIgnoreCase));
-                    bool hasPole     = poleDiv != null
-                        ? ImRepository.CheckIsPoleFilled(doc.Id, poleDiv.DataJson)
-                        : (allDocDivs.Any(x => x.Division.StartsWith("A.1", StringComparison.OrdinalIgnoreCase) && ((x.ImageData != null && x.ImageData.Length > 0) || !string.IsNullOrWhiteSpace(x.DataJson))) &&
-                           allDocDivs.Any(x => x.Division.StartsWith("A.2", StringComparison.OrdinalIgnoreCase) && ((x.ImageData != null && x.ImageData.Length > 0) || !string.IsNullOrWhiteSpace(x.DataJson))));
+                    bool hasPole     = poleDiv != null && ImRepository.CheckIsPoleFilled(doc.Id, poleDiv.DataJson);
                     var mscDiv       = allDocDivs.FirstOrDefault(x => x.Division.Equals("MSC ADM", StringComparison.OrdinalIgnoreCase));
                     bool hasMscAdm   = mscDiv != null
                         ? ImRepository.CheckIsMscFilled(doc.Id, mscDiv.DataJson)
@@ -550,7 +558,7 @@ namespace PPI.IM.WebApi.Controllers
                         return "-";
                     }
 
-                    // Sub-divisions for POLE
+                    // Sub-divisions for POLE (A.1, A.2, A.3, A.6, A.7)
                     var poleDefs = new[]
                     {
                         new { Code = "A.1", Name = "A.1. Appearance Filling", Match = "A.1" },
@@ -560,7 +568,19 @@ namespace PPI.IM.WebApi.Controllers
                         new { Code = "A.7", Name = "A.7. VACCUM / JACOMEX", Match = "A.7" }
                     };
 
-                    var poleSubDivs = new List<object>();
+                    JsonDocument? mainPoleDoc = null;
+                    JsonElement? mainPoleRoot = null;
+                    if (poleDiv != null && !string.IsNullOrWhiteSpace(poleDiv.DataJson))
+                    {
+                        try
+                        {
+                            mainPoleDoc = JsonDocument.Parse(poleDiv.DataJson);
+                            mainPoleRoot = mainPoleDoc.RootElement;
+                        }
+                        catch { }
+                    }
+
+                    var poleSubDivs = new List<PoleSubDivisionHistoryDto>();
                     foreach (var sec in poleDefs)
                     {
                         var secMatch = allDocDivs.FirstOrDefault(x =>
@@ -573,89 +593,110 @@ namespace PPI.IM.WebApi.Controllers
                         string secFilledBy = "-";
                         string secSubTime = "-";
 
-                        // Sub-divisions are only marked filled if POLE as a unit has been saved & closed
-                        if (hasPole)
+                        // 1. Check if individual sub-division record in allDocDivs is filled
+                        if (secMatch != null)
                         {
-                            // 1. A.6 and A.7 are Master Spec Code items defined by Spec Code creator (e.g. daniel)
-                            if ((sec.Code == "A.6" || sec.Code == "A.7") && matchedSpec != null)
+                            bool hasBinary = secMatch.ImageData != null && secMatch.ImageData.Length > 0;
+                            bool hasJson = !string.IsNullOrWhiteSpace(secMatch.DataJson) && secMatch.DataJson != "{}" && secMatch.DataJson != "[]";
+                            if (hasBinary || hasJson)
                             {
-                                if (sec.Code == "A.6" && !string.IsNullOrWhiteSpace(matchedSpec.A6DataJson))
-                                {
-                                    try
-                                    {
-                                        using var a6Doc = JsonDocument.Parse(matchedSpec.A6DataJson);
-                                        var root = a6Doc.RootElement;
-                                        bool hasOuter = root.TryGetProperty("outerBox", out var ob) && !string.IsNullOrWhiteSpace(ob.GetString());
-                                        bool hasLayers = root.TryGetProperty("layers", out var ly) && !string.IsNullOrWhiteSpace(ly.GetString());
-                                        bool hasFg = root.TryGetProperty("fg", out var fg) && !string.IsNullOrWhiteSpace(fg.GetString());
-                                        bool hasImg = root.TryGetProperty("imageDataUrl", out var idu) && !string.IsNullOrWhiteSpace(idu.GetString());
-                                        if (hasOuter || hasLayers || hasFg || hasImg || matchedSpec.A6DataJson.Length > 20)
-                                        {
-                                            isSecFilled = true;
-                                            secSubTime = matchedSpec.UpdatedAt.ToString("yyyy-MM-dd HH:mm:ss");
-                                            secFilledBy = ResolveUserName(matchedSpec.CreatedBy, null);
-                                        }
-                                    }
-                                    catch { }
-                                }
-                                else if (sec.Code == "A.7" && !string.IsNullOrWhiteSpace(matchedSpec.A7DataJson))
-                                {
-                                    try
-                                    {
-                                        using var a7Doc = JsonDocument.Parse(matchedSpec.A7DataJson);
-                                        var root = a7Doc.RootElement;
-                                        bool hasData = (root.ValueKind == JsonValueKind.Array && root.GetArrayLength() > 0) ||
-                                                       (root.TryGetProperty("data", out var dArr) && dArr.ValueKind == JsonValueKind.Array && dArr.GetArrayLength() > 0) ||
-                                                       matchedSpec.A7DataJson.Length > 20;
-                                        if (hasData)
-                                        {
-                                            isSecFilled = true;
-                                            secSubTime = matchedSpec.UpdatedAt.ToString("yyyy-MM-dd HH:mm:ss");
-                                            secFilledBy = ResolveUserName(matchedSpec.CreatedBy, null);
-                                        }
-                                    }
-                                    catch { }
-                                }
-                            }
-
-                            // 2. Otherwise check specific division record in allDocDivs
-                            if (!isSecFilled && secMatch != null)
-                            {
-                                isSecFilled = (secMatch.ImageData != null && secMatch.ImageData.Length > 0) ||
-                                              (!string.IsNullOrWhiteSpace(secMatch.DataJson) && secMatch.DataJson != "{}" && secMatch.DataJson != "[]");
-
-                                if (isSecFilled)
-                                {
-                                    secSubTime = secMatch.SubmittedAt.ToString("yyyy-MM-dd HH:mm:ss");
-                                    secFilledBy = GetSubmitterOrSigner(true, "", secMatch.Division);
-                                }
-                            }
-
-                            // 3. Fallback to main POLE division payload
-                            if (!isSecFilled)
-                            {
-                                var mainPole = allDocDivs.FirstOrDefault(x => x.Division.Equals("POLE", StringComparison.OrdinalIgnoreCase));
-                                if (mainPole != null && !string.IsNullOrWhiteSpace(mainPole.DataJson))
-                                {
-                                    try
-                                    {
-                                        using var pdDoc = JsonDocument.Parse(mainPole.DataJson);
-                                        if (pdDoc.RootElement.TryGetProperty("poleData", out var pData) && pData.TryGetProperty(sec.Code, out var sObj))
-                                        {
-                                            if (sObj.TryGetProperty("imageDataUrl", out var idu) && !string.IsNullOrWhiteSpace(idu.GetString()))
-                                            {
-                                                isSecFilled = true;
-                                                secSubTime = mainPole.SubmittedAt.ToString("yyyy-MM-dd HH:mm:ss");
-                                                secFilledBy = GetSubmitterOrSigner(true, "", "POLE");
-                                            }
-                                        }
-                                    }
-                                    catch { }
-                                }
+                                isSecFilled = true;
+                                secSubTime = secMatch.SubmittedAt.ToString("yyyy-MM-dd HH:mm:ss");
+                                secFilledBy = GetSubmitterOrSigner(true, "", secMatch.Division);
                             }
                         }
 
-                        poleSubDivs.Add(new
+                        // 2. Check main POLE payload if not already marked filled
+                        if (!isSecFilled && mainPoleRoot.HasValue)
+                        {
+                            var root = mainPoleRoot.Value;
+
+                            string flagName = sec.Code switch
+                            {
+                                "A.1" => "HasA1Data",
+                                "A.2" => "HasA2Data",
+                                "A.3" => "HasA3PoleData",
+                                "A.6" => "HasPaletloadData",
+                                "A.7" => "HasA7Data",
+                                _ => ""
+                            };
+                            if (!string.IsNullOrEmpty(flagName) && root.TryGetProperty(flagName, out var fp) && fp.ValueKind == JsonValueKind.True)
+                            {
+                                isSecFilled = true;
+                            }
+
+                            if (!isSecFilled)
+                            {
+                                if (sec.Code == "A.1" && root.TryGetProperty("A1ImageData", out var a1) && !string.IsNullOrWhiteSpace(a1.GetString())) isSecFilled = true;
+                                else if (sec.Code == "A.2" && root.TryGetProperty("A2ImageData", out var a2) && !string.IsNullOrWhiteSpace(a2.GetString())) isSecFilled = true;
+                                else if (sec.Code == "A.3" && root.TryGetProperty("A3PoleImageData", out var a3) && !string.IsNullOrWhiteSpace(a3.GetString())) isSecFilled = true;
+                                else if (sec.Code == "A.6" && (
+                                    (root.TryGetProperty("PaletloadImageData", out var a6) && !string.IsNullOrWhiteSpace(a6.GetString())) ||
+                                    (root.TryGetProperty("PaletloadOuterBox", out var ob) && !string.IsNullOrWhiteSpace(ob.GetString())) ||
+                                    (root.TryGetProperty("PaletloadLayers", out var ly) && !string.IsNullOrWhiteSpace(ly.GetString())) ||
+                                    (root.TryGetProperty("PaletloadFg", out var pfg) && !string.IsNullOrWhiteSpace(pfg.GetString())))) isSecFilled = true;
+                                else if (sec.Code == "A.7" && root.TryGetProperty("a7List", out var a7) && a7.ValueKind == JsonValueKind.Array && a7.GetArrayLength() > 0) isSecFilled = true;
+                            }
+
+                            if (!isSecFilled && root.TryGetProperty("poleData", out var pData) && pData.TryGetProperty(sec.Code, out var sObj))
+                            {
+                                if (sObj.TryGetProperty("imageDataUrl", out var idu) && !string.IsNullOrWhiteSpace(idu.GetString())) isSecFilled = true;
+                                else if (sec.Code == "A.6" && (
+                                    (sObj.TryGetProperty("outerBox", out var sob) && !string.IsNullOrWhiteSpace(sob.GetString())) ||
+                                    (sObj.TryGetProperty("layers", out var sly) && !string.IsNullOrWhiteSpace(sly.GetString())) ||
+                                    (sObj.TryGetProperty("fg", out var sfg) && !string.IsNullOrWhiteSpace(sfg.GetString())))) isSecFilled = true;
+                            }
+
+                            if (isSecFilled)
+                            {
+                                secSubTime = poleDiv!.SubmittedAt.ToString("yyyy-MM-dd HH:mm:ss");
+                                secFilledBy = GetSubmitterOrSigner(true, "", "POLE");
+                            }
+                        }
+
+                        // 3. For A.6 & A.7: check Master Spec Code if not filled
+                        if (!isSecFilled && (sec.Code == "A.6" || sec.Code == "A.7") && matchedSpec != null)
+                        {
+                            if (sec.Code == "A.6" && !string.IsNullOrWhiteSpace(matchedSpec.A6DataJson))
+                            {
+                                try
+                                {
+                                    using var a6Doc = JsonDocument.Parse(matchedSpec.A6DataJson);
+                                    var root = a6Doc.RootElement;
+                                    bool hasOuter = root.TryGetProperty("outerBox", out var ob) && !string.IsNullOrWhiteSpace(ob.GetString());
+                                    bool hasLayers = root.TryGetProperty("layers", out var ly) && !string.IsNullOrWhiteSpace(ly.GetString());
+                                    bool hasFg = root.TryGetProperty("fg", out var fg) && !string.IsNullOrWhiteSpace(fg.GetString());
+                                    bool hasImg = root.TryGetProperty("imageDataUrl", out var idu) && !string.IsNullOrWhiteSpace(idu.GetString());
+                                    if (hasOuter || hasLayers || hasFg || hasImg || matchedSpec.A6DataJson.Length > 20)
+                                    {
+                                        isSecFilled = true;
+                                        secSubTime = matchedSpec.UpdatedAt.ToString("yyyy-MM-dd HH:mm:ss");
+                                        secFilledBy = ResolveUserName(matchedSpec.CreatedBy, null);
+                                    }
+                                }
+                                catch { }
+                            }
+                            else if (sec.Code == "A.7" && !string.IsNullOrWhiteSpace(matchedSpec.A7DataJson))
+                            {
+                                try
+                                {
+                                    using var a7Doc = JsonDocument.Parse(matchedSpec.A7DataJson);
+                                    var root = a7Doc.RootElement;
+                                    bool hasData = (root.ValueKind == JsonValueKind.Array && root.GetArrayLength() > 0) ||
+                                                   (root.TryGetProperty("data", out var dArr) && dArr.ValueKind == JsonValueKind.Array && dArr.GetArrayLength() > 0) ||
+                                                   matchedSpec.A7DataJson.Length > 20;
+                                    if (hasData)
+                                    {
+                                        isSecFilled = true;
+                                        secSubTime = matchedSpec.UpdatedAt.ToString("yyyy-MM-dd HH:mm:ss");
+                                        secFilledBy = ResolveUserName(matchedSpec.CreatedBy, null);
+                                    }
+                                }
+                                catch { }
+                            }
+                        }
+
+                        poleSubDivs.Add(new PoleSubDivisionHistoryDto
                         {
                             Code = sec.Code,
                             Division = sec.Name,
@@ -667,13 +708,23 @@ namespace PPI.IM.WebApi.Controllers
                         });
                     }
 
+                    mainPoleDoc?.Dispose();
+
+                    int filledSubCount = poleSubDivs.Count(s => s.IsFilled);
+                    if (filledSubCount >= poleDefs.Length)
+                    {
+                        hasPole = true;
+                    }
+
                     string poleSubmitter = "-";
                     string poleTime = "-";
-                    if (hasPole)
+                    bool anyPoleFilled = hasPole || filledSubCount > 0;
+
+                    if (anyPoleFilled)
                     {
                         var distinctPoleFillers = poleSubDivs
-                            .Where(s => (bool)s.GetType().GetProperty("IsFilled")?.GetValue(s)!)
-                            .Select(s => s.GetType().GetProperty("FilledBy")?.GetValue(s)?.ToString())
+                            .Where(s => s.IsFilled)
+                            .Select(s => s.FilledBy)
                             .Where(p => !string.IsNullOrWhiteSpace(p) && p != "-")
                             .Distinct(StringComparer.OrdinalIgnoreCase)
                             .ToList();
@@ -688,8 +739,8 @@ namespace PPI.IM.WebApi.Controllers
                         }
 
                         var poleTimes = poleSubDivs
-                            .Where(s => (bool)s.GetType().GetProperty("IsFilled")?.GetValue(s)!)
-                            .Select(s => s.GetType().GetProperty("SubmissionTime")?.GetValue(s)?.ToString())
+                            .Where(s => s.IsFilled)
+                            .Select(s => s.SubmissionTime)
                             .Where(t => !string.IsNullOrWhiteSpace(t) && t != "-")
                             .ToList();
                         poleTime = poleTimes.OrderByDescending(t => t).FirstOrDefault() ?? GetTimestamp(true, "pole", "POLE", "A.1", "A.2", "A.3. Appearance Packing (POLE)", "A.6");
@@ -732,9 +783,9 @@ namespace PPI.IM.WebApi.Controllers
                         new {
                             Division = "POLE",
                             IsFilled = hasPole,
-                            Status = hasPole ? "Filled" : "Not Filled",
-                            FilledBy = hasPole ? poleSubmitter : "-",
-                            SubmissionTime = hasPole ? poleTime : "-",
+                            Status = hasPole ? "Filled" : (filledSubCount > 0 ? "Partially Filled" : "Not Filled"),
+                            FilledBy = anyPoleFilled ? poleSubmitter : "-",
+                            SubmissionTime = anyPoleFilled ? poleTime : "-",
                             Comments = GetComment("pole", "POLE", "POLE_COMMENT", "A.3. Appearance Packing (POLE)"),
                             SubDivisions = poleSubDivs
                         },

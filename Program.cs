@@ -410,6 +410,18 @@ app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Portal}/{action=Index}/{id?}");
 
+app.MapGet("/stp", (IConfiguration config, HttpContext ctx) =>
+{
+    var stpUrl = config["StpYasulor:Url"] ?? "http://localhost:5080";
+    ctx.Response.Redirect(stpUrl);
+});
+
+app.MapGet("/stp-yasulor", (IConfiguration config, HttpContext ctx) =>
+{
+    var stpUrl = config["StpYasulor:Url"] ?? "http://localhost:5080";
+    ctx.Response.Redirect(stpUrl);
+});
+
 app.MapControllers();
 app.MapRazorPages();
 

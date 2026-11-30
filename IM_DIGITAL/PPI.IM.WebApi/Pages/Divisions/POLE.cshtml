@@ -1,8 +1,8 @@
- @page "/dashboard/divisions/POLE"
+ @page "/im-digital/dashboard/divisions/POLE"
 @model PPI.IM.WebApi.Pages.Divisions.POLEModel
 @{
-    Layout = "Shared/_DashboardLayout";
-    ViewData["Title"] = "POLE — Daftar Instruksi Mutu";
+    Layout = "~/Pages/ImDigital/Shared/_DashboardLayout.cshtml";
+    ViewData["Title"] = "POLE";
 }
 
 <style>
@@ -22,6 +22,7 @@
         #topActionBar,
         #bottomDocFooterBar,
         #poleMultiFlaWarning,
+        .print-hidden,
         .pole-section-actions,
         .pole-a7-del-btn,
         .dashboard-header,
@@ -61,7 +62,7 @@
         <div>
             <div class="banner-title d-flex align-items-center">
                 <i class="bi bi-clipboard-check me-2"></i>
-                POLE <span class="fw-normal ms-2 opacity-75">— Daftar Instruksi Mutu</span>
+                <span>POLE</span>
             </div>
             <p class="banner-desc">
                 Pilih Instruksi Mutu yang ingin Anda isi atau lihat.
@@ -363,9 +364,9 @@
     </div>
 
     <!-- Bottom Status Bar -->
-    <div id="bottomDocFooterBar" class="d-flex justify-content-between align-items-center bg-light border-top px-3 py-2 text-muted d-print-none" style="font-size: 11.5px;">
-        <div>Divisi Aktif: <strong class="text-dark">POLE</strong></div>
-        <div>IM DIGITAL Versi 1.8</div>
+    <div id="bottomDocFooterBar" class="d-flex justify-content-between align-items-center px-4 py-2 text-secondary bg-white border-top flex-shrink-0 print-hidden" style="font-size: 11px;">
+        <span id="bottomDocFooter">Dokumen - (POLE)</span>
+        <span>IM DIGITAL Versi 1.8</span>
     </div>
 </div>
 
@@ -403,8 +404,8 @@
 </div>
 
 @section Scripts {
-<script src="~/js/im-sheet-shared.js" asp-append-version="true"></script>
-<script src="~/js/pole-canvas-editor.js" asp-append-version="true"></script>
+<script src="/im-digital/js/im-sheet-shared.js" asp-append-version="true"></script>
+<script src="/im-digital/js/pole-canvas-editor.js" asp-append-version="true"></script>
 <script>
     'use strict';
 
@@ -426,6 +427,7 @@
     let hasUnsavedChanges = false;
     let openedPurelyForPdf = false;
     const isAdminUser = @(Model.IsAdmin ? "true" : "false");
+    const POLE_BASE_URL = window.location.pathname;
 
     document.addEventListener('DOMContentLoaded', () => {
         window.PoleCanvasEditor.init({
@@ -503,7 +505,7 @@
         btnEl.textContent = '...';
 
         try {
-            const res = await fetch('/dashboard/divisions/POLE?handler=SaveComment', {
+            const res = await fetch(`${POLE_BASE_URL}?handler=SaveComment`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -530,7 +532,7 @@
     // =========================================================================
     async function openDocument(imId, isPdfExport) {
         try {
-            const res = await fetch(`/dashboard/divisions/POLE?handler=DocumentDetails&id=${imId}`);
+            const res = await fetch(`${POLE_BASE_URL}?handler=DocumentDetails&id=${imId}`);
             if (!res.ok) {
                 showAlert('Peringatan', 'Gagal memuat detail dokumen.');
                 return;
@@ -542,7 +544,7 @@
             }
 
             if (!isPdfExport && payload.document.imCode) {
-                const lockRes = await fetch('/dashboard/divisions/POLE?handler=AcquireLock', {
+                const lockRes = await fetch(`${POLE_BASE_URL}?handler=AcquireLock`, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -580,7 +582,7 @@
     async function releaseLock() {
         if (!currentLockedCode) return;
         try {
-            await fetch('/dashboard/divisions/POLE?handler=ReleaseLock', {
+            await fetch(`${POLE_BASE_URL}?handler=ReleaseLock`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -595,7 +597,7 @@
     async function executeForceUnlock() {
         if (!currentLockedCode) return;
         try {
-            const res = await fetch('/dashboard/divisions/POLE?handler=ForceUnlock', {
+            const res = await fetch(`${POLE_BASE_URL}?handler=ForceUnlock`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -847,6 +849,11 @@
     function renderSheetHeader() {
         document.getElementById('toolbarProductTitle').textContent = currentDoc.description || '';
         document.getElementById('toolbarFgCode').textContent = currentDoc.imCode || '';
+
+        const footerEl = document.getElementById('bottomDocFooter');
+        if (footerEl) {
+            footerEl.textContent = `Dokumen ${currentDoc.imCode || '-'} (POLE)`;
+        }
 
         const warnEl = document.getElementById('poleMultiFlaWarning');
         if (warnEl) {
@@ -1355,6 +1362,10 @@
             specBadge.textContent = '';
             specBadge.classList.add('d-none');
         }
+        const footerEl = document.getElementById('bottomDocFooter');
+        if (footerEl) {
+            footerEl.textContent = 'Dokumen - (POLE)';
+        }
         document.getElementById('poleDetailView').style.display = 'none';
         document.getElementById('poleTableView').style.display = 'block';
     }
@@ -1417,7 +1428,7 @@
         btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Menyimpan...';
 
         try {
-            const res = await fetch('/dashboard/divisions/POLE?handler=SavePoleData', {
+            const res = await fetch(`${POLE_BASE_URL}?handler=SavePoleData`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -1474,7 +1485,7 @@
 
     window.addEventListener('beforeunload', () => {
         if (currentLockedCode) {
-            fetch('/dashboard/divisions/POLE?handler=ReleaseLock', {
+            fetch(`${POLE_BASE_URL}?handler=ReleaseLock`, {
                 method: 'POST',
                 keepalive: true,
                 headers: {

@@ -1,0 +1,3 @@
+[submodule "stp-yasulor"]
+	path = stp-yasulor
+	url = https://github.com/Djoemaloy/stp-yasulor.git

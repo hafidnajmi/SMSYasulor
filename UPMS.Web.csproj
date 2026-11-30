@@ -5,7 +5,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>ROOT</AssemblyName>
-    <DefaultItemExcludes>$(DefaultItemExcludes);IM_DIGITAL\**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);IM_DIGITAL\**;stp-yasulor\**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>
