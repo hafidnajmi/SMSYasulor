@@ -47,3 +47,7 @@ credentials.json
 **/node_modules/
 **/.next/
 
+# Standalone STP Yasulor project (deployed independently)
+stp-yasulor/
+
+

@@ -445,9 +445,15 @@ namespace UPMS.Web.Controllers
                 string senderEmail = await GetSettingAsync("sender_email", "");
                 string senderPassword = await GetSettingAsync("sender_password", "");
 
+                bool emailEnabled = (await GetSettingAsync("email_enabled", "0")) == "1";
+                if (!emailEnabled && !isTest)
+                {
+                    return (false, 0, "Email broadcast dinonaktifkan di Pengaturan Email. Aktifkan broadcast di Settings terlebih dahulu.");
+                }
+
                 if (string.IsNullOrWhiteSpace(server) || string.IsNullOrWhiteSpace(senderEmail))
                 {
-                    return (false, 0, "SMTP server or sender email is not configured in Email Settings.");
+                    return (false, 0, "SMTP server atau sender email belum dikonfigurasi di Pengaturan Email.");
                 }
 
                 var recipientList = recipientsString
@@ -499,7 +505,10 @@ namespace UPMS.Web.Controllers
             }
             catch (Exception ex)
             {
-                string detail = ex.InnerException != null ? $"{ex.Message} ({ex.InnerException.Message})" : ex.Message;
+                var baseEx = ex.GetBaseException();
+                string detail = baseEx != null && !string.IsNullOrWhiteSpace(baseEx.Message)
+                    ? baseEx.Message
+                    : (ex.InnerException != null ? $"{ex.Message} ({ex.InnerException.Message})" : ex.Message);
                 return (false, 0, detail);
             }
         }

@@ -593,12 +593,37 @@ namespace PPI.IM.WebApi.Controllers
                         string secFilledBy = "-";
                         string secSubTime = "-";
 
-                        // 1. Check if individual sub-division record in allDocDivs is filled
+                        // 1. Check if individual sub-division record in allDocDivs is filled with REAL content
                         if (secMatch != null)
                         {
                             bool hasBinary = secMatch.ImageData != null && secMatch.ImageData.Length > 0;
-                            bool hasJson = !string.IsNullOrWhiteSpace(secMatch.DataJson) && secMatch.DataJson != "{}" && secMatch.DataJson != "[]";
-                            if (hasBinary || hasJson)
+                            bool hasRealJson = false;
+                            if (!string.IsNullOrWhiteSpace(secMatch.DataJson) && secMatch.DataJson != "{}" && secMatch.DataJson != "[]")
+                            {
+                                try
+                                {
+                                    using var docJson = JsonDocument.Parse(secMatch.DataJson);
+                                    var rootElem = docJson.RootElement;
+                                    if (rootElem.TryGetProperty("images", out var imgArr) && imgArr.ValueKind == JsonValueKind.Array && imgArr.GetArrayLength() > 0)
+                                    {
+                                        hasRealJson = true;
+                                    }
+                                    else if (rootElem.TryGetProperty("imageDataUrl", out var idu) && !string.IsNullOrWhiteSpace(idu.GetString()))
+                                    {
+                                        hasRealJson = true;
+                                    }
+                                    else if (sec.Code == "A.6" && (
+                                        (rootElem.TryGetProperty("outerBox", out var ob) && !string.IsNullOrWhiteSpace(ob.GetString())) ||
+                                        (rootElem.TryGetProperty("layers", out var ly) && !string.IsNullOrWhiteSpace(ly.GetString())) ||
+                                        (rootElem.TryGetProperty("fg", out var fg) && !string.IsNullOrWhiteSpace(fg.GetString()))))
+                                    {
+                                        hasRealJson = true;
+                                    }
+                                }
+                                catch { }
+                            }
+
+                            if (hasBinary || hasRealJson)
                             {
                                 isSecFilled = true;
                                 secSubTime = secMatch.SubmittedAt.ToString("yyyy-MM-dd HH:mm:ss");
@@ -606,37 +631,22 @@ namespace PPI.IM.WebApi.Controllers
                             }
                         }
 
-                        // 2. Check main POLE payload if not already marked filled
+                        // 2. Check main POLE payload if not already marked filled (strictly checking actual data, not boolean flags)
                         if (!isSecFilled && mainPoleRoot.HasValue)
                         {
                             var root = mainPoleRoot.Value;
 
-                            string flagName = sec.Code switch
-                            {
-                                "A.1" => "HasA1Data",
-                                "A.2" => "HasA2Data",
-                                "A.3" => "HasA3PoleData",
-                                "A.6" => "HasPaletloadData",
-                                "A.7" => "HasA7Data",
-                                _ => ""
-                            };
-                            if (!string.IsNullOrEmpty(flagName) && root.TryGetProperty(flagName, out var fp) && fp.ValueKind == JsonValueKind.True)
-                            {
-                                isSecFilled = true;
-                            }
-
-                            if (!isSecFilled)
-                            {
-                                if (sec.Code == "A.1" && root.TryGetProperty("A1ImageData", out var a1) && !string.IsNullOrWhiteSpace(a1.GetString())) isSecFilled = true;
-                                else if (sec.Code == "A.2" && root.TryGetProperty("A2ImageData", out var a2) && !string.IsNullOrWhiteSpace(a2.GetString())) isSecFilled = true;
-                                else if (sec.Code == "A.3" && root.TryGetProperty("A3PoleImageData", out var a3) && !string.IsNullOrWhiteSpace(a3.GetString())) isSecFilled = true;
-                                else if (sec.Code == "A.6" && (
-                                    (root.TryGetProperty("PaletloadImageData", out var a6) && !string.IsNullOrWhiteSpace(a6.GetString())) ||
-                                    (root.TryGetProperty("PaletloadOuterBox", out var ob) && !string.IsNullOrWhiteSpace(ob.GetString())) ||
-                                    (root.TryGetProperty("PaletloadLayers", out var ly) && !string.IsNullOrWhiteSpace(ly.GetString())) ||
-                                    (root.TryGetProperty("PaletloadFg", out var pfg) && !string.IsNullOrWhiteSpace(pfg.GetString())))) isSecFilled = true;
-                                else if (sec.Code == "A.7" && root.TryGetProperty("a7List", out var a7) && a7.ValueKind == JsonValueKind.Array && a7.GetArrayLength() > 0) isSecFilled = true;
-                            }
+                            if (sec.Code == "A.1" && root.TryGetProperty("A1ImageData", out var a1) && !string.IsNullOrWhiteSpace(a1.GetString())) isSecFilled = true;
+                            else if (sec.Code == "A.2" && root.TryGetProperty("A2ImageData", out var a2) && !string.IsNullOrWhiteSpace(a2.GetString())) isSecFilled = true;
+                            else if (sec.Code == "A.3" && root.TryGetProperty("A3PoleImageData", out var a3) && !string.IsNullOrWhiteSpace(a3.GetString())) isSecFilled = true;
+                            else if (sec.Code == "A.6" && (
+                                (root.TryGetProperty("PaletloadImageData", out var a6) && !string.IsNullOrWhiteSpace(a6.GetString())) ||
+                                (root.TryGetProperty("PaletloadOuterBox", out var ob) && !string.IsNullOrWhiteSpace(ob.GetString())) ||
+                                (root.TryGetProperty("PaletloadLayers", out var ly) && !string.IsNullOrWhiteSpace(ly.GetString())) ||
+                                (root.TryGetProperty("PaletloadFg", out var pfg) && !string.IsNullOrWhiteSpace(pfg.GetString())))) isSecFilled = true;
+                            else if (sec.Code == "A.7" && (
+                                (root.TryGetProperty("a7List", out var a7) && a7.ValueKind == JsonValueKind.Array && a7.GetArrayLength() > 0) ||
+                                (root.TryGetProperty("JacomexList", out var jc) && jc.ValueKind == JsonValueKind.Array && jc.GetArrayLength() > 0))) isSecFilled = true;
 
                             if (!isSecFilled && root.TryGetProperty("poleData", out var pData) && pData.TryGetProperty(sec.Code, out var sObj))
                             {
