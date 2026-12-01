@@ -250,11 +250,23 @@ public class CallOffController(CallOffService calloff) : Controller
 
 [Area("Stp")]
 [Authorize(Policy = "StpOnly")]
-public class UploadController(DatasetService datasets, IStpStore store) : Controller
+public class UploadController(DatasetService datasets, IStpStore store, ILogger<UploadController> logger) : Controller
 {
-    public async Task<IActionResult> Index(CancellationToken ct) => View(await store.ListDatasetsAsync(30, ct));
+    public async Task<IActionResult> Index(CancellationToken ct)
+    {
+        try
+        {
+            return View(await store.ListDatasetsAsync(30, ct));
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Gagal memuat riwayat upload STP dari database.");
+            TempData["Error"] = $"Koneksi database STP bermasalah: {ex.Message}";
+            return View(Array.Empty<DatasetInfo>());
+        }
+    }
 
-    [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(60 * 1024 * 1024)]
+    [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(64 * 1024 * 1024)]
     public async Task<IActionResult> Index(string kind, IFormFile? file, string? period, bool replace, CancellationToken ct)
     {
         if (file is null || file.Length == 0)
@@ -267,11 +279,33 @@ public class UploadController(DatasetService datasets, IStpStore store) : Contro
             TempData["Error"] = "Format periode harus YYYY-MM.";
             return RedirectToAction(nameof(Index), new { area = "Stp" });
         }
-        await using var s = file.OpenReadStream();
-        var res = await datasets.UploadAsync(kind, s, file.FileName, User.Identity!.Name!, string.IsNullOrWhiteSpace(period) ? null : period, ct, replace);
-        TempData[res.Ok ? "Ok" : "Error"] = res.Message;
-        if (res.Warnings.Count > 0)
-            TempData["Warnings"] = string.Join("\n", res.Warnings.Take(20)) + (res.Warnings.Count > 20 ? $"\n… dan {res.Warnings.Count - 20} lainnya" : "");
+
+        try
+        {
+            var uploadedBy = User.Identity?.Name ?? User.FindFirst("display_name")?.Value ?? "system";
+            await using var s = file.OpenReadStream();
+            var res = await datasets.UploadAsync(kind, s, file.FileName, uploadedBy, string.IsNullOrWhiteSpace(period) ? null : period, ct, replace);
+            TempData[res.Ok ? "Ok" : "Error"] = res.Message;
+            if (res.Warnings.Count > 0)
+            {
+                var warnText = string.Join("\n", res.Warnings.Take(10)) + (res.Warnings.Count > 10 ? $"\n… dan {res.Warnings.Count - 10} lainnya" : "");
+                if (warnText.Length > 900) warnText = warnText[..900] + "\n… (warning dipotong)";
+                TempData["Warnings"] = warnText;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            logger.LogWarning("Upload STP dibatalkan atau timeout untuk kind={Kind}, file={File}", kind, file.FileName);
+            TempData["Error"] = "Proses upload melebihi batas waktu atau koneksi terputus. Coba ulangi upload.";
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Upload STP gagal untuk kind={Kind}, file={File}", kind, file.FileName);
+            var msg = $"Upload gagal ({ex.GetType().Name}): {ex.Message}";
+            if (msg.Length > 400) msg = msg[..400] + "…";
+            TempData["Error"] = msg;
+        }
+
         return RedirectToAction(nameof(Index), new { area = "Stp" });
     }
 }

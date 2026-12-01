@@ -47,7 +47,7 @@ public static class Cell
         null => "",
         double d => d.ToString("0.##########", CultureInfo.InvariantCulture),
         DateTime dt => dt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-        var o => o.ToString()!.Trim()
+        var o => o.ToString()!.Trim().Replace("\0", "")
     };
 
     public static double Num(object?[] row, int? i)

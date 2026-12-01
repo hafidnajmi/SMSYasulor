@@ -10,13 +10,66 @@ namespace Stp.Postgres;
 /// </summary>
 public sealed class PostgresStpStore : IStpStore
 {
+    private readonly string _connectionString;
     private readonly NpgsqlDataSource _db;
+    private readonly SemaphoreSlim _initLock = new(1, 1);
+    private volatile bool _initialized;
 
-    public PostgresStpStore(string connectionString) => _db = NpgsqlDataSource.Create(connectionString);
+    public PostgresStpStore(string connectionString)
+    {
+        _connectionString = connectionString;
+        _db = NpgsqlDataSource.Create(connectionString);
+    }
+
+    private async Task EnsureDatabaseExistsAsync(CancellationToken ct)
+    {
+        try
+        {
+            var csb = new NpgsqlConnectionStringBuilder(_connectionString);
+            var targetDb = csb.Database;
+            if (string.IsNullOrWhiteSpace(targetDb) || string.Equals(targetDb, "postgres", StringComparison.OrdinalIgnoreCase))
+                return;
+
+            csb.Database = "postgres";
+            await using var masterConn = new NpgsqlConnection(csb.ConnectionString);
+            await masterConn.OpenAsync(ct);
+
+            await using var checkCmd = new NpgsqlCommand("SELECT 1 FROM pg_database WHERE datname = $1", masterConn);
+            checkCmd.Parameters.AddWithValue(targetDb);
+            var exists = await checkCmd.ExecuteScalarAsync(ct);
+            if (exists is null)
+            {
+                var safeDbName = targetDb.Replace("\"", "\"\"");
+                await using var createCmd = new NpgsqlCommand($"CREATE DATABASE \"{safeDbName}\"", masterConn);
+                await createCmd.ExecuteNonQueryAsync(ct);
+            }
+        }
+        catch (PostgresException ex) when (ex.SqlState == "42P04")
+        {
+            // Database already created concurrently
+        }
+        catch
+        {
+            // Ignore if user lacks permission on 'postgres' DB; InitializeAsync will still validate target DB directly
+        }
+    }
+
+    public async Task EnsureInitializedAsync(CancellationToken ct = default)
+    {
+        if (_initialized) return;
+        await InitializeAsync(ct);
+    }
 
     public async Task InitializeAsync(CancellationToken ct = default)
     {
-        const string sql = """
+        if (_initialized) return;
+        await _initLock.WaitAsync(ct);
+        try
+        {
+            if (_initialized) return;
+            await EnsureDatabaseExistsAsync(ct);
+
+            const string sql = """
             CREATE SCHEMA IF NOT EXISTS stp;
 
             CREATE TABLE IF NOT EXISTS stp.users (
@@ -380,17 +433,26 @@ public sealed class PostgresStpStore : IStpStore
             );
             """;
         await using var cmd = _db.CreateCommand(sql);
+        cmd.CommandTimeout = 60;
         await cmd.ExecuteNonQueryAsync(ct);
+        _initialized = true;
+        }
+        finally
+        {
+            _initLock.Release();
+        }
     }
 
     public async Task<long> SaveDatasetAsync(DatasetInfo info, string payloadJson, CancellationToken ct = default)
     {
+        await EnsureInitializedAsync(ct);
         await using var conn = await _db.OpenConnectionAsync(ct);
         await using var tx = await conn.BeginTransactionAsync(ct);
         await using var cmd = new NpgsqlCommand("""
             INSERT INTO stp.datasets (kind, period, file_name, uploaded_by, uploaded_at_utc, row_count, note)
             VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id
             """, conn, tx);
+        cmd.CommandTimeout = 120;
         cmd.Parameters.AddWithValue(info.Kind);
         cmd.Parameters.AddWithValue(info.Period);
         cmd.Parameters.AddWithValue(info.FileName);
@@ -435,6 +497,7 @@ public sealed class PostgresStpStore : IStpStore
 
     public async Task<IReadOnlyList<DatasetInfo>> ListDatasetsAsync(int take = 50, CancellationToken ct = default)
     {
+        await EnsureInitializedAsync(ct);
         await using var cmd = _db.CreateCommand($"SELECT {InfoCols} FROM stp.datasets ORDER BY uploaded_at_utc DESC LIMIT $1");
         cmd.Parameters.AddWithValue(take);
         var list = new List<DatasetInfo>();

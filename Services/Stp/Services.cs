@@ -86,6 +86,14 @@ public sealed class DatasetService(IStpStore store, ReportService reports, Feasi
             {
                 return new(false, e.Message, Array.Empty<string>());
             }
+            catch (System.Xml.XmlException)
+            {
+                return new(false, "Struktur XML di dalam file .xlsx rusak atau tidak valid. Coba buka dan Save As ulang sebagai .xlsx di Excel.", Array.Empty<string>());
+            }
+            catch (FormatException e)
+            {
+                return new(false, $"Format data tidak valid saat membaca file: {e.Message}", Array.Empty<string>());
+            }
         }
     }
 

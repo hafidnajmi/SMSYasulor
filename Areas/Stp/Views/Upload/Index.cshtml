@@ -21,7 +21,7 @@
     @foreach (var (kind, title, icon, hint, hasPeriod) in forms)
     {
         <div class="col-12 col-md-6 col-xl-3">
-            <form method="post" enctype="multipart/form-data" class="card h-100 shadow-sm">
+            <form asp-area="Stp" asp-controller="Upload" asp-action="Index" method="post" enctype="multipart/form-data" class="card h-100 shadow-sm">
                 <div class="card-body">
                     <h6><i class="bi @icon text-primary"></i> @title</h6>
                     <p class="small-muted">@hint</p>
@@ -65,7 +65,7 @@
     @foreach (var (kind, label, required) in FeasibilityService.Kinds)
     {
         <div class="col-12 col-md-6 col-xl-4">
-            <form method="post" enctype="multipart/form-data" class="card h-100 shadow-sm">
+            <form asp-area="Stp" asp-controller="Upload" asp-action="Index" method="post" enctype="multipart/form-data" class="card h-100 shadow-sm">
                 <div class="card-body">
                     <h6><i class="bi bi-file-earmark-spreadsheet text-primary"></i> @label @(required ? "" : "(opsional)")</h6>
                     <p class="small-muted">@feasHints[kind]</p>

@@ -1,6 +1,8 @@
 using AspNetCoreRateLimit;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.EntityFrameworkCore;
@@ -72,6 +74,29 @@ else
 // Add services to the container.
 builder.Services.AddControllersWithViews();
 builder.Services.AddRazorPages();
+
+// Persist DataProtection keys across restarts/containers so Antiforgery & Auth cookies stay valid behind NGINX
+var dpKeysDir = Path.Combine(builder.Environment.ContentRootPath, "App_Data", "keys");
+try { Directory.CreateDirectory(dpKeysDir); }
+catch
+{
+    dpKeysDir = Path.Combine(Path.GetTempPath(), "upms-dataprotection-keys");
+    Directory.CreateDirectory(dpKeysDir);
+}
+builder.Services.AddDataProtection()
+    .PersistKeysToFileSystem(new DirectoryInfo(dpKeysDir))
+    .SetApplicationName("UPMS.Web");
+
+// Allow large Excel uploads (BOM, MB51, Feasitool, PPDS up to 64 MB)
+builder.Services.Configure<FormOptions>(options =>
+{
+    options.MultipartBodyLengthLimit = 64 * 1024 * 1024;
+    options.ValueLengthLimit = 10 * 1024 * 1024;
+});
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.Limits.MaxRequestBodySize = 64 * 1024 * 1024;
+});
 
 // Connection string reads dynamically from:
 // 1. Environment variable 'DATABASE_URL' / 'POSTGRES_CONNECTION_STRING' (cloud PaaS)
@@ -375,7 +400,18 @@ if (string.IsNullOrWhiteSpace(stpPass) && !string.IsNullOrWhiteSpace(connectionS
 
 if (string.IsNullOrWhiteSpace(stpConnString))
 {
-    stpConnString = $"Host={stpServer ?? "localhost"};Port={stpPort};Database={stpDb};Username={stpUser ?? "postgres"};Password={stpPass};Trust Server Certificate=true;SSL Mode=Prefer;";
+    stpConnString = $"Host={stpServer ?? "localhost"};Port={stpPort};Database={stpDb};Username={stpUser ?? "postgres"};Password={stpPass};Trust Server Certificate=true;SSL Mode=Prefer;Command Timeout=120;";
+}
+else
+{
+    try
+    {
+        var stpCsb = new Npgsql.NpgsqlConnectionStringBuilder(stpConnString);
+        if (stpCsb.CommandTimeout < 120) stpCsb.CommandTimeout = 120;
+        stpConnString = stpCsb.ConnectionString;
+        Console.WriteLine($"[Startup] STP Postgres target: Host={stpCsb.Host}:{stpCsb.Port}, Database={stpCsb.Database}, User={stpCsb.Username}");
+    }
+    catch { }
 }
 
 builder.Services.AddSingleton<IStpStore>(new Stp.Postgres.PostgresStpStore(stpConnString));
@@ -403,8 +439,6 @@ var forwardedOptions = new ForwardedHeadersOptions
 };
 forwardedOptions.KnownIPNetworks.Clear();
 forwardedOptions.KnownProxies.Clear();
-forwardedOptions.KnownProxies.Add(System.Net.IPAddress.Loopback);
-forwardedOptions.KnownProxies.Add(System.Net.IPAddress.IPv6Loopback);
 app.UseForwardedHeaders(forwardedOptions);
 
 // Global Security Headers Middleware (OWASP ASVS & Dewacloud Hardening)

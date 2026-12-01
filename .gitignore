@@ -26,6 +26,7 @@ scripts/
 assets/
 migrations/
 logs/
+App_Data/
 
 # Local Environment Settings & Secrets
 appsettings.Local.json

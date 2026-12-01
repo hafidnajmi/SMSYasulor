@@ -57,6 +57,8 @@ public sealed class FeasibilityService(IStpStore store)
             {
                 var (weeks, groups, w) = FeasitoolParser.Parse(x);
                 warnings.AddRange(w);
+                if (weeks.Count == 0 || groups.Count == 0)
+                    return new(false, "Tidak ada data FG/SF atau minggu yang terbaca dari file Zfeasitoolorig.", warnings);
                 payload = new FeasitoolPayload(weeks, groups); count = groups.Count;
                 msg = $"Zfeasitoolorig: {groups.Count:N0} FG/SF, {groups.Sum(g => g.Components.Count):N0} komponen, minggu {weeks[0].Label}–{weeks[^1].Label}.";
                 break;
@@ -88,6 +90,8 @@ public sealed class FeasibilityService(IStpStore store)
             case DatasetKinds.Ppds:
             {
                 var orders = PpdsParser.Parse(x);
+                if (orders.Count == 0)
+                    return new(false, "Tidak ada order PPDS yang terbaca dari file.", warnings);
                 payload = orders; count = orders.Count;
                 msg = $"PPDS: {orders.Count:N0} order ({orders.Count(o => o.IsBulkOrder):N0} bulk), {orders.Min(o => o.Start):dd MMM}–{orders.Max(o => o.End):dd MMM yyyy}.";
                 break;
