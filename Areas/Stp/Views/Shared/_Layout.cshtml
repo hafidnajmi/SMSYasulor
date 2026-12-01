@@ -3,7 +3,10 @@
     var isStp = User.IsInRole(Roles.Stp) || User.IsInRole("Admin") || User.IsInRole("SuperAdmin") || User.IsInRole("DEVELOPER") || User.IsInRole("admin") || User.IsInRole("developer");
     var badge = User.Identity?.IsAuthenticated == true ? await Alerts.BadgeCountAsync(CurrentUser.From(User), Context.RequestAborted) : 0;
     var ctrl = ViewContext.RouteData.Values["controller"]?.ToString();
+    var act = ViewContext.RouteData.Values["action"]?.ToString();
     string Active(string c) => ctrl == c ? "active" : "";
+    bool isGantt = ctrl == "Feasibility" && act == "Gantt";
+    bool isFeas = ctrl == "Feasibility" && act != "Gantt";
 }
 <!DOCTYPE html>
 <html lang="id">
@@ -11,64 +14,356 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - Short Term Planner</title>
+    <link rel="icon" type="image/png" href="/stp/logo-stp.png" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
     <link rel="stylesheet" href="~/stp/css/site.css" asp-append-version="true" />
+    <style>
+        :root {
+            --color-primary:       #0F4C81;
+            --color-primary-hover: #0353E9;
+            --color-secondary:     #374151;
+            --color-bg:            #F5F6F8;
+            --color-card:          #FFFFFF;
+            --color-border:        #D1D5DB;
+            --color-text:          #111827;
+            --color-text-muted:    #6B7280;
+            --topbar-height:       56px;
+        }
+
+        *, *::before, *::after,
+        body, button, input, select, textarea,
+        h1, h2, h3, h4, h5, h6,
+        table, .table, .btn, .form-control, .form-select, .modal {
+            font-family: Arial, Helvetica, sans-serif !important;
+        }
+
+        body {
+            font-family: Arial, Helvetica, sans-serif !important;
+            font-size: 13px;
+            line-height: 1.5;
+            color: var(--color-text);
+            background-color: var(--color-bg);
+            margin: 0;
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .card, .btn, .form-control, .form-select, .badge, .alert, .dropdown-menu, .modal-content {
+            border-radius: 0px !important;
+        }
+
+        /* 1-Line Topbar Header identical to SMS */
+        .stp-header {
+            height: var(--topbar-height);
+            background-color: #FFFFFF;
+            border-bottom: 1px solid var(--color-border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 1rem;
+            position: sticky;
+            top: 0;
+            z-index: 1030;
+            flex-wrap: nowrap;
+            white-space: nowrap;
+            gap: 8px;
+        }
+
+        .stp-header-left {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+
+        .stp-logo-link {
+            display: inline-flex;
+            align-items: center;
+            text-decoration: none;
+            padding-right: 2px;
+        }
+
+        .stp-logo-img {
+            height: 44px;
+            max-height: 48px;
+            width: auto;
+            object-fit: contain;
+            display: block;
+        }
+
+        .btn-portal-sms {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--color-primary);
+            background-color: #FFFFFF;
+            border: 1px solid var(--color-border);
+            padding: 4px 9px;
+            text-decoration: none;
+            border-radius: 0px !important;
+            transition: all 0.15s ease-in-out;
+            white-space: nowrap;
+        }
+        .btn-portal-sms:hover {
+            background-color: #EFF6FF;
+            border-color: var(--color-primary);
+            color: var(--color-primary-hover);
+        }
+
+        .stp-header-nav {
+            display: flex;
+            align-items: center;
+            gap: 2px;
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            scrollbar-width: none;
+            -ms-overflow-style: none;
+            margin: 0 auto;
+            padding: 0 4px;
+        }
+        .stp-header-nav::-webkit-scrollbar {
+            display: none;
+        }
+
+        .stp-nav-item {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 12.5px;
+            font-weight: 500;
+            color: var(--color-secondary);
+            text-decoration: none;
+            padding: 8px 10px;
+            border-radius: 0px !important;
+            border-bottom: 2px solid transparent;
+            transition: color 0.12s, border-color 0.12s, background-color 0.12s;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        .stp-nav-item:hover {
+            color: var(--color-primary);
+            background-color: #F8FAFC;
+            border-bottom-color: #93C5FD;
+        }
+        .stp-nav-item.active {
+            color: var(--color-primary) !important;
+            font-weight: 700 !important;
+            border-bottom: 2px solid var(--color-primary) !important;
+            background-color: #EFF6FF;
+        }
+
+        .stp-header-right {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+
+        .stp-bell-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 32px;
+            height: 32px;
+            color: #374151;
+            border: 1px solid #D1D5DB;
+            background: #FFFFFF;
+            text-decoration: none;
+            border-radius: 0px !important;
+            font-size: 15px;
+            position: relative;
+            flex-shrink: 0;
+            transition: all 0.15s ease-in-out;
+        }
+        .stp-bell-btn:hover {
+            color: var(--color-primary);
+            background-color: #EFF6FF;
+            border-color: var(--color-primary);
+        }
+
+        .stp-header-divider {
+            width: 1px;
+            height: 28px;
+            background-color: #D1D5DB;
+            margin: 0 4px;
+            flex-shrink: 0;
+        }
+
+        .stp-profile-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            background: transparent;
+            border: none;
+            padding: 3px 6px;
+            cursor: pointer;
+            text-decoration: none;
+            color: inherit;
+            border-radius: 0px !important;
+            transition: background-color 0.15s ease-in-out;
+            white-space: nowrap;
+        }
+        .stp-profile-btn:hover, .stp-profile-btn:focus {
+            background-color: #F3F4F6;
+        }
+        .stp-profile-btn::after {
+            display: none !important;
+        }
+
+        .stp-avatar-icon {
+            font-size: 30px;
+            color: #0078D4;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
+            flex-shrink: 0;
+        }
+
+        .stp-profile-text {
+            line-height: 1.25;
+            flex-shrink: 0;
+        }
+
+        .stp-profile-name {
+            font-size: 13px;
+            font-weight: 600;
+            color: #111827;
+            display: block;
+        }
+
+        .stp-profile-role {
+            font-size: 11px;
+            font-weight: 400;
+            color: #4B5563;
+            display: block;
+        }
+
+        .stp-chevron-icon {
+            font-size: 11px;
+            color: #6B7280;
+            margin-left: 2px;
+            flex-shrink: 0;
+            transition: transform 0.15s ease;
+        }
+        .dropdown.show .stp-chevron-icon, .show > .stp-profile-btn .stp-chevron-icon {
+            transform: rotate(180deg);
+        }
+    </style>
 </head>
 <body>
-    <nav class="navbar navbar-expand-lg bg-white border-bottom sticky-top">
-        <div class="container-fluid">
-            <div class="d-flex align-items-center">
-                <a class="navbar-brand fw-semibold me-2" asp-area="Stp" asp-controller="Realization" asp-action="Index">
-                    <i class="bi bi-calendar3-week text-primary"></i> Short Term Planner
-                    <small class="text-secondary fw-normal d-none d-md-inline">· PT Yasulor Indonesia</small>
+    <!-- Top 1-Line Header Identical to SMS Design -->
+    <header class="stp-header">
+        <!-- Far Left: Logo -->
+        <div class="stp-header-left">
+            <a asp-area="Stp" asp-controller="Realization" asp-action="Index" class="stp-logo-link" title="Short Term Planner - PT Yasulor Indonesia">
+                <img src="/stp/logo-stp.png?v=2" alt="STP Yasulor Logo" class="stp-logo-img" />
+            </a>
+        </div>
+
+        @if (User.Identity?.IsAuthenticated == true)
+        {
+            <!-- Middle: Nav Links in 1 Clean Line -->
+            <nav class="stp-header-nav">
+                <a class="stp-nav-item @Active("Realization")" asp-area="Stp" asp-controller="Realization" asp-action="Index" title="Realisasi Harian">
+                    <i class="bi bi-graph-up"></i> Realisasi
                 </a>
-                <a href="/" class="btn btn-sm btn-outline-secondary ms-2" title="Kembali ke UPMS Portal">
-                    <i class="bi bi-grid-fill me-1"></i> Portal UPMS
+                <a class="stp-nav-item @(isGantt ? "active" : "")" asp-area="Stp" asp-controller="Feasibility" asp-action="Gantt" title="Gantt PPDS">
+                    <i class="bi bi-bar-chart-steps"></i> Gantt PPDS
+                </a>
+                <a class="stp-nav-item @(isFeas ? "active" : "")" asp-area="Stp" asp-controller="Feasibility" asp-action="Index" title="Feasibility Matrix">
+                    <i class="bi bi-ui-checks-grid"></i> Feasibility
+                </a>
+                <a class="stp-nav-item @Active("CallOff")" asp-area="Stp" asp-controller="CallOff" asp-action="Index" title="Raw Material Call Off">
+                    <i class="bi bi-truck"></i> RM Call Off
+                </a>
+                <a class="stp-nav-item @Active("Plan")" asp-area="Stp" asp-controller="Plan" asp-action="Index" title="Plan & Kapasitas">
+                    <i class="bi bi-calendar-range"></i> Plan & Kapasitas
+                </a>
+                <a class="stp-nav-item @Active("Feedback")" asp-area="Stp" asp-controller="Feedback" asp-action="Index" title="Feedback & Kolaborasi">
+                    <i class="bi bi-chat-square-text"></i> Feedback
+                </a>
+                @if (isStp)
+                {
+                    <a class="stp-nav-item @Active("Upload")" asp-area="Stp" asp-controller="Upload" asp-action="Index" title="Upload Master & Data">
+                        <i class="bi bi-cloud-upload"></i> Upload Data
+                    </a>
+                    <a class="stp-nav-item @Active("Users")" asp-area="Stp" asp-controller="Users" asp-action="Index" title="Kelola User">
+                        <i class="bi bi-people"></i> User
+                    </a>
+                }
+            </nav>
+
+            <!-- Far Right: Notifications, Divider & User Profile Dropdown -->
+            <div class="stp-header-right">
+                <a asp-area="Stp" asp-controller="Notifications" asp-action="Index" class="stp-bell-btn" title="Notifikasi Sistem">
+                    <i class="bi bi-bell"></i>
+                    @if (badge > 0)
+                    {
+                        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger border border-white" style="font-size: 9px; padding: 2px 5px;">
+                            @badge
+                        </span>
+                    }
+                </a>
+
+                <div class="stp-header-divider"></div>
+
+                @{
+                    var userDisp = User.FindFirst("display_name")?.Value ?? User.FindFirst(System.Security.Claims.ClaimTypes.GivenName)?.Value ?? User.Identity?.Name ?? "User";
+                    var rawRole = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? "";
+                    var roleDisplay = rawRole.Equals("Admin", StringComparison.OrdinalIgnoreCase) || rawRole.Equals("SuperAdmin", StringComparison.OrdinalIgnoreCase) ? "Administrator" :
+                                      rawRole.Equals("DEVELOPER", StringComparison.OrdinalIgnoreCase) ? "Developer" :
+                                      rawRole.Equals("STP", StringComparison.OrdinalIgnoreCase) ? "Short Term Planner" :
+                                      string.IsNullOrWhiteSpace(rawRole) ? "User" : rawRole;
+                }
+
+                <div class="dropdown">
+                    <button class="stp-profile-btn dropdown-toggle" type="button" id="stpUserDropdown" data-bs-toggle="dropdown" aria-expanded="false" title="@userDisp (@roleDisplay)">
+                        <div class="stp-avatar-icon">
+                            <i class="bi bi-person-circle"></i>
+                        </div>
+                        <div class="stp-profile-text d-none d-sm-flex flex-column text-start">
+                            <span class="stp-profile-name">@userDisp</span>
+                            <span class="stp-profile-role">@roleDisplay</span>
+                        </div>
+                        <i class="bi bi-chevron-down stp-chevron-icon"></i>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end shadow border py-1 mt-2" aria-labelledby="stpUserDropdown" style="border-radius: 0px !important; min-width: 210px; border-color: #D1D5DB !important;">
+                        <li class="px-3 py-2 border-bottom bg-light">
+                            <div class="fw-semibold text-dark" style="font-size: 13px;">@userDisp</div>
+                            <div class="text-muted" style="font-size: 11px;">@roleDisplay</div>
+                        </li>
+                        <li>
+                            <form asp-area="Stp" asp-controller="Account" asp-action="Logout" method="post" class="m-0 p-0">
+                                <button type="submit" class="dropdown-item py-2 text-danger d-flex align-items-center gap-2" style="font-size: 12.5px;">
+                                    <i class="bi bi-box-arrow-right"></i> Keluar
+                                </button>
+                            </form>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="stp-header-right">
+                <a asp-area="Stp" asp-controller="Account" asp-action="Login" class="btn btn-primary btn-sm px-3" style="border-radius: 0 !important; font-size: 12.5px;">
+                    <i class="bi bi-box-arrow-in-right me-1"></i> Masuk
                 </a>
             </div>
-            @if (User.Identity?.IsAuthenticated == true)
-            {
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav"><span class="navbar-toggler-icon"></span></button>
-                <div class="collapse navbar-collapse" id="nav">
-                    <ul class="navbar-nav me-auto">
-                        <li class="nav-item"><a class="nav-link @Active("Realization")" asp-area="Stp" asp-controller="Realization" asp-action="Index"><i class="bi bi-graph-up"></i> Realisasi</a></li>
-                        <li class="nav-item"><a class="nav-link @(Active("Feasibility") != "" && ViewContext.RouteData.Values["action"]?.ToString() == "Gantt" ? "active" : "")" asp-area="Stp" asp-controller="Feasibility" asp-action="Gantt"><i class="bi bi-bar-chart-steps"></i> Gantt PPDS</a></li>
-                        <li class="nav-item"><a class="nav-link @(Active("Feasibility") != "" && ViewContext.RouteData.Values["action"]?.ToString() != "Gantt" ? "active" : "")" asp-area="Stp" asp-controller="Feasibility" asp-action="Index"><i class="bi bi-ui-checks-grid"></i> Feasibility</a></li>
-                        <li class="nav-item"><a class="nav-link @Active("CallOff")" asp-area="Stp" asp-controller="CallOff" asp-action="Index"><i class="bi bi-truck"></i> RM Call Off</a></li>
-                        <li class="nav-item"><a class="nav-link @Active("Plan")" asp-area="Stp" asp-controller="Plan" asp-action="Index"><i class="bi bi-calendar-range"></i> Plan & Kapasitas</a></li>
-                        <li class="nav-item"><a class="nav-link @Active("Feedback")" asp-area="Stp" asp-controller="Feedback" asp-action="Index"><i class="bi bi-chat-square-text"></i> Feedback</a></li>
-                        @if (isStp)
-                        {
-                            <li class="nav-item"><a class="nav-link @Active("Upload")" asp-area="Stp" asp-controller="Upload" asp-action="Index"><i class="bi bi-cloud-upload"></i> Upload Data</a></li>
-                            <li class="nav-item"><a class="nav-link @Active("Users")" asp-area="Stp" asp-controller="Users" asp-action="Index"><i class="bi bi-people"></i> User</a></li>
-                        }
-                    </ul>
-                    <form asp-area="Stp" asp-controller="Account" asp-action="Logout" method="post" class="d-flex align-items-center gap-2">
-                        <a asp-area="Stp" asp-controller="Notifications" asp-action="Index" class="btn btn-sm btn-light position-relative me-1" title="Notifikasi">
-                            <i class="bi bi-bell"></i>
-                            @if (badge > 0) { <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill text-bg-danger">@badge</span> }
-                        </a>
-                        @{
-                            var userDisp = User.FindFirst("display_name")?.Value ?? User.FindFirst(System.Security.Claims.ClaimTypes.GivenName)?.Value ?? User.Identity?.Name ?? "";
-                            var rawRole = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? "";
-                            var roleDisplay = rawRole.Equals("Admin", StringComparison.OrdinalIgnoreCase) || rawRole.Equals("SuperAdmin", StringComparison.OrdinalIgnoreCase) ? "Administrator" :
-                                              rawRole.Equals("DEVELOPER", StringComparison.OrdinalIgnoreCase) ? "Developer" :
-                                              Roles.Label(rawRole);
-                        }
-                        <span class="small text-secondary">@userDisp · @roleDisplay</span>
-                        <button class="btn btn-sm btn-outline-secondary"><i class="bi bi-box-arrow-right"></i> Keluar</button>
-                    </form>
-                </div>
-            }
-        </div>
-    </nav>
+        }
+    </header>
+
     <main class="container-fluid py-3">
-        @if (TempData["Ok"] is string ok) { <div class="alert alert-success">@ok</div> }
-        @if (TempData["Error"] is string err) { <div class="alert alert-danger">@err</div> }
-        @if (TempData["Warnings"] is string w) { <div class="alert alert-warning small" style="white-space:pre-line"><strong>Peringatan:</strong>@("\n" + w)</div> }
+        @if (TempData["Ok"] is string ok) { <div class="alert alert-success border-0 shadow-sm">@ok</div> }
+        @if (TempData["Error"] is string err) { <div class="alert alert-danger border-0 shadow-sm">@err</div> }
+        @if (TempData["Warnings"] is string w) { <div class="alert alert-warning small border-0 shadow-sm" style="white-space:pre-line"><strong>Peringatan:</strong>@("\n" + w)</div> }
         @RenderBody()
     </main>
+
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>

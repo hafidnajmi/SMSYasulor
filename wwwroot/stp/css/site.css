@@ -1,9 +1,37 @@
-body { background: #f5f6f8; font-size: .925rem; }
-.kpi-card .value { font-size: 1.6rem; font-weight: 600; line-height: 1.1; }
-.kpi-card .label { font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; color: #6c757d; }
+:root {
+    --color-primary:       #0F4C81;
+    --color-primary-hover: #0353E9;
+    --color-secondary:     #374151;
+    --color-bg:            #F5F6F8;
+    --color-card:          #FFFFFF;
+    --color-border:        #D1D5DB;
+    --color-text:          #111827;
+    --color-text-muted:    #6B7280;
+}
+
+*, *::before, *::after,
+body, button, input, select, textarea,
+h1, h2, h3, h4, h5, h6,
+table, .table, .btn, .form-control, .form-select, .modal {
+    font-family: Arial, Helvetica, sans-serif !important;
+}
+
+body { 
+    background: #f5f6f8; 
+    color: #111827; 
+    font-size: 13px; 
+    font-family: Arial, Helvetica, sans-serif !important; 
+}
+
+.card, .btn, .form-control, .form-select, .badge, .alert, .dropdown-menu, .modal-content { 
+    border-radius: 0px !important; 
+}
+
+.kpi-card .value { font-size: 1.6rem; font-weight: 600; line-height: 1.1; color: var(--color-primary); }
+.kpi-card .label { font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; color: #6B7280; }
 .table-num td.num, .table-num th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .table-sticky thead th { position: sticky; top: 0; background: #fff; z-index: 1; }
 .trend-bad { color: #b02a37; font-weight: 600; }
 .trend-warn { color: #997404; font-weight: 600; }
 .trend-good { color: #146c43; font-weight: 600; }
-.small-muted { font-size: .78rem; color: #6c757d; }
+.small-muted { font-size: .78rem; color: #6B7280; }
