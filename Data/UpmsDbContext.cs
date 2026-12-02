@@ -29,6 +29,7 @@ namespace UPMS.Web.Data
         public DbSet<PmScheduleItem> PmScheduleItems => Set<PmScheduleItem>();
         public DbSet<PmStandardPart> PmStandardParts => Set<PmStandardPart>();
         public DbSet<SystemUpdate> SystemUpdates => Set<SystemUpdate>();
+        public DbSet<BudgetAllocation> BudgetAllocations => Set<BudgetAllocation>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {

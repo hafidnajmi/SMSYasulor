@@ -163,7 +163,7 @@
                                     <td class="fw-semibold text-dark">@item.ItemName</td>
                                     <td class="text-end text-success fw-bold">+@item.Qty</td>
                                     <td><span class="badge bg-light text-dark font-monospace border" style="border-radius: 0px !important;">@(!string.IsNullOrEmpty(item.PuNumber) ? item.PuNumber : (!string.IsNullOrEmpty(item.PoNumber) ? item.PoNumber : "-"))</span></td>
-                                    <td><span class="badge bg-light text-success font-monospace border" style="border-radius: 0px !important;">@(!string.IsNullOrEmpty(item.BudgetCode) ? item.BudgetCode : "-")</span></td>
+                                    <td class="small font-monospace fw-semibold text-success">@(!string.IsNullOrEmpty(item.BudgetCode) ? item.BudgetCode : "-")</td>
                                     <td class="text-end font-monospace">@(item.UnitPrice.HasValue && item.UnitPrice.Value > 0 ? "Rp " + item.UnitPrice.Value.ToString("N0") : "-")</td>
                                     <td class="text-end font-monospace fw-bold text-success">@(item.UnitPrice.HasValue && item.UnitPrice.Value > 0 ? "Rp " + (item.UnitPrice.Value * item.Qty).ToString("N0") : "-")</td>
                                     <td class="small">@(item.Pic ?? "-")</td>

@@ -51,6 +51,10 @@ namespace UPMS.Web.Models.Entities
         [Column("budget_code")]
         public string? BudgetCode { get; set; }
 
+        [StringLength(30)]
+        [Column("budget_category")]
+        public string? BudgetCategory { get; set; }
+
         [Column("unit_price")]
         public decimal? UnitPrice { get; set; }
 

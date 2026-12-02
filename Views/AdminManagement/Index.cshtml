@@ -44,6 +44,12 @@
             }
         </a>
     </li>
+    <li class="nav-item">
+        <a class="nav-link @(activeTab == "budget" ? "active fw-bold text-primary" : "text-secondary")"
+           asp-action="Index" asp-route-tab="budget" asp-route-year="@Model.BudgetYear" style="border-radius:0; font-family: Arial, sans-serif;">
+            <i class="bi bi-wallet2 me-2 text-success"></i>Budget Management
+        </a>
+    </li>
 </ul>
 
 <!-- ========================================================================= -->
@@ -323,7 +329,10 @@
             </div>
         </div>
         <div class="p-3 border-bottom bg-light">
-            <input type="text" id="biddingSearchInput" onkeyup="filterBiddingTable()" class="form-select form-select-sm" placeholder="🔍 Search bidding ID, master part ID, supplier name..." style="border-radius:0;" />
+            <div class="input-group input-group-sm">
+                <span class="input-group-text bg-white"><i class="bi bi-search text-primary"></i></span>
+                <input type="text" id="biddingSearchInput" onkeyup="filterBiddingTable()" class="form-control form-control-sm" placeholder="Search..." style="border-radius:0;" />
+            </div>
         </div>
         <div class="p-0">
             <div class="table-responsive">
@@ -450,8 +459,11 @@
                     Approve or reject outgoing sparepart transactions requested by users.
                 </p>
             </div>
-            <div style="min-width: 260px;">
-                <input type="text" id="approvalsSearchInput" onkeyup="filterTableRows('approvalsSearchInput', '#approvalsTable tbody tr')" class="form-control form-control-sm" placeholder="🔍 Search semua kolom (tanggal, part, item, line, PIC, submitter)..." style="border-radius:0;" />
+            <div style="min-width: 240px;">
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-white"><i class="bi bi-search text-primary"></i></span>
+                    <input type="text" id="approvalsSearchInput" onkeyup="filterTableRows('approvalsSearchInput', '#approvalsTable tbody tr')" class="form-control form-control-sm" placeholder="Search..." style="border-radius:0;" />
+                </div>
             </div>
         </div>
         <div class="p-0">
@@ -530,6 +542,209 @@
                     </tbody>
                 </table>
             </div>
+        </div>
+    </div>
+}
+
+<!-- ========================================================================= -->
+<!-- TAB 4: BUDGET MANAGEMENT (CapEx & S37) -->
+<!-- ========================================================================= -->
+@if (activeTab == "budget")
+{
+    var bs = Model.BudgetSummary;
+    var catList = new[]
+    {
+        (Title: "BUDGET CAPEX", Cat: bs.CapEx, Border: "#0F4C81", TextCls: "text-primary"),
+        (Title: "BUDGET S37", Cat: bs.S37, Border: "#059669", TextCls: "text-success")
+    };
+
+    <!-- Year Selector & Annual Budget Form (CapEx & S37 Only) -->
+    <div class="bg-white border p-3 mb-4" style="border-left: 4px solid #0F4C81 !important;">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pb-2 mb-3 border-bottom">
+            <div>
+                <h5 class="fw-semibold mb-0" style="color: #0F4C81;"><i class="bi bi-wallet2 me-2"></i>Annual Budget CapEx &amp; S37</h5>
+                <small class="text-muted fw-normal">Atur total budget CapEx dan S37 per tahun. Setiap Stock In dengan Budget Code &amp; PO Number akan otomatis menambah Used Budget sesuai kategori.</small>
+            </div>
+            <form method="get" asp-action="Index" class="d-flex align-items-center gap-2">
+                <input type="hidden" name="tab" value="budget" />
+                <label class="small text-secondary mb-0">Tahun:</label>
+                <select name="year" class="form-select form-select-sm" style="width: 100px;" onchange="this.form.submit()">
+                    @{
+                        int currentBudgetYear = UPMS.Web.Helpers.TimeHelper.Now.Year;
+                        int maxBudgetYear = currentBudgetYear + 10;
+                    }
+                    @for (int y = currentBudgetYear; y <= maxBudgetYear; y++)
+                    {
+                        <option value="@y" selected="@(Model.BudgetYear == y ? "selected" : null)">@y</option>
+                    }
+                </select>
+            </form>
+        </div>
+
+        <form asp-action="SaveAnnualBudgets" method="post" class="row g-3 align-items-end">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="budgetYear" value="@Model.BudgetYear" />
+            <div class="col-12 col-md-3">
+                <label class="form-label small text-primary mb-1">Total Budget CapEx (@Model.BudgetYear) <span class="text-danger">*</span></label>
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-light text-primary">Rp</span>
+                    <input type="number" name="capexAmount" class="form-control form-control-sm font-monospace" min="0" step="1" value="@bs.CapEx.AllocatedAmount.ToString("0", System.Globalization.CultureInfo.InvariantCulture)" required />
+                </div>
+            </div>
+            <div class="col-12 col-md-2">
+                <label class="form-label small text-secondary mb-1">Alert Limit CapEx</label>
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-light text-secondary">Rp</span>
+                    <input type="number" name="capexAlertLimit" class="form-control form-control-sm font-monospace" min="0" step="1" value="@bs.CapEx.AlertLimit.ToString("0", System.Globalization.CultureInfo.InvariantCulture)" required />
+                </div>
+            </div>
+            <div class="col-12 col-md-3">
+                <label class="form-label small text-success mb-1">Total Budget S37 (@Model.BudgetYear) <span class="text-danger">*</span></label>
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-light text-success">Rp</span>
+                    <input type="number" name="s37Amount" class="form-control form-control-sm font-monospace" min="0" step="1" value="@bs.S37.AllocatedAmount.ToString("0", System.Globalization.CultureInfo.InvariantCulture)" required />
+                </div>
+            </div>
+            <div class="col-12 col-md-2">
+                <label class="form-label small text-secondary mb-1">Alert Limit S37</label>
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-light text-secondary">Rp</span>
+                    <input type="number" name="s37AlertLimit" class="form-control form-control-sm font-monospace" min="0" step="1" value="@bs.S37.AlertLimit.ToString("0", System.Globalization.CultureInfo.InvariantCulture)" required />
+                </div>
+            </div>
+            <div class="col-12 col-md-2 d-grid">
+                <button type="submit" class="btn btn-primary btn-sm" style="background-color:#0F4C81; border-color:#0F4C81;">
+                    Simpan Budget
+                </button>
+            </div>
+        </form>
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 pt-2 border-top small text-muted">
+            <div>
+                Email Alert otomatis aktif saat Remaining Budget &le; Alert Limit.
+                Status Email Settings:
+                @if (Model.IsEmailAlertEnabled && !string.IsNullOrWhiteSpace(Model.EmailAlertRecipients))
+                {
+                    <span class="text-success">Aktif (@Model.EmailAlertRecipients)</span>
+                }
+                else
+                {
+                    <span class="text-danger">Belum aktif / penerima kosong</span>
+                }
+                &mdash; <a href="/EmailSettings" class="text-decoration-none">Atur di Email Settings</a>
+            </div>
+            <form asp-action="SendTestBudgetAlert" method="post" class="d-inline">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="budgetYear" value="@Model.BudgetYear" />
+                <button type="submit" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 12px;">
+                    Kirim Test Email Alert
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Category Summary Cards -->
+    <div class="row g-3 mb-4">
+        @foreach (var c in catList)
+        {
+            var cat = c.Cat;
+            decimal clamped = Math.Clamp(cat.UsedPercent, 0m, 100m);
+            string barCls = !cat.HasConfig ? "bg-secondary" : (cat.IsUnderLimit || cat.IsOverBudget || cat.UsedPercent >= 95m) ? "bg-danger" : cat.UsedPercent >= 75m ? "bg-warning" : "bg-success";
+            <div class="col-12 col-md-6">
+                <div class="bg-white border p-3 h-100" style="border-left: 4px solid @c.Border !important;">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="fw-semibold small @c.TextCls">@c.Title (@Model.BudgetYear)</span>
+                        <span class="small @c.TextCls">
+                            @cat.TransactionCount Stock In
+                            @if (cat.IsOverBudget)
+                            {
+                                <span class="text-danger ms-2">Over Budget</span>
+                            }
+                            else if (cat.IsUnderLimit)
+                            {
+                                <span class="text-danger ms-2">Under Limit</span>
+                            }
+                        </span>
+                    </div>
+                    <div class="row g-2 small font-monospace mb-2">
+                        <div class="col-4">
+                            <div class="text-muted" style="font-size: 11px;">Total Budget</div>
+                            <div class="text-dark">Rp @cat.AllocatedAmount.ToString("N0")</div>
+                        </div>
+                        <div class="col-4">
+                            <div class="text-muted" style="font-size: 11px;">Used Budget</div>
+                            <div class="text-primary">Rp @cat.UsedAmount.ToString("N0")</div>
+                        </div>
+                        <div class="col-4 text-end">
+                            <div class="text-muted" style="font-size: 11px;">Remaining Budget</div>
+                            <div class="@(cat.IsUnderLimit || cat.IsOverBudget ? "text-danger" : "text-success")">Rp @cat.RemainingAmount.ToString("N0")</div>
+                        </div>
+                    </div>
+                    <div class="progress" style="height: 6px;">
+                        <div class="progress-bar @barCls" style="width: @clamped.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)%;"></div>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center text-muted mt-1" style="font-size: 11px;">
+                        <span>Alert Limit: <span class="font-monospace text-dark">Rp @cat.AlertLimit.ToString("N0")</span></span>
+                        <span>Usage: <span>@cat.UsedPercent.ToString("F1")%</span></span>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    <!-- Stock In Realization Table -->
+    <div class="ems-filter-card mb-4" style="border-radius:0;">
+        <div class="ems-filter-header d-flex flex-wrap justify-content-between align-items-center gap-2 p-3 border-bottom bg-light">
+            <div>
+                <h6 class="fw-semibold mb-0" style="color:#0F4C81;">Riwayat Stock In Budget (@Model.BudgetYear)</h6>
+                <span class="text-muted small fw-normal">Setiap transaksi Stock In dengan Budget Code, PO Number, dan Unit Price (&gt; 0) otomatis masuk ke kategori CapEx / S37.</span>
+            </div>
+            <div style="min-width: 240px;">
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-white"><i class="bi bi-search text-primary"></i></span>
+                    <input type="text" id="budgetTxSearchInput" onkeyup="filterTableRows('budgetTxSearchInput', '#budgetTxTable tbody tr')" class="form-control form-control-sm" placeholder="Search..." />
+                </div>
+            </div>
+        </div>
+        <div class="table-responsive" style="max-height: 400px;">
+            <table class="table-ems mb-0" id="budgetTxTable">
+                <thead>
+                    <tr style="background-color:#F8FAFC;">
+                        <th>TANGGAL</th>
+                        <th>PART #</th>
+                        <th>ITEM NAME</th>
+                        <th>PU / PO NUMBER</th>
+                        <th>BUDGET CODE</th>
+                        <th>KATEGORI</th>
+                        <th class="text-end">QTY &times; HARGA</th>
+                        <th class="text-end">TOTAL (IDR)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (bs.Transactions.Any())
+                    {
+                        foreach (var tx in bs.Transactions)
+                        {
+                            string txTextCls = tx.Category == "S37" ? "text-success" : "text-primary";
+                            <tr>
+                                <td class="small font-monospace text-muted">@tx.Tanggal.ToString("yyyy-MM-dd")</td>
+                                <td class="small font-monospace text-secondary">@(tx.PartNumber ?? "-")</td>
+                                <td class="small text-dark">@tx.ItemName</td>
+                                <td class="small font-monospace">@(tx.PuNumber ?? "-")</td>
+                                <td class="small font-monospace">@(!string.IsNullOrEmpty(tx.BudgetCode) ? tx.BudgetCode : "-")</td>
+                                <td class="small @txTextCls">@tx.Category</td>
+                                <td class="text-end small font-monospace">@tx.Qty &times; Rp @tx.UnitPrice.ToString("N0")</td>
+                                <td class="text-end small font-monospace text-primary">Rp @tx.TotalAmount.ToString("N0")</td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr>
+                            <td colspan="8" class="text-center text-muted py-4">Belum ada transaksi Stock In tercatat untuk tahun @Model.BudgetYear.</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
         </div>
     </div>
 }

@@ -18,12 +18,18 @@ namespace UPMS.Web.Controllers
     {
         private readonly IInventoryService _inventoryService;
         private readonly ISparepartService _sparepartService;
+        private readonly IBudgetService _budgetService;
         private readonly UpmsDbContext _db;
 
-        public BarangMasukController(IInventoryService inventoryService, ISparepartService sparepartService, UpmsDbContext db)
+        public BarangMasukController(
+            IInventoryService inventoryService,
+            ISparepartService sparepartService,
+            IBudgetService budgetService,
+            UpmsDbContext db)
         {
             _inventoryService = inventoryService;
             _sparepartService = sparepartService;
+            _budgetService = budgetService;
             _db = db;
         }
 
@@ -119,6 +125,7 @@ namespace UPMS.Web.Controllers
             model.PuNumber = poNum;
             model.PoNumber = poNum;
             model.BudgetCode = model.BudgetCode.Trim().ToUpperInvariant();
+            model.BudgetCategory = BudgetService.ResolveStockInCategory(model.BudgetCategory, model.BudgetCode);
 
             try
             {
@@ -139,7 +146,19 @@ namespace UPMS.Web.Controllers
                 }
 
                 int newId = await _inventoryService.CreateBarangMasukAsync(model, User.Identity?.Name ?? "system");
-                TempData["Success"] = $"Incoming goods recorded successfully with ID #{newId}";
+                string msg = $"Incoming goods recorded successfully with ID #{newId}";
+                try
+                {
+                    var alertRes = await _budgetService.CheckAndSendBudgetAlertAsync(
+                        model.Tanggal.Year,
+                        $"Stock In #{newId} (PO: {poNum}, Budget: {model.BudgetCategory}/{model.BudgetCode})");
+                    if (alertRes.Sent)
+                    {
+                        msg += " Email pengingat budget limit telah dikirim.";
+                    }
+                }
+                catch { }
+                TempData["Success"] = msg;
             }
             catch (Exception ex)
             {
@@ -181,6 +200,7 @@ namespace UPMS.Web.Controllers
                 item.PuNumber = poNum;
                 item.PoNumber = poNum;
                 item.BudgetCode = item.BudgetCode.Trim().ToUpperInvariant();
+                item.BudgetCategory = BudgetService.ResolveStockInCategory(item.BudgetCategory, item.BudgetCode);
             }
 
             try
@@ -196,7 +216,23 @@ namespace UPMS.Web.Controllers
                 }
 
                 int count = await _inventoryService.CreateBarangMasukBatchAsync(items, User.Identity?.Name ?? "system");
-                return Json(new { success = true, message = $"{count} items submitted and stock updated successfully." });
+                string batchMsg = $"{count} items submitted and stock updated successfully.";
+                try
+                {
+                    var affectedYears = items.Select(x => x.Tanggal.Year > 1 ? x.Tanggal.Year : UPMS.Web.Helpers.TimeHelper.Now.Year).Distinct().ToList();
+                    bool anySent = false;
+                    foreach (var yr in affectedYears)
+                    {
+                        var alertRes = await _budgetService.CheckAndSendBudgetAlertAsync(yr, $"Batch Stock In ({count} item)");
+                        if (alertRes.Sent) anySent = true;
+                    }
+                    if (anySent)
+                    {
+                        batchMsg += " Email pengingat budget limit telah dikirim.";
+                    }
+                }
+                catch { }
+                return Json(new { success = true, message = batchMsg });
             }
             catch (Exception ex)
             {

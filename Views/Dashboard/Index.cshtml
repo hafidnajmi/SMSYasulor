@@ -3,6 +3,7 @@
 @{
     ViewData["Title"] = "Dashboard";
     var kpi = ViewBag.Kpi as UPMS.Web.Services.KpiSummary;
+    var budgetSummary = ViewBag.BudgetSummary as UPMS.Web.Services.BudgetDashboardSummary;
     var costInsights = ViewBag.CostInsights as UPMS.Web.Services.CostInsights;
     var topLowStock = ViewBag.TopLowStock as List<UPMS.Web.Models.Entities.MasterData>;
     var recentLogs = ViewBag.RecentLogs as List<UPMS.Web.Services.RecentActivityDto>;
@@ -292,6 +293,87 @@
             </a>
         }
     </div>
+</div>
+
+<!-- Annual Budget Cards Row (Budget CapEx & Budget S37) -->
+@{
+    int activeBudgetYear = budgetSummary?.Year ?? UPMS.Web.Helpers.TimeHelper.Now.Year;
+    var budgetCards = new[]
+    {
+        (Title: "BUDGET CAPEX", Summary: budgetSummary?.CapEx, AccentClass: "ems-kpi-blue", Icon: "bi-building-gear text-primary"),
+        (Title: "BUDGET S37", Summary: budgetSummary?.S37, AccentClass: "ems-kpi-green", Icon: "bi-wallet2 text-success")
+    };
+}
+<div class="row g-2 g-md-3 mb-3">
+    @foreach (var card in budgetCards)
+    {
+        var b = card.Summary;
+        bool hasCfg = b?.HasConfig ?? false;
+        decimal alloc = b?.AllocatedAmount ?? 0m;
+        decimal alertLimit = b?.AlertLimit ?? 0m;
+        decimal used = b?.UsedAmount ?? 0m;
+        decimal rem = b?.RemainingAmount ?? 0m;
+        decimal pct = b?.UsedPercent ?? 0m;
+        bool isUnderLimit = b?.IsUnderLimit ?? false;
+        decimal clampedPct = Math.Clamp(pct, 0m, 100m);
+        string barClass = !hasCfg ? "bg-secondary" : (isUnderLimit || pct >= 95m || rem < 0m) ? "bg-danger" : pct >= 75m ? "bg-warning" : "bg-success";
+        string remTextClass = !hasCfg ? "text-muted" : (isUnderLimit || rem < 0m) ? "text-danger" : "text-dark";
+        string manageHref = canAccessAdminMgmt ? $"/AdminManagement?tab=budget&year={activeBudgetYear}" : "javascript:void(0)";
+        string manageOnClick = canAccessAdminMgmt ? "" : "if(typeof showEmsToast==='function') showEmsToast('danger', 'Akses Ditolak: Hanya Admin yang dapat mengelola Budget CapEx & S37.');";
+
+        <div class="col-12 col-md-6">
+            <div class="ems-kpi-card @card.AccentClass dash-kpi-card p-3">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <div class="ems-kpi-title mb-0">
+                        <i class="bi @card.Icon"></i>@card.Title
+                        <span class="text-muted fw-normal ms-1">(@activeBudgetYear)</span>
+                    </div>
+                    <a href="@manageHref" onclick="@manageOnClick" class="small text-decoration-none @(canAccessAdminMgmt ? "text-primary" : "text-muted")" style="font-size: 11px;">
+                        <i class="bi bi-sliders me-1"></i>@(canAccessAdminMgmt ? "Manage Budget" : "Admin Only")
+                    </a>
+                </div>
+
+                @if (hasCfg)
+                {
+                    <div class="d-flex align-items-baseline justify-content-between flex-wrap gap-2 mt-1">
+                        <div>
+                            <div class="text-muted" style="font-size: 10.5px;">
+                                @(rem < 0m ? "Over Budget" : isUnderLimit ? "Remaining Budget (Under Limit)" : "Remaining Budget")
+                            </div>
+                            <div class="ems-kpi-value font-monospace @remTextClass" style="font-size: 1.35rem;">Rp @rem.ToString("N0")</div>
+                        </div>
+                        <div class="text-end font-monospace" style="font-size: 11.5px;">
+                            <div><span class="text-muted">Total Budget:</span> <span class="text-dark">Rp @alloc.ToString("N0")</span></div>
+                            <div><span class="text-muted">Used Budget:</span> <span class="text-primary">Rp @used.ToString("N0")</span></div>
+                            <div><span class="text-muted">Alert Limit:</span> <span class="text-secondary">Rp @alertLimit.ToString("N0")</span></div>
+                        </div>
+                    </div>
+                    <div class="progress mt-2" style="height: 6px;">
+                        <div class="progress-bar @barClass" style="width: @clampedPct.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)%;"></div>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mt-1 text-muted" style="font-size: 10.5px;">
+                        <span>Usage: <span class="@(isUnderLimit || pct >= 95m ? "text-danger" : "text-dark")">@pct.ToString("F1")%</span></span>
+                        <span>@(b?.TransactionCount ?? 0) Stock In tercatat</span>
+                    </div>
+                }
+                else
+                {
+                    <div class="d-flex align-items-center justify-content-between py-2">
+                        <div>
+                            <div class="ems-kpi-value text-muted" style="font-size: 1.15rem;">Belum Diatur</div>
+                            <div class="ems-kpi-sub text-muted">Atur budget @card.Title tahun @activeBudgetYear di Admin Portal &rarr; Budget Management.</div>
+                        </div>
+                        @if (canAccessAdminMgmt)
+                        {
+                            <a href="/AdminManagement?tab=budget&year=@activeBudgetYear" class="btn btn-ems-outline btn-sm text-nowrap">
+                                <i class="bi bi-plus-lg me-1"></i>Set Budget
+                            </a>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    }
 </div>
 
 <!-- Middle Panels Row (Stock Overview Donut + Stock Status Bars + Recent Activity) -->

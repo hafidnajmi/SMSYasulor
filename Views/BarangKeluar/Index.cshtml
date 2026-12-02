@@ -303,7 +303,7 @@
             <input type="hidden" name="dept" value="@ViewBag.ActiveDept" />
             <div class="input-group input-group-sm">
                 <span class="input-group-text bg-white"><i class="bi bi-search text-danger"></i></span>
-                <input type="text" name="search" value="@ViewBag.Search" class="form-control form-control-sm" placeholder="Cari BIN, Part #, Item, Line, Mesin, Maint Type, PIC, Status..." />
+                <input type="text" name="search" value="@ViewBag.Search" class="form-control form-control-sm" placeholder="Search..." />
                 <button type="submit" class="btn btn-danger btn-sm px-3">Search</button>
                 @if (!string.IsNullOrWhiteSpace(ViewBag.Search as string))
                 {

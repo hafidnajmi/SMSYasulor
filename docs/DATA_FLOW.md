@@ -54,20 +54,21 @@ Admin User
 ```
 Operational Staff
   └─► Controller: BarangMasukController.SubmitDirect / SubmitBatch [POST]
-        └─► Validation: Checks qty > 0, non-empty PU/PO Number, UnitPrice > 0, and BudgetCode.
-              └─► Service: InventoryService.CreateBarangMasukAsync()
+        └─► Validation: Checks qty > 0, non-empty PU/PO Number, UnitPrice > 0, and BudgetCode (+ BudgetCategory: CapEx/S37).
+              └─► Service: InventoryService.CreateBarangMasukAsync() + BudgetService.CheckAndSendBudgetAlertAsync()
                     └─► Database Transaction: 
-                          1. Inserts record into Barang_Masuk table (with pu_number, po_number, unit_price, budget_code)
+                          1. Inserts record into Barang_Masuk table (with pu_number, po_number, unit_price, budget_code, budget_category)
                           2. Updates Master_Data.current_stock (stock = current_stock + qty)
                           3. Syncs Master_Data.budget_code & current_unit_price / Supplier_Offer
                           4. Appends record to SPAREPART_PRICE_HISTORY
+                          5. Updates CapEx/S37 realization & triggers email alert if Remaining Budget <= Alert Limit
                     └─► Response/View: Json success or Redirect to /BarangMasuk/Index (Return transaksi hanya via /History).
 ```
-- **User:** Enters inbound part details or scans BIN / searches Master Data on `/BarangMasuk` (auto-filling `PartNumber`, `ItemName`, `UnitPrice`, and `BudgetCode` from Sparepart Catalog when available).
+- **User:** Enters inbound part details or scans BIN / searches Master Data on `/BarangMasuk` (auto-filling `PartNumber`, `ItemName`, `UnitPrice`, `BudgetCode`, and auto-selecting `BudgetCategory` CapEx/S37 when applicable).
 - **Controller:** `BarangMasukController.SubmitDirect` or `SubmitBatch` [POST].
-- **Validation:** Controller verifies positive quantity, mandatory `PuNumber`/`PoNumber`, positive `UnitPrice > 0`, and mandatory `BudgetCode`.
-- **Service:** `InventoryService.CreateBarangMasukAsync()` & `ProcessBarangMasukProcurementSyncAsync()` manage atomic DB write and Catalog synchronization.
-- **Database:** Atomic execution updates `Barang_Masuk`, increments `Master_Data.current_stock`, syncs `Master_Data.budget_code`, and updates price history in `SPAREPART_PRICE_HISTORY`.
+- **Validation:** Controller verifies positive quantity, mandatory `PuNumber`/`PoNumber`, positive `UnitPrice > 0`, and mandatory `BudgetCode` + resolved `BudgetCategory`.
+- **Service:** `InventoryService.CreateBarangMasukAsync()` & `ProcessBarangMasukProcurementSyncAsync()` manage atomic DB write and Catalog synchronization; `BudgetService.CheckAndSendBudgetAlertAsync()` sends an automated email reminder if annual `CapEx`/`S37` remaining budget falls at or below configured `AlertLimit` (also checked hourly by `AlertSchedulerService`).
+- **Database:** Atomic execution updates `Barang_Masuk` (including `budget_category`), increments `Master_Data.current_stock`, syncs `Master_Data.budget_code`, and updates price history in `SPAREPART_PRICE_HISTORY`. Realization against `Budget_Allocation` (`CapEx` / `S37` per year) is shown on `/Dashboard` and `/AdminManagement?tab=budget`.
 - **Response:** Updates UI stock display and redirects/returns JSON response. (Transaksi masuk hanya dapat di-Return melalui halaman Transaction Logs `/History`).
 
 ---

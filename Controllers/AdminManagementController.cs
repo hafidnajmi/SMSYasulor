@@ -18,11 +18,13 @@ namespace UPMS.Web.Controllers
     {
         private readonly UpmsDbContext _db;
         private readonly IInventoryService _inventoryService;
+        private readonly IBudgetService _budgetService;
 
-        public AdminManagementController(UpmsDbContext db, IInventoryService inventoryService)
+        public AdminManagementController(UpmsDbContext db, IInventoryService inventoryService, IBudgetService budgetService)
         {
             _db = db;
             _inventoryService = inventoryService;
+            _budgetService = budgetService;
         }
 
         private async Task<bool> HasAdminMgmtPermissionAsync()
@@ -276,7 +278,83 @@ namespace UPMS.Web.Controllers
             var linesFromKeluar = await _db.BarangKeluars.Select(b => b.Line).Where(l => !string.IsNullOrEmpty(l)).Distinct().ToListAsync();
             vm.AvailableProductionLines = linesFromMaster.Concat(linesFromKeluar).Where(l => !string.IsNullOrEmpty(l)).Select(l => l!).Distinct().OrderBy(l => l).ToList();
 
+            // 6. Budget Management Data (CapEx & S37)
+            int budgetYear = (year.HasValue && year.Value > 0) ? year.Value : TimeHelper.Now.Year;
+            vm.BudgetYear = budgetYear;
+            vm.BudgetSummary = await _budgetService.GetYearSummaryAsync(budgetYear, includeTransactions: vm.ActiveTab == "budget");
+            if (vm.ActiveTab == "budget")
+            {
+                try
+                {
+                    var emailEnabled = await _db.AppSettings.AsNoTracking().FirstOrDefaultAsync(s => s.SettingKey == "email_enabled");
+                    var receiver = await _db.AppSettings.AsNoTracking().FirstOrDefaultAsync(s => s.SettingKey == "receiver_email");
+                    vm.IsEmailAlertEnabled = emailEnabled?.SettingValue == "1";
+                    vm.EmailAlertRecipients = receiver?.SettingValue ?? string.Empty;
+                }
+                catch { }
+            }
+
             return View("Index", vm);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SaveAnnualBudgets(
+            int budgetYear,
+            decimal capexAmount,
+            decimal capexAlertLimit,
+            decimal s37Amount,
+            decimal s37AlertLimit)
+        {
+            if (!await HasAdminMgmtPermissionAsync())
+            {
+                return Forbid();
+            }
+
+            try
+            {
+                var result = await _budgetService.SaveAnnualBudgetsAsync(
+                    budgetYear,
+                    capexAmount,
+                    capexAlertLimit,
+                    s37Amount,
+                    s37AlertLimit,
+                    User.Identity?.Name ?? "admin");
+
+                string msg = result.Message;
+                if (result.Ok)
+                {
+                    var alertRes = await _budgetService.CheckAndSendBudgetAlertAsync(budgetYear, "Pembaruan Budget Management");
+                    if (alertRes.Triggered)
+                    {
+                        msg += $" ({alertRes.Message})";
+                    }
+                }
+
+                TempData[result.Ok ? "Success" : "Error"] = msg;
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = $"Gagal menyimpan budget: {ex.Message}";
+            }
+
+            return RedirectToAction("Index", new { tab = "budget", year = budgetYear });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SendTestBudgetAlert(int budgetYear)
+        {
+            if (!await HasAdminMgmtPermissionAsync())
+            {
+                return Forbid();
+            }
+
+            int yr = budgetYear > 0 ? budgetYear : TimeHelper.Now.Year;
+            var res = await _budgetService.CheckAndSendBudgetAlertAsync(yr, $"Test email oleh {User.Identity?.Name ?? "admin"}", forceSend: true);
+            TempData[res.Sent ? "Success" : "Error"] = res.Message;
+
+            return RedirectToAction("Index", new { tab = "budget", year = yr });
         }
 
         [HttpPost]
