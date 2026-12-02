@@ -52,6 +52,11 @@ namespace UPMS.Web.Services
                 {
                     await CheckAndSendAlertsAsync();
                     await CheckAndSendRfqAsync();
+                    using (var budgetScope = _scopeFactory.CreateScope())
+                    {
+                        var budgetService = budgetScope.ServiceProvider.GetRequiredService<IBudgetService>();
+                        await budgetService.CheckAndSendBudgetAlertAsync(UPMS.Web.Helpers.TimeHelper.Now.Year, "Scheduled Hourly Budget Check");
+                    }
                 }
                 catch (OperationCanceledException) { break; }
                 catch (Exception ex) { _logger.LogError(ex, "[AlertScheduler] Error during scheduled check."); }

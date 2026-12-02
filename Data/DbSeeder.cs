@@ -209,6 +209,24 @@ CREATE TABLE IF NOT EXISTS ""System_Updates"" (
                     ");
                     await db.Database.ExecuteSqlRawAsync(@"ALTER TABLE ""Barang_Masuk"" ADD COLUMN IF NOT EXISTS unit_price NUMERIC(18,2);");
                     await db.Database.ExecuteSqlRawAsync(@"ALTER TABLE ""Barang_Masuk"" ADD COLUMN IF NOT EXISTS budget_code VARCHAR(100);");
+                    await db.Database.ExecuteSqlRawAsync(@"ALTER TABLE ""Barang_Masuk"" ADD COLUMN IF NOT EXISTS budget_category VARCHAR(30);");
+                    await db.Database.ExecuteSqlRawAsync(@"
+                        CREATE TABLE IF NOT EXISTS ""Budget_Allocation"" (
+                            id SERIAL PRIMARY KEY,
+                            budget_year INT NOT NULL,
+                            budget_category VARCHAR(30) NOT NULL,
+                            budget_code VARCHAR(100) NOT NULL,
+                            description VARCHAR(250),
+                            allocated_amount NUMERIC(18,2) NOT NULL DEFAULT 0,
+                            manual_adjustment NUMERIC(18,2) NOT NULL DEFAULT 0,
+                            notes VARCHAR(500),
+                            updated_by VARCHAR(100),
+                            updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+                        );
+                    ");
+                    await db.Database.ExecuteSqlRawAsync(@"CREATE UNIQUE INDEX IF NOT EXISTS ux_budget_allocation_year_code ON ""Budget_Allocation"" (budget_year, LOWER(budget_code));");
+                    await db.Database.ExecuteSqlRawAsync(@"ALTER TABLE ""Budget_Allocation"" ADD COLUMN IF NOT EXISTS alert_limit NUMERIC(18,2) NOT NULL DEFAULT 0;");
                     await db.Database.ExecuteSqlRawAsync(@"UPDATE ""Barang_Masuk"" SET pu_number = po_number WHERE (pu_number IS NULL OR pu_number = '') AND po_number IS NOT NULL AND po_number <> '';");
                     await db.Database.ExecuteSqlRawAsync(@"UPDATE ""Barang_Masuk"" SET po_number = pu_number WHERE (po_number IS NULL OR po_number = '') AND pu_number IS NOT NULL AND pu_number <> '';");
                     await db.Database.ExecuteSqlRawAsync(@"ALTER TABLE ""Barang_Masuk"" ADD COLUMN IF NOT EXISTS remarks TEXT;");

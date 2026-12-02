@@ -77,6 +77,7 @@
 | `po_number` | `VARCHAR(100)` | Yes | None | `string? PoNumber` | `[Column("po_number")]` |
 | `pu_number` | `VARCHAR(100)` | Yes | None | `string? PuNumber` | `[Column("pu_number")]` |
 | `budget_code` | `VARCHAR(100)` | Yes | None | `string? BudgetCode` | `[Column("budget_code")]` — Tersinkron ke `Master_Data.budget_code` |
+| `budget_category` | `VARCHAR(30)` | Yes | None | `string? BudgetCategory` | `[Column("budget_category")]` (`CapEx` / `S37`, auto-init di `DbSeeder`) |
 | `unit_price` | `NUMERIC(18,2)` | Yes | None | `decimal? UnitPrice` | `[Column("unit_price")]` |
 | `created_at` | `DATETIME` | No | Default `GETDATE()` | `DateTime CreatedAt` | `[Column("created_at")]` |
 
@@ -137,6 +138,7 @@
 - **`dbo.Email_Supplier_Log`**: `id` (INT PK ID), `master_data_id` (FK), `bin`, `supplier_id`, `sent_date`.
 - **`dbo.Audit_Log`**: `id` (INT PK ID), `table_name`, `record_id`, `action`, `old_data` (NVARCHAR(MAX) JSON), `new_data` (NVARCHAR(MAX) JSON), `changed_by`, `changed_at`.
 - **`dbo.App_Settings`**: `setting_key` (NVARCHAR(100) PK), `setting_value` (NVARCHAR(MAX)).
+- **`dbo.Budget_Allocation`**: `id` (SERIAL PK), `budget_year` (INT), `budget_category` (`VARCHAR(30)`, `CapEx`/`S37`), `budget_code` (`VARCHAR(100)`), `allocated_amount` (`NUMERIC(18,2)`), `alert_limit` (`NUMERIC(18,2)`), `manual_adjustment`, `description`, `notes`, `updated_by`, `updated_at`, `created_at`. Unique index pada `(budget_year, LOWER(budget_code))`.
 
 ---
 

@@ -299,6 +299,22 @@
 - **Authorization Attributes:** `[Authorize]`, `[ValidateAntiForgeryToken]`
 - **Database Entities:** `Bidding_History`
 
+### `POST /AdminManagement/SaveAnnualBudgets`
+- **HTTP Method:** `POST`
+- **Route:** `/AdminManagement/SaveAnnualBudgets`
+- **Action:** `SaveAnnualBudgets(int budgetYear, decimal capexAmount, decimal capexAlertLimit, decimal s37Amount, decimal s37AlertLimit)`
+- **Authorization Attributes:** `[Authorize]`, `[ValidateAntiForgeryToken]`
+- **Services Called:** `IBudgetService.SaveAnnualBudgetsAsync()`, `IBudgetService.CheckAndSendBudgetAlertAsync()`
+- **Database Entities:** `Budget_Allocation`, `Audit_Log`, `App_Settings`
+
+### `POST /AdminManagement/SendTestBudgetAlert`
+- **HTTP Method:** `POST`
+- **Route:** `/AdminManagement/SendTestBudgetAlert`
+- **Action:** `SendTestBudgetAlert(int budgetYear)`
+- **Authorization Attributes:** `[Authorize]`, `[ValidateAntiForgeryToken]`
+- **Services Called:** `IBudgetService.CheckAndSendBudgetAlertAsync(..., forceSend: true)`
+- **Database Entities:** `Budget_Allocation`, `App_Settings`, `Audit_Log`
+
 ---
 
 ## 5. Master Data Controller (`MasterDataController`)

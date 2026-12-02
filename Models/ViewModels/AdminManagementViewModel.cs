@@ -86,5 +86,11 @@ namespace UPMS.Web.Models.ViewModels
         // Line Compatibility Tab Data
         public List<SparepartLineMappingDto> LineCompatibilityList { get; set; } = new();
         public List<string> AvailableProductionLines { get; set; } = new();
+
+        // Budget Management Tab Data (CapEx & S37)
+        public int BudgetYear { get; set; } = DateTime.Today.Year;
+        public UPMS.Web.Services.BudgetDashboardSummary BudgetSummary { get; set; } = new();
+        public bool IsEmailAlertEnabled { get; set; }
+        public string EmailAlertRecipients { get; set; } = string.Empty;
     }
 }
