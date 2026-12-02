@@ -140,6 +140,7 @@
                             <th style="font-weight: 600;">ITEM NAME</th>
                             <th class="text-end" style="font-weight: 600;">QTY RECEIVED (+)</th>
                             <th style="font-weight: 600;">PU / PO NUMBER</th>
+                            <th style="font-weight: 600;">BUDGET CODE</th>
                             <th class="text-end" style="font-weight: 600;">HARGA SATUAN</th>
                             <th class="text-end" style="font-weight: 600;">TOTAL HARGA</th>
                             <th style="font-weight: 600;">PIC</th>
@@ -162,6 +163,7 @@
                                     <td class="fw-semibold text-dark">@item.ItemName</td>
                                     <td class="text-end text-success fw-bold">+@item.Qty</td>
                                     <td><span class="badge bg-light text-dark font-monospace border" style="border-radius: 0px !important;">@(!string.IsNullOrEmpty(item.PuNumber) ? item.PuNumber : (!string.IsNullOrEmpty(item.PoNumber) ? item.PoNumber : "-"))</span></td>
+                                    <td><span class="badge bg-light text-success font-monospace border" style="border-radius: 0px !important;">@(!string.IsNullOrEmpty(item.BudgetCode) ? item.BudgetCode : "-")</span></td>
                                     <td class="text-end font-monospace">@(item.UnitPrice.HasValue && item.UnitPrice.Value > 0 ? "Rp " + item.UnitPrice.Value.ToString("N0") : "-")</td>
                                     <td class="text-end font-monospace fw-bold text-success">@(item.UnitPrice.HasValue && item.UnitPrice.Value > 0 ? "Rp " + (item.UnitPrice.Value * item.Qty).ToString("N0") : "-")</td>
                                     <td class="small">@(item.Pic ?? "-")</td>
@@ -204,7 +206,7 @@
                         else
                         {
                             <tr>
-                                <td colspan="13" class="text-center text-muted py-4">Tidak ada log transaksi barang masuk ditemukan.</td>
+                                <td colspan="14" class="text-center text-muted py-4">Tidak ada log transaksi barang masuk ditemukan.</td>
                             </tr>
                         }
                     </tbody>
@@ -252,9 +254,13 @@
                                 <span class="text-muted d-block" style="font-size: 11px;">Total Harga:</span>
                                 <span class="font-monospace fw-bold text-success" style="font-size: 12px;">@(item.UnitPrice.HasValue && item.UnitPrice.Value > 0 ? "Rp " + (item.UnitPrice.Value * item.Qty).ToString("N0") : "-")</span>
                             </div>
-                            <div class="col-12 mt-1">
+                            <div class="col-6 mt-1">
                                 <span class="text-muted d-block" style="font-size: 11px;">Supplier:</span>
                                 <span class="text-secondary" style="font-size: 12px;">@(item.Supplier ?? "-")</span>
+                            </div>
+                            <div class="col-6 mt-1 text-end">
+                                <span class="text-muted d-block" style="font-size: 11px;">Budget Code:</span>
+                                <span class="badge bg-light text-success border font-monospace" style="font-size: 11px; border-radius: 0px !important;">@(!string.IsNullOrEmpty(item.BudgetCode) ? item.BudgetCode : "-")</span>
                             </div>
                         </div>
                         <div class="mt-2 pt-1 border-top d-flex justify-content-between align-items-center font-monospace" style="font-size: 11px;">
