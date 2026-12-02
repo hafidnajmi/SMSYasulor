@@ -73,6 +73,11 @@
 | `qty` | `DECIMAL(18,2)` | No | None | `decimal Qty` | `[Column("qty")]` |
 | `pic` | `NVARCHAR(100)` | Yes | None | `string? Pic` | `[Column("pic")]` |
 | `supplier` | `NVARCHAR(200)` | Yes | None | `string? Supplier` | `[Column("supplier")]` |
+| `part_number` | `VARCHAR(100)` | Yes | None | `string? PartNumber` | `[Column("part_number")]` |
+| `po_number` | `VARCHAR(100)` | Yes | None | `string? PoNumber` | `[Column("po_number")]` |
+| `pu_number` | `VARCHAR(100)` | Yes | None | `string? PuNumber` | `[Column("pu_number")]` |
+| `budget_code` | `VARCHAR(100)` | Yes | None | `string? BudgetCode` | `[Column("budget_code")]` — Tersinkron ke `Master_Data.budget_code` |
+| `unit_price` | `NUMERIC(18,2)` | Yes | None | `decimal? UnitPrice` | `[Column("unit_price")]` |
 | `created_at` | `DATETIME` | No | Default `GETDATE()` | `DateTime CreatedAt` | `[Column("created_at")]` |
 
 ---

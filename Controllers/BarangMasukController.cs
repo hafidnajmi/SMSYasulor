@@ -57,14 +57,14 @@ namespace UPMS.Web.Controllers
                     ?? (q != qClean ? await _sparepartService.GetByBinAsync(qClean) : null);
             if (item != null)
             {
-                return Json(new { Bin = item.Bin ?? "", ItemName = item.Item, PartNumber = item.Id, item.CurrentStock, item.CurrentUnitPrice });
+                return Json(new { Bin = item.Bin ?? "", ItemName = item.Item, PartNumber = item.Id, item.CurrentStock, item.CurrentUnitPrice, BudgetCode = item.BudgetCode ?? "" });
             }
 
             var itemById = await _sparepartService.GetByIdAsync(q)
                        ?? (q != qClean ? await _sparepartService.GetByIdAsync(qClean) : null);
             if (itemById != null)
             {
-                return Json(new { Bin = itemById.Bin ?? "", ItemName = itemById.Item, PartNumber = itemById.Id, itemById.CurrentStock, itemById.CurrentUnitPrice });
+                return Json(new { Bin = itemById.Bin ?? "", ItemName = itemById.Item, PartNumber = itemById.Id, itemById.CurrentStock, itemById.CurrentUnitPrice, BudgetCode = itemById.BudgetCode ?? "" });
             }
 
             return Json(null);
@@ -90,7 +90,8 @@ namespace UPMS.Web.Controllers
                     x.Item,
                     Bin = x.Bin ?? "-",
                     Brand = x.Brand ?? "-",
-                    UnitPrice = x.CurrentUnitPrice ?? 0m
+                    UnitPrice = x.CurrentUnitPrice ?? 0m,
+                    BudgetCode = x.BudgetCode ?? ""
                 })
                 .ToListAsync();
 
@@ -106,11 +107,30 @@ namespace UPMS.Web.Controllers
                 return Forbid();
             }
 
+            var poNum = !string.IsNullOrWhiteSpace(model.PuNumber) ? model.PuNumber.Trim() : model.PoNumber?.Trim();
             if (!ModelState.IsValid || model.Qty <= 0)
             {
                 TempData["Error"] = "Please enter valid item details and quantity greater than 0.";
                 return RedirectToAction("Index");
             }
+            if (string.IsNullOrWhiteSpace(poNum))
+            {
+                TempData["Error"] = "PU / PO Number wajib diisi.";
+                return RedirectToAction("Index");
+            }
+            if (!model.UnitPrice.HasValue || model.UnitPrice.Value <= 0)
+            {
+                TempData["Error"] = "Harga Beli Satuan (Unit Price) wajib diisi dan lebih dari 0.";
+                return RedirectToAction("Index");
+            }
+            if (string.IsNullOrWhiteSpace(model.BudgetCode))
+            {
+                TempData["Error"] = "Budget Code wajib diisi.";
+                return RedirectToAction("Index");
+            }
+            model.PuNumber = poNum;
+            model.PoNumber = poNum;
+            model.BudgetCode = model.BudgetCode.Trim().ToUpperInvariant();
 
             try
             {
@@ -153,6 +173,26 @@ namespace UPMS.Web.Controllers
             if (items == null || items.Count == 0)
             {
                 return Json(new { success = false, message = "No pending items to save." });
+            }
+
+            foreach (var item in items)
+            {
+                var poNum = !string.IsNullOrWhiteSpace(item.PuNumber) ? item.PuNumber.Trim() : item.PoNumber?.Trim();
+                if (string.IsNullOrWhiteSpace(poNum))
+                {
+                    return Json(new { success = false, message = $"PU / PO Number wajib diisi untuk item {item.ItemName}." });
+                }
+                if (!item.UnitPrice.HasValue || item.UnitPrice.Value <= 0)
+                {
+                    return Json(new { success = false, message = $"Harga Beli Satuan (Unit Price) wajib diisi (> 0) untuk item {item.ItemName}." });
+                }
+                if (string.IsNullOrWhiteSpace(item.BudgetCode))
+                {
+                    return Json(new { success = false, message = $"Budget Code wajib diisi untuk item {item.ItemName}." });
+                }
+                item.PuNumber = poNum;
+                item.PoNumber = poNum;
+                item.BudgetCode = item.BudgetCode.Trim().ToUpperInvariant();
             }
 
             try

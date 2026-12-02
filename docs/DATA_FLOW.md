@@ -54,21 +54,21 @@ Admin User
 ```
 Operational Staff
   └─► Controller: BarangMasukController.SubmitDirect / SubmitBatch [POST]
-        └─► Validation: Checks valid MasterDataId, quantity > 0, unit price >= 0.
-              └─► Service: InventoryService.AddBarangMasukAsync()
+        └─► Validation: Checks qty > 0, non-empty PU/PO Number, UnitPrice > 0, and BudgetCode.
+              └─► Service: InventoryService.CreateBarangMasukAsync()
                     └─► Database Transaction: 
-                          1. Inserts record into Barang_Masuk table
+                          1. Inserts record into Barang_Masuk table (with pu_number, po_number, unit_price, budget_code)
                           2. Updates Master_Data.current_stock (stock = current_stock + qty)
-                          3. Updates Master_Data.current_unit_price & brand if price provided
+                          3. Syncs Master_Data.budget_code & current_unit_price / Supplier_Offer
                           4. Appends record to SPAREPART_PRICE_HISTORY
-                    └─► Response/View: Json success or Redirect to /BarangMasuk/Index.
+                    └─► Response/View: Json success or Redirect to /BarangMasuk/Index (Return transaksi hanya via /History).
 ```
-- **User:** Enters inbound part details or scans barcode on `/BarangMasuk`.
+- **User:** Enters inbound part details or scans BIN / searches Master Data on `/BarangMasuk` (auto-filling `PartNumber`, `ItemName`, `UnitPrice`, and `BudgetCode` from Sparepart Catalog when available).
 - **Controller:** `BarangMasukController.SubmitDirect` or `SubmitBatch` [POST].
-- **Validation:** Controller verifies item selection, bin existence, and positive quantity.
-- **Service:** `InventoryService.AddBarangMasukAsync()` manages database write.
-- **Database:** Atomic execution updates `Barang_Masuk`, increments `Master_Data.current_stock`, updates price history in `SPAREPART_PRICE_HISTORY`.
-- **Response:** Updates UI stock display and redirects/returns JSON response.
+- **Validation:** Controller verifies positive quantity, mandatory `PuNumber`/`PoNumber`, positive `UnitPrice > 0`, and mandatory `BudgetCode`.
+- **Service:** `InventoryService.CreateBarangMasukAsync()` & `ProcessBarangMasukProcurementSyncAsync()` manage atomic DB write and Catalog synchronization.
+- **Database:** Atomic execution updates `Barang_Masuk`, increments `Master_Data.current_stock`, syncs `Master_Data.budget_code`, and updates price history in `SPAREPART_PRICE_HISTORY`.
+- **Response:** Updates UI stock display and redirects/returns JSON response. (Transaksi masuk hanya dapat di-Return melalui halaman Transaction Logs `/History`).
 
 ---
 

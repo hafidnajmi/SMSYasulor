@@ -139,6 +139,10 @@ namespace UPMS.Web.Services
 
             masterItem.CurrentStock = (masterItem.CurrentStock ?? 0) + item.Qty;
             masterItem.LastUpdatedBy = string.IsNullOrWhiteSpace(username) ? "system" : username;
+            if (!string.IsNullOrWhiteSpace(item.BudgetCode))
+            {
+                masterItem.BudgetCode = item.BudgetCode.Trim().ToUpperInvariant();
+            }
 
             decimal unitPrice = item.UnitPrice ?? 0m;
             decimal oldPrice = masterItem.CurrentUnitPrice ?? 0m;

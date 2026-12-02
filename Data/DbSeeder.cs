@@ -208,6 +208,7 @@ CREATE TABLE IF NOT EXISTS ""System_Updates"" (
                         );
                     ");
                     await db.Database.ExecuteSqlRawAsync(@"ALTER TABLE ""Barang_Masuk"" ADD COLUMN IF NOT EXISTS unit_price NUMERIC(18,2);");
+                    await db.Database.ExecuteSqlRawAsync(@"ALTER TABLE ""Barang_Masuk"" ADD COLUMN IF NOT EXISTS budget_code VARCHAR(100);");
                     await db.Database.ExecuteSqlRawAsync(@"UPDATE ""Barang_Masuk"" SET pu_number = po_number WHERE (pu_number IS NULL OR pu_number = '') AND po_number IS NOT NULL AND po_number <> '';");
                     await db.Database.ExecuteSqlRawAsync(@"UPDATE ""Barang_Masuk"" SET po_number = pu_number WHERE (po_number IS NULL OR po_number = '') AND pu_number IS NOT NULL AND pu_number <> '';");
                     await db.Database.ExecuteSqlRawAsync(@"ALTER TABLE ""Barang_Masuk"" ADD COLUMN IF NOT EXISTS remarks TEXT;");
