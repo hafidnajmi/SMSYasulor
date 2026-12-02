@@ -636,7 +636,12 @@ CREATE TABLE IF NOT EXISTS ""System_Updates"" (
         {
             try
             {
-                var existingVersions = await db.SystemUpdates.Select(u => u.Version).ToListAsync();
+                // Only seed initial sample updates when the table is completely empty (first setup),
+                // so deleted drafts/records never reappear after server restarts.
+                if (await db.SystemUpdates.AnyAsync())
+                {
+                    return;
+                }
 
                 var allUpdates = new List<SystemUpdate>
                 {
@@ -747,13 +752,7 @@ CREATE TABLE IF NOT EXISTS ""System_Updates"" (
                     }
                 };
 
-                foreach (var update in allUpdates)
-                {
-                    if (!existingVersions.Contains(update.Version, StringComparer.OrdinalIgnoreCase))
-                    {
-                        db.SystemUpdates.Add(update);
-                    }
-                }
+                db.SystemUpdates.AddRange(allUpdates);
 
                 await db.SaveChangesAsync();
                 Console.WriteLine("[DbSeeder] Successfully synced System Updates release history.");

@@ -38,7 +38,7 @@ namespace UPMS.Web.Controllers
         }
 
         // GET: /DeveloperUpdates
-        public async Task<IActionResult> Index(string? type, string? status, string? search, string? filter)
+        public async Task<IActionResult> Index(string? type, string? status, string? search, string? filter, string? sort)
         {
             if (!await IsAdminOrDeveloperAsync())
             {
@@ -60,12 +60,12 @@ namespace UPMS.Web.Controllers
                     type = f.Substring(5);
                     status = "all";
                 }
-                else if (f.Equals("Published", StringComparison.OrdinalIgnoreCase) || f.Equals("Draft", StringComparison.OrdinalIgnoreCase))
+                else if (f.Equals("Published", StringComparison.OrdinalIgnoreCase) || f.Equals("Draft", StringComparison.OrdinalIgnoreCase) || f.Equals("Inactive", StringComparison.OrdinalIgnoreCase))
                 {
                     status = f;
                     type = "all";
                 }
-                else if (f.Equals("Bug Fix", StringComparison.OrdinalIgnoreCase) || f.Equals("Improvement", StringComparison.OrdinalIgnoreCase) || f.Equals("New Feature", StringComparison.OrdinalIgnoreCase))
+                else if (f.Equals("Bug Fix", StringComparison.OrdinalIgnoreCase) || f.Equals("Improvement", StringComparison.OrdinalIgnoreCase) || f.Equals("New Feature", StringComparison.OrdinalIgnoreCase) || f.Equals("System Alert", StringComparison.OrdinalIgnoreCase))
                 {
                     type = f;
                     status = "all";
@@ -77,37 +77,57 @@ namespace UPMS.Web.Controllers
                 }
             }
 
-            var query = _db.SystemUpdates.AsNoTracking().AsQueryable();
+            var allList = await _db.SystemUpdates.AsNoTracking().ToListAsync();
+            IEnumerable<SystemUpdate> filtered = allList;
 
             if (!string.IsNullOrWhiteSpace(type) && !string.Equals(type, "all", StringComparison.OrdinalIgnoreCase))
             {
-                query = query.Where(u => u.UpdateType.ToLower() == type.Trim().ToLower());
+                string targetType = type.Trim();
+                filtered = filtered.Where(u => u.UpdateType.Equals(targetType, StringComparison.OrdinalIgnoreCase));
             }
 
             if (!string.IsNullOrWhiteSpace(status) && !string.Equals(status, "all", StringComparison.OrdinalIgnoreCase))
             {
-                query = query.Where(u => u.ReleaseStatus.ToLower() == status.Trim().ToLower());
+                string targetStatus = status.Trim();
+                if (targetStatus.Equals("Inactive", StringComparison.OrdinalIgnoreCase))
+                {
+                    filtered = filtered.Where(u => !u.IsActive);
+                }
+                else
+                {
+                    filtered = filtered.Where(u => u.ReleaseStatus.Equals(targetStatus, StringComparison.OrdinalIgnoreCase));
+                }
             }
 
             if (!string.IsNullOrWhiteSpace(search))
             {
-                string s = search.Trim().ToLower();
-                query = query.Where(u => 
-                    u.Title.ToLower().Contains(s) || 
-                    u.Version.ToLower().Contains(s) || 
-                    u.Description.ToLower().Contains(s) ||
-                    u.CreatedBy.ToLower().Contains(s));
+                string s = search.Trim();
+                filtered = filtered.Where(u =>
+                    (u.Title?.Contains(s, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                    (u.Version?.Contains(s, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                    (u.Description?.Contains(s, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                    (u.CreatedBy?.Contains(s, StringComparison.OrdinalIgnoreCase) ?? false));
             }
 
-            var allList = await _db.SystemUpdates.AsNoTracking().ToListAsync();
+            string sortMode = string.IsNullOrWhiteSpace(sort) ? "latest" : sort.Trim().ToLowerInvariant();
+            filtered = sortMode switch
+            {
+                "version" => filtered.OrderByDescending(u => ParseSemVer(u.Version)).ThenByDescending(u => u.ReleaseDate ?? u.CreatedAt),
+                "drafts" => filtered.OrderBy(u => u.ReleaseStatus.Equals("Draft", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+                                    .ThenByDescending(u => u.UpdatedAt ?? u.ReleaseDate ?? u.CreatedAt),
+                "oldest" => filtered.OrderBy(u => u.ReleaseDate ?? u.CreatedAt).ThenBy(u => u.Id),
+                _ => filtered.OrderByDescending(u => u.ReleaseDate ?? u.CreatedAt).ThenByDescending(u => u.Id)
+            };
 
             ViewBag.TotalCount = allList.Count;
             ViewBag.PublishedCount = allList.Count(u => u.ReleaseStatus.Equals("Published", StringComparison.OrdinalIgnoreCase));
             ViewBag.DraftCount = allList.Count(u => u.ReleaseStatus.Equals("Draft", StringComparison.OrdinalIgnoreCase));
+            ViewBag.InactiveCount = allList.Count(u => !u.IsActive);
             ViewBag.BugFixCount = allList.Count(u => u.UpdateType.Equals("Bug Fix", StringComparison.OrdinalIgnoreCase));
             ViewBag.ImprovementCount = allList.Count(u => u.UpdateType.Equals("Improvement", StringComparison.OrdinalIgnoreCase));
             ViewBag.NewFeatureCount = allList.Count(u => u.UpdateType.Equals("New Feature", StringComparison.OrdinalIgnoreCase));
-            ViewBag.ActiveAlertCount = allList.Count(u => u.IsActive && u.ShowPopupAlert);
+            ViewBag.AlertCount = allList.Count(u => u.UpdateType.Equals("System Alert", StringComparison.OrdinalIgnoreCase));
+            ViewBag.ActiveAlertCount = allList.Count(u => u.IsActive && u.ReleaseStatus.Equals("Published", StringComparison.OrdinalIgnoreCase) && u.ShowPopupAlert);
 
             string selectedFilter = "all";
             if (!string.IsNullOrWhiteSpace(status) && !string.Equals(status, "all", StringComparison.OrdinalIgnoreCase))
@@ -120,14 +140,33 @@ namespace UPMS.Web.Controllers
             }
 
             ViewBag.SelectedFilter = selectedFilter;
+            ViewBag.SelectedSort = sortMode;
             ViewBag.SelectedType = type ?? "all";
             ViewBag.SelectedStatus = status ?? "all";
             ViewBag.SearchQuery = search ?? "";
+            ViewBag.SuggestedVersion = SuggestNextVersion(allList);
             ViewBag.DefaultReceiverEmail = await GetSettingAsync("receiver_email", "");
             ViewBag.EmailEnabled = (await GetSettingAsync("email_enabled", "0")) == "1";
 
-            var updates = await query.OrderByDescending(u => u.ReleaseDate ?? u.CreatedAt).ToListAsync();
-            return View(updates);
+            return View(filtered.ToList());
+        }
+
+        private static Version ParseSemVer(string? ver)
+        {
+            if (string.IsNullOrWhiteSpace(ver)) return new Version(0, 0, 0);
+            var clean = System.Text.RegularExpressions.Regex.Match(ver.Trim(), @"(\d+)\.(\d+)(?:\.(\d+))?");
+            if (!clean.Success) return new Version(0, 0, 0);
+            int major = int.TryParse(clean.Groups[1].Value, out var mj) ? mj : 0;
+            int minor = int.TryParse(clean.Groups[2].Value, out var mn) ? mn : 0;
+            int patch = clean.Groups[3].Success && int.TryParse(clean.Groups[3].Value, out var pt) ? pt : 0;
+            return new Version(major, minor, patch);
+        }
+
+        private static string SuggestNextVersion(IEnumerable<SystemUpdate> updates)
+        {
+            var max = updates.Select(u => ParseSemVer(u.Version)).OrderByDescending(v => v).FirstOrDefault();
+            if (max == null || (max.Major == 0 && max.Minor == 0 && max.Build == 0)) return "v1.0.0";
+            return $"v{max.Major}.{max.Minor}.{max.Build + 1}";
         }
 
         // POST: /DeveloperUpdates/Create
@@ -146,7 +185,7 @@ namespace UPMS.Web.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
-            var now = DateTime.Now;
+            var now = TimeHelper.Now;
             model.Version = string.IsNullOrWhiteSpace(model.Version) ? "v1.0.0" : model.Version.Trim();
             model.Title = model.Title.Trim();
             model.UpdateType = string.IsNullOrWhiteSpace(model.UpdateType) ? "Improvement" : model.UpdateType.Trim();
@@ -154,6 +193,7 @@ namespace UPMS.Web.Controllers
             model.ActionRequired = string.IsNullOrWhiteSpace(model.ActionRequired) ? null : model.ActionRequired.Trim();
             model.TargetAudience = string.IsNullOrWhiteSpace(model.TargetAudience) ? "All Users" : model.TargetAudience.Trim();
             model.ReleaseStatus = string.IsNullOrWhiteSpace(model.ReleaseStatus) ? "Published" : model.ReleaseStatus.Trim();
+            model.PopupDurationDays = model.PopupDurationDays > 0 ? Math.Clamp(model.PopupDurationDays, 1, 365) : 7;
             
             if (model.ReleaseStatus.Equals("Published", StringComparison.OrdinalIgnoreCase))
             {
@@ -186,7 +226,7 @@ namespace UPMS.Web.Controllers
                 if (success)
                 {
                     model.EmailSentCount = count;
-                    model.EmailSentAt = DateTime.Now;
+                    model.EmailSentAt = TimeHelper.Now;
                     await _db.SaveChangesAsync();
                     TempData["Success"] = $"Update '{model.Title}' ({model.Version}) successfully published & email broadcast sent to {count} recipient(s).";
                 }
@@ -226,10 +266,11 @@ namespace UPMS.Web.Controllers
             item.ActionRequired = string.IsNullOrWhiteSpace(actionRequired) ? null : actionRequired.Trim();
             item.TargetAudience = string.IsNullOrWhiteSpace(targetAudience) ? "All Users" : targetAudience.Trim();
 
+            var now = TimeHelper.Now;
             var newStatus = string.IsNullOrWhiteSpace(releaseStatus) ? item.ReleaseStatus : releaseStatus.Trim();
             if (newStatus.Equals("Published", StringComparison.OrdinalIgnoreCase) && item.ReleaseStatus.Equals("Draft", StringComparison.OrdinalIgnoreCase))
             {
-                item.ReleaseDate = releaseDate ?? DateTime.Now;
+                item.ReleaseDate = releaseDate ?? now;
             }
             else if (newStatus.Equals("Draft", StringComparison.OrdinalIgnoreCase))
             {
@@ -237,14 +278,14 @@ namespace UPMS.Web.Controllers
             }
             else
             {
-                item.ReleaseDate = releaseDate ?? item.ReleaseDate ?? DateTime.Now;
+                item.ReleaseDate = releaseDate ?? item.ReleaseDate ?? now;
             }
             item.ReleaseStatus = newStatus;
 
             item.ShowPopupAlert = showPopupAlert;
-            item.PopupDurationDays = popupDurationDays > 0 ? popupDurationDays : 7;
+            item.PopupDurationDays = popupDurationDays > 0 ? Math.Clamp(popupDurationDays, 1, 365) : 7;
             item.IsActive = isActive;
-            item.UpdatedAt = DateTime.Now;
+            item.UpdatedAt = now;
 
             await _db.SaveChangesAsync();
             TempData["Success"] = $"Update '{item.Title}' updated successfully.";
@@ -265,9 +306,11 @@ namespace UPMS.Web.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
+            var now = TimeHelper.Now;
             item.ReleaseStatus = "Published";
-            item.ReleaseDate = DateTime.Now;
-            item.UpdatedAt = DateTime.Now;
+            item.IsActive = true;
+            item.ReleaseDate = now;
+            item.UpdatedAt = now;
             await _db.SaveChangesAsync();
 
             TempData["Success"] = $"Draft '{item.Title}' ({item.Version}) published to system and active in notification bell.";
@@ -305,10 +348,10 @@ namespace UPMS.Web.Controllers
             if (item == null) return Json(new { success = false, message = "Update record not found." });
 
             item.IsActive = !item.IsActive;
-            item.UpdatedAt = DateTime.Now;
+            item.UpdatedAt = TimeHelper.Now;
             await _db.SaveChangesAsync();
 
-            return Json(new { success = true, isActive = item.IsActive, message = $"Update status changed to {(item.IsActive ? "Active" : "Inactive")}." });
+            return Json(new { success = true, isActive = item.IsActive, message = $"Update '{item.Version}' is now {(item.IsActive ? "Visible (Active)" : "Hidden (Inactive)")}." });
         }
 
         // POST: /DeveloperUpdates/ResendEmail
@@ -339,15 +382,15 @@ namespace UPMS.Web.Controllers
             if (success)
             {
                 item.EmailSentCount += count;
-                item.EmailSentAt = DateTime.Now;
+                item.EmailSentAt = TimeHelper.Now;
                 item.SendEmail = true;
                 item.RecipientEmails = recipients;
                 await _db.SaveChangesAsync();
-                TempData["Success"] = $"Email broadcast for '{item.Title}' resent to {count} recipient(s).";
+                TempData["Success"] = $"Email broadcast for '{item.Title}' sent to {count} recipient(s).";
             }
             else
             {
-                TempData["Error"] = $"Failed to resend email broadcast: {error}";
+                TempData["Error"] = $"Failed to send email broadcast: {error}";
             }
 
             return RedirectToAction(nameof(Index));
@@ -371,9 +414,9 @@ namespace UPMS.Web.Controllers
                 Version = string.IsNullOrWhiteSpace(version) ? "v2.5.0" : version.Trim(),
                 UpdateType = string.IsNullOrWhiteSpace(updateType) ? "Improvement" : updateType.Trim(),
                 Description = string.IsNullOrWhiteSpace(description) ? "Sample changelog description and release notes." : description.Trim(),
-                ActionRequired = actionRequired,
+                ActionRequired = string.IsNullOrWhiteSpace(actionRequired) ? null : actionRequired.Trim(),
                 CreatedBy = User.Identity?.Name ?? "Developer",
-                CreatedAt = DateTime.Now
+                CreatedAt = TimeHelper.Now
             };
 
             var (success, count, error) = await SendBroadcastEmailAsync(mockUpdate, testEmail.Trim(), isTest: true);
@@ -390,14 +433,28 @@ namespace UPMS.Web.Controllers
         {
             try
             {
-                var updates = await _db.SystemUpdates
+                var curUsername = User.Identity?.Name;
+                var curUser = await RbacHelper.GetUserAsync(_db, curUsername);
+                bool isAdmin = RbacHelper.IsAdmin(curUser, curUsername);
+                string role = (curUser?.Role ?? "").Trim().ToLowerInvariant();
+                bool isTechnician = role.Contains("technician") || role.Contains("teknisi");
+
+                var rawUpdates = await _db.SystemUpdates
                     .AsNoTracking()
                     .Where(u => u.IsActive && u.ReleaseStatus == "Published")
                     .OrderByDescending(u => u.ReleaseDate ?? u.CreatedAt)
-                    .Take(15)
+                    .Take(30)
                     .ToListAsync();
 
-                var now = DateTime.Now;
+                var updates = rawUpdates.Where(u =>
+                {
+                    var aud = (u.TargetAudience ?? "All Users").Trim();
+                    if (aud.Equals("Admin Only", StringComparison.OrdinalIgnoreCase)) return isAdmin;
+                    if (aud.Equals("Technician Only", StringComparison.OrdinalIgnoreCase)) return isAdmin || isTechnician;
+                    return true;
+                }).Take(15);
+
+                var now = TimeHelper.Now;
                 var list = updates.Select(u =>
                 {
                     var relDate = u.ReleaseDate ?? u.CreatedAt;
@@ -418,7 +475,7 @@ namespace UPMS.Web.Controllers
                         createdBy = u.CreatedBy,
                         releaseDate = relDate.ToString("dd MMM yyyy HH:mm"),
                         createdAt = relDate.ToString("dd MMM yyyy HH:mm"),
-                        timeAgo = GetRelativeTime(relDate),
+                        timeAgo = GetRelativeTime(relDate, now),
                         showAlert = u.ShowPopupAlert,
                         popupDurationDays = durationDays,
                         isPopupActive = isPopupActive,
@@ -477,7 +534,10 @@ namespace UPMS.Web.Controllers
                 {
                     subject += $" ({update.Version})";
                 }
-                string htmlBody = BuildMonochromeEmailBody(update, isTest);
+                string portalUrl = Request != null && Request.Host.HasValue
+                    ? $"{Request.Scheme}://{Request.Host}"
+                    : "https://smsyasulor.com";
+                string htmlBody = BuildMonochromeEmailBody(update, isTest, portalUrl);
 
                 using var client = new SmtpClient(server.Trim(), port)
                 {
@@ -514,7 +574,7 @@ namespace UPMS.Web.Controllers
         }
 
         // Clean professional corporate memo email template (Minimalist, elegant, non-AI corporate memo)
-        private static string BuildMonochromeEmailBody(SystemUpdate update, bool isTest = false)
+        private static string BuildMonochromeEmailBody(SystemUpdate update, bool isTest = false, string portalUrl = "https://smsyasulor.com")
         {
             string cleanTitle = (update.Title ?? "").Trim();
             cleanTitle = System.Text.RegularExpressions.Regex.Replace(cleanTitle, @"\[SMS NOTIFICATION\]\s*:?\s*", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase).Trim();
@@ -583,7 +643,7 @@ namespace UPMS.Web.Controllers
 
                 <!-- Action Button -->
                 <div style=""margin-top: 26px; padding-top: 18px; border-top: 1px solid #f1f5f9;"">
-                    <a href=""http://localhost:5005"" target=""_blank"" style=""display: inline-block; background-color: #0f52ba; color: #ffffff; text-decoration: none; font-size: 13px; font-weight: 600; padding: 9px 20px; border-radius: 4px;"">
+                    <a href=""{System.Net.WebUtility.HtmlEncode(portalUrl)}"" target=""_blank"" style=""display: inline-block; background-color: #0f52ba; color: #ffffff; text-decoration: none; font-size: 13px; font-weight: 600; padding: 9px 20px; border-radius: 4px;"">
                         Akses Portal UPMS &rarr;
                     </a>
                 </div>
@@ -696,9 +756,9 @@ namespace UPMS.Web.Controllers
             return encoded;
         }
 
-        private static string GetRelativeTime(DateTime date)
+        private static string GetRelativeTime(DateTime date, DateTime now)
         {
-            var span = DateTime.Now - date;
+            var span = now - date;
             if (span.TotalMinutes < 1) return "Just now";
             if (span.TotalMinutes < 60) return $"{(int)span.TotalMinutes}m ago";
             if (span.TotalHours < 24) return $"{(int)span.TotalHours}h ago";

@@ -1811,10 +1811,12 @@ body:not(.modal-open) {
             }
         }
 
-        window.previewLoginPopupModal = function(updateId) {
+        window.previewLoginPopupModal = function(updateOrId) {
             var target = null;
-            if (updateId && Array.isArray(_globalCachedUpdates)) {
-                target = _globalCachedUpdates.find(function(x) { return x.id == updateId; });
+            if (updateOrId && typeof updateOrId === 'object') {
+                target = updateOrId;
+            } else if (updateOrId && Array.isArray(_globalCachedUpdates)) {
+                target = _globalCachedUpdates.find(function(x) { return x.id == updateOrId; });
             }
             if (!target && Array.isArray(_globalCachedUpdates) && _globalCachedUpdates.length > 0) {
                 target = _globalCachedUpdates.find(function(x) { return x.isPopupActive; }) || _globalCachedUpdates[0];
@@ -1822,10 +1824,12 @@ body:not(.modal-open) {
             if (target) {
                 _activeLoginPopupUpdate = target;
                 var titleEl = document.getElementById('loginPopupTitle');
+                var dateEl = document.getElementById('loginPopupDate');
                 var descEl = document.getElementById('loginPopupDescription');
                 var daysEl = document.getElementById('loginPopupReminderDays');
 
-                if (titleEl) titleEl.textContent = target.title;
+                if (titleEl) titleEl.textContent = target.title || 'System Update';
+                if (dateEl) dateEl.textContent = target.releaseDate || target.createdAt || '-';
                 if (descEl) {
                     var lines = (target.description || '').split('\n');
                     var descHtml = '';
@@ -1837,12 +1841,13 @@ body:not(.modal-open) {
                             descHtml += '<p style="margin-bottom: 8px;">' + escapeHtmlNotif(trimmed) + '</p>';
                         }
                     });
-                    descEl.innerHTML = descHtml || escapeHtmlNotif(target.description);
+                    descEl.innerHTML = descHtml || escapeHtmlNotif(target.description || '');
                 }
 
                 if (daysEl) {
                     var dLeft = target.daysRemaining || target.popupDurationDays || 7;
-                    daysEl.innerHTML = '<i class="bi bi-clock-history me-1"></i>Reminder: ' + dLeft + ' day' + (dLeft > 1 ? 's' : '') + ' left';
+                    var prefix = target.status === 'Draft' ? 'Draft Preview &bull; ' : '';
+                    daysEl.innerHTML = prefix + '<i class="bi bi-clock-history me-1"></i>Reminder: ' + dLeft + ' day' + (dLeft > 1 ? 's' : '') + ' left';
                 }
 
                 var modalEl = document.getElementById('loginNotificationModal');
@@ -1851,7 +1856,7 @@ body:not(.modal-open) {
                     modal.show();
                 }
             } else {
-                alert('Belum ada data update yang tersimpan untuk ditampilkan.');
+                alert('Belum ada rilis Published & Active untuk ditampilkan.');
             }
         };
 

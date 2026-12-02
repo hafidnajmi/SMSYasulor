@@ -1,228 +1,73 @@
 @model IEnumerable<UPMS.Web.Models.Entities.SystemUpdate>
-@using System.Text.Encodings.Web
+@using UPMS.Web.Helpers
 @{
     ViewData["Title"] = "System Updates & Release Notes";
-    string currentType = ViewBag.SelectedType as string ?? "all";
-    string currentStatus = ViewBag.SelectedStatus as string ?? "all";
     string selectedFilter = ViewBag.SelectedFilter as string ?? "all";
+    string selectedSort = ViewBag.SelectedSort as string ?? "latest";
     string searchQuery = ViewBag.SearchQuery as string ?? "";
     string defaultReceiver = ViewBag.DefaultReceiverEmail as string ?? "";
-    bool emailEnabled = ViewBag.EmailEnabled != null && (bool)ViewBag.EmailEnabled;
+    string suggestedVersion = ViewBag.SuggestedVersion as string ?? "v1.0.0";
+    bool emailEnabled = ViewBag.EmailEnabled is bool eb && eb;
+    int inactiveCount = ViewBag.InactiveCount is int ic ? ic : 0;
+    var nowWib = TimeHelper.Now;
 }
 
 <style>
-    /* Uniform Font strictly scoped to Developer Updates portal & its modals so layout/sidebar font is never overridden */
     .dev-portal, .dev-portal *,
-    #createUpdateModal, #createUpdateModal *,
-    #viewDetailModal, #viewDetailModal *,
-    #editUpdateModal, #editUpdateModal *,
-    #resendEmailModal, #resendEmailModal * {
-        font-family: 'Avenir Next', 'Avenir', 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Inter', Roboto, 'Helvetica Neue', Arial, sans-serif !important;
-        letter-spacing: -0.01em;
+    .dev-modal, .dev-modal * {
+        font-family: 'Segoe UI', Arial, Helvetica, sans-serif !important;
+        border-radius: 0px !important;
     }
+    .dev-portal { color: #032954; }
+    .dev-header { border-bottom: 1px solid #e2e8f0; padding-bottom: 12px; margin-bottom: 14px; }
+    .dev-title { font-size: 18px; font-weight: 600; color: #032954; margin: 0; }
+    .dev-subtitle { font-size: 12.5px; color: #64748b; margin: 2px 0 0; }
 
-    .dev-portal {
-        color: #032954;
-    }
-
-    .dev-header {
-        border-bottom: 1px solid #e2e8f0;
-        padding-bottom: 14px;
-        margin-bottom: 16px;
-    }
-
-    .dev-title {
-        font-size: 19px;
-        font-weight: 600;
-        color: #032954;
-        margin: 0;
-    }
-
-    .dev-subtitle {
-        font-size: 13px;
-        color: #64748b;
-        margin-top: 2px;
-        margin-bottom: 0;
-    }
-
-    /* Clean Connected Stats Bar with Radius 0 (Connected / Terhubung) */
     .dev-summary-bar {
-        display: inline-flex;
-        flex-wrap: wrap;
-        align-items: stretch;
-        background: #ffffff;
-        border: 1px solid #e2e8f0;
-        border-radius: 0px !important;
-        margin-bottom: 16px;
+        display: inline-flex; flex-wrap: wrap; background: #fff;
+        border: 1px solid #e2e8f0; margin-bottom: 14px;
     }
-
-    .dev-stat-box {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: 6px 14px;
-        background: #ffffff;
-        border: none;
-        border-right: 1px solid #e2e8f0;
-        border-radius: 0px !important;
-        font-size: 12.5px;
-        color: #64748b;
-        line-height: 1.3;
+    .dev-stat-link {
+        display: inline-flex; align-items: center; gap: 6px; padding: 6px 13px;
+        border-right: 1px solid #e2e8f0; font-size: 12.5px; color: #64748b;
+        text-decoration: none; transition: background 0.12s, color 0.12s;
     }
+    .dev-stat-link:last-child { border-right: none; }
+    .dev-stat-link:hover { background: #f8fafc; color: #032954; }
+    .dev-stat-link.active { background: #eff6ff; color: #032954; font-weight: 600; box-shadow: inset 0 -2px 0 #032954; }
+    .dev-stat-link strong { color: #032954; font-weight: 600; }
 
-    .dev-stat-box:last-child {
-        border-right: none;
-    }
-
-    .dev-stat-box strong {
-        color: #032954;
-        font-weight: 600;
-    }
-
-    /* Clean Single Filter Card with Radius 0 */
-    .dev-filter-card {
-        background: #ffffff;
-        border: 1px solid #e2e8f0;
-        border-radius: 0px !important;
-        padding: 12px 16px;
-        margin-bottom: 16px;
-    }
-
-    /* Clean Bordered Table with Smooth Scrolling & Sticky Header */
+    .dev-filter-card { background: #fff; border: 1px solid #e2e8f0; padding: 10px 14px; margin-bottom: 14px; }
     .dev-table-container {
-        border: 1px solid #e2e8f0;
-        border-radius: 0px !important;
-        background: #ffffff;
-        max-height: calc(100vh - 290px);
-        min-height: 260px;
-        overflow-y: auto !important;
-        overflow-x: auto !important;
-        -webkit-overflow-scrolling: touch;
-        position: relative;
-        scrollbar-width: thin;
-        scrollbar-color: #cbd5e1 #f8fafc;
+        border: 1px solid #e2e8f0; background: #fff;
+        max-height: calc(100vh - 285px); min-height: 240px;
+        overflow: auto; scrollbar-width: thin; scrollbar-color: #cbd5e1 #f8fafc;
     }
-
-    .dev-table-container::-webkit-scrollbar {
-        width: 6px;
-        height: 6px;
-    }
-    .dev-table-container::-webkit-scrollbar-track {
-        background: #f8fafc;
-    }
-    .dev-table-container::-webkit-scrollbar-thumb {
-        background-color: #cbd5e1;
-        border-radius: 0px;
-    }
-    .dev-table-container::-webkit-scrollbar-thumb:hover {
-        background-color: #94a3b8;
-    }
-
-    .dev-table {
-        width: 100%;
-        border-collapse: separate;
-        border-spacing: 0;
-        margin-bottom: 0;
-    }
-
+    .dev-table { width: 100%; border-collapse: separate; border-spacing: 0; margin: 0; }
     .dev-table th {
-        font-size: 11.5px;
-        font-weight: 600;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-        color: #64748b;
-        padding: 10px 14px;
-        border-bottom: 1px solid #e2e8f0;
-        background: #f8fafc;
-        text-align: left;
-        position: sticky;
-        top: 0;
-        z-index: 5;
-        box-shadow: 0 1px 0 #e2e8f0;
+        font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em;
+        color: #64748b; padding: 10px 12px; border-bottom: 1px solid #e2e8f0;
+        background: #f8fafc; position: sticky; top: 0; z-index: 5; white-space: nowrap;
     }
-
     .dev-table td {
-        padding: 12px 14px;
-        vertical-align: top;
-        border-bottom: 1px solid #f1f5f9;
-        font-size: 13px;
-        color: #1e293b;
+        padding: 11px 12px; vertical-align: top; border-bottom: 1px solid #f1f5f9;
+        font-size: 12.5px; color: #1e293b;
     }
+    .dev-table tr:last-child td { border-bottom: none; }
+    .dev-table tr:hover td { background: #fafbfc; }
+    .dev-table tr.is-inactive td { opacity: 0.65; background: #fcfcfd; }
 
-    .dev-table tr:last-child td {
-        border-bottom: none;
+    .dev-btn-icon {
+        background: #fff; border: 1px solid #e2e8f0; color: #475569;
+        padding: 4px 7px; font-size: 13px; cursor: pointer;
+        display: inline-flex; align-items: center; justify-content: center;
+        text-decoration: none; line-height: 1; transition: all 0.12s;
     }
-
-    .dev-table tr:hover td {
-        background-color: #fafbfc;
-    }
-
-    .dev-action-btn {
-        background: #ffffff;
-        border: 1px solid #e2e8f0;
-        border-radius: 0px !important;
-        color: #64748b;
-        padding: 4px 7px;
-        cursor: pointer;
-        font-size: 13px;
-        transition: all 0.15s ease;
-        text-decoration: none;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        line-height: 1;
-    }
-
-    .dev-action-btn:hover {
-        border-color: #032954;
-        color: #032954;
-        background: #f0f4f9;
-    }
-
-    .dev-publish-btn {
-        background: #032954;
-        border: 1px solid #032954;
-        border-radius: 0px !important;
-        color: #ffffff;
-        padding: 4px 7px;
-        cursor: pointer;
-        font-size: 13px;
-        transition: all 0.15s ease;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        line-height: 1;
-    }
-
-    .dev-publish-btn:hover {
-        background: #021f3f;
-        border-color: #021f3f;
-        color: #ffffff;
-    }
-
-    /* Enforce 0px radius across the portal and modals to match enterprise design */
-    .dev-portal .form-control,
-    .dev-portal .form-select,
-    .dev-portal .input-group-text,
-    .dev-portal .btn,
-    .dev-filter-card,
-    .dev-summary-bar,
-    .dev-stat-box,
-    #createUpdateModal .modal-content,
-    #createUpdateModal .form-control,
-    #createUpdateModal .form-select,
-    #createUpdateModal .btn,
-    #viewDetailModal .modal-content,
-    #viewDetailModal .btn,
-    #editUpdateModal .modal-content,
-    #editUpdateModal .form-control,
-    #editUpdateModal .form-select,
-    #editUpdateModal .btn,
-    #resendEmailModal .modal-content,
-    #resendEmailModal .form-control,
-    #resendEmailModal .btn {
-        border-radius: 0px !important;
-    }
+    .dev-btn-icon:hover { border-color: #032954; color: #032954; background: #f0f4f9; }
+    .dev-btn-icon.primary { background: #032954; border-color: #032954; color: #fff; }
+    .dev-btn-icon.primary:hover { background: #021f3f; }
+    .dev-btn-icon.danger:hover { border-color: #dc3545; color: #dc3545; background: #fef2f2; }
+    .dev-btn-icon.active-on { color: #0f766e; border-color: #99f6e4; background: #f0fdfa; }
 </style>
 
 <div class="dev-portal">
@@ -230,16 +75,16 @@
     <div class="dev-header d-flex align-items-center justify-content-between flex-wrap gap-2">
         <div>
             <h4 class="dev-title">System Updates &amp; Release Notes</h4>
-            <p class="dev-subtitle">Documentation of release history, draft updates, bug fixes, and system notifications.</p>
+            <p class="dev-subtitle">Manage release history, draft updates, login pop-up alerts, and SMTP broadcasts.</p>
         </div>
         <div class="d-flex align-items-center gap-2 flex-wrap">
-            <button type="button" class="btn btn-sm btn-outline-secondary px-3 py-1 fw-medium" style="border-radius: 0px !important; font-size: 13px; border-color: #cbd5e1; color: #032954; background: #f8fafc;" onclick="if(window.previewLoginPopupModal) window.previewLoginPopupModal();" title="Preview how the Login Pop-up Modal looks for users">
+            <button type="button" class="btn btn-sm btn-outline-secondary px-3 py-1 fw-medium" style="font-size: 12.5px; border-color: #cbd5e1; color: #032954; background: #f8fafc;" onclick="if(window.previewLoginPopupModal) window.previewLoginPopupModal();">
                 <i class="bi bi-window-stack me-1 text-primary"></i> Preview Pop-up
             </button>
-            <a asp-controller="EmailSettings" asp-action="Index" class="dev-action-btn" style="font-size: 13px; border-radius: 0px !important;" title="Configure SMTP Email Delivery">
+            <a asp-controller="EmailSettings" asp-action="Index" class="dev-btn-icon px-3 py-1" style="font-size: 12.5px;" title="Configure SMTP Email Delivery">
                 <i class="bi bi-gear me-1"></i> SMTP Settings
             </a>
-            <button type="button" class="btn btn-sm text-white px-3 py-1 fw-medium" style="border-radius: 0px !important; font-size: 13px; background: #032954; border: 1px solid #032954;" data-bs-toggle="modal" data-bs-target="#createUpdateModal">
+            <button type="button" class="btn btn-sm text-white px-3 py-1 fw-medium" style="font-size: 12.5px; background: #032954; border: 1px solid #032954;" data-bs-toggle="modal" data-bs-target="#createUpdateModal">
                 <i class="bi bi-plus-lg me-1"></i> Create Update
             </button>
         </div>
@@ -248,75 +93,82 @@
     <!-- Alerts -->
     @if (TempData["Success"] != null)
     {
-        <div class="alert alert-light border d-flex align-items-center justify-content-between py-2 px-3 mb-3" role="alert" style="border-radius: 0px !important; font-size: 13px; color: #032954; background: #fafafa;">
-            <div class="d-flex align-items-center">
-                <i class="bi bi-check2-circle me-2 text-dark fs-6"></i>
-                <div>@TempData["Success"]</div>
-            </div>
+        <div class="alert alert-light border d-flex align-items-center justify-content-between py-2 px-3 mb-3" role="alert" style="font-size: 12.5px; color: #032954; background: #f0fdf4; border-color: #bbf7d0 !important;">
+            <div class="d-flex align-items-center"><i class="bi bi-check2-circle me-2 text-success fs-6"></i><div>@TempData["Success"]</div></div>
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
         </div>
     }
     @if (TempData["Warning"] != null)
     {
-        <div class="alert alert-light border d-flex align-items-center justify-content-between py-2 px-3 mb-3" role="alert" style="border-radius: 0px !important; font-size: 13px; color: #b45309; background: #fffbeb;">
-            <div class="d-flex align-items-center">
-                <i class="bi bi-exclamation-triangle me-2 text-warning fs-6"></i>
-                <div>@TempData["Warning"]</div>
-            </div>
+        <div class="alert alert-light border d-flex align-items-center justify-content-between py-2 px-3 mb-3" role="alert" style="font-size: 12.5px; color: #92400e; background: #fffbeb; border-color: #fde68a !important;">
+            <div class="d-flex align-items-center"><i class="bi bi-exclamation-triangle me-2 text-warning fs-6"></i><div>@TempData["Warning"]</div></div>
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
         </div>
     }
     @if (TempData["Error"] != null)
     {
-        <div class="alert alert-light border d-flex align-items-center justify-content-between py-2 px-3 mb-3" role="alert" style="border-radius: 0px !important; font-size: 13px; color: #032954; background: #fafafa;">
-            <div class="d-flex align-items-center">
-                <i class="bi bi-exclamation-circle me-2 text-dark fs-6"></i>
-                <div>@TempData["Error"]</div>
-            </div>
+        <div class="alert alert-light border d-flex align-items-center justify-content-between py-2 px-3 mb-3" role="alert" style="font-size: 12.5px; color: #991b1b; background: #fef2f2; border-color: #fecaca !important;">
+            <div class="d-flex align-items-center"><i class="bi bi-exclamation-circle me-2 text-danger fs-6"></i><div>@TempData["Error"]</div></div>
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
         </div>
     }
 
-    <!-- Summary Stats Bar - Connected & Radius 0 -->
+    <!-- Clickable Summary Stats Bar -->
     <div>
         <div class="dev-summary-bar">
-            <div class="dev-stat-box">Total Logs: <strong>@ViewBag.TotalCount</strong></div>
-            <div class="dev-stat-box">Published: <strong>@ViewBag.PublishedCount</strong></div>
-            <div class="dev-stat-box">Drafts: <strong>@ViewBag.DraftCount</strong></div>
-            <div class="dev-stat-box">Bug Fixes: <strong>@ViewBag.BugFixCount</strong></div>
-            <div class="dev-stat-box">Improvements: <strong>@ViewBag.ImprovementCount</strong></div>
-            <div class="dev-stat-box">New Features: <strong>@ViewBag.NewFeatureCount</strong></div>
+            <a asp-action="Index" asp-route-filter="all" asp-route-sort="@selectedSort" asp-route-search="@searchQuery" class="dev-stat-link @(selectedFilter == "all" ? "active" : "")">Total Logs: <strong>@ViewBag.TotalCount</strong></a>
+            <a asp-action="Index" asp-route-filter="status:Published" asp-route-sort="@selectedSort" asp-route-search="@searchQuery" class="dev-stat-link @(selectedFilter == "status:Published" ? "active" : "")">Published: <strong>@ViewBag.PublishedCount</strong></a>
+            <a asp-action="Index" asp-route-filter="status:Draft" asp-route-sort="@selectedSort" asp-route-search="@searchQuery" class="dev-stat-link @(selectedFilter == "status:Draft" ? "active" : "")">Drafts: <strong>@ViewBag.DraftCount</strong></a>
+            @if (inactiveCount > 0)
+            {
+                <a asp-action="Index" asp-route-filter="status:Inactive" asp-route-sort="@selectedSort" asp-route-search="@searchQuery" class="dev-stat-link @(selectedFilter == "status:Inactive" ? "active" : "")">Hidden: <strong>@inactiveCount</strong></a>
+            }
+            <a asp-action="Index" asp-route-filter="type:Bug Fix" asp-route-sort="@selectedSort" asp-route-search="@searchQuery" class="dev-stat-link @(selectedFilter == "type:Bug Fix" ? "active" : "")">Bug Fixes: <strong>@ViewBag.BugFixCount</strong></a>
+            <a asp-action="Index" asp-route-filter="type:Improvement" asp-route-sort="@selectedSort" asp-route-search="@searchQuery" class="dev-stat-link @(selectedFilter == "type:Improvement" ? "active" : "")">Improvements: <strong>@ViewBag.ImprovementCount</strong></a>
+            <a asp-action="Index" asp-route-filter="type:New Feature" asp-route-sort="@selectedSort" asp-route-search="@searchQuery" class="dev-stat-link @(selectedFilter == "type:New Feature" ? "active" : "")">New Features: <strong>@ViewBag.NewFeatureCount</strong></a>
         </div>
     </div>
 
-    <!-- Single Filter Card with Dropdown (Radius 0) -->
+    <!-- Filter, Sort & Search Toolbar -->
     <div class="dev-filter-card">
         <form method="get" asp-action="Index" class="row g-2 align-items-center">
-            <div class="col-12 col-md-5 col-lg-4">
+            <div class="col-12 col-md-4 col-lg-3">
                 <div class="input-group input-group-sm">
-                    <span class="input-group-text bg-light text-dark fw-medium" style="border-radius: 0px !important; font-size: 12.5px; border-color: #cbd5e1;">
-                        <i class="bi bi-funnel me-1"></i> Filter:
-                    </span>
-                    <select name="filter" class="form-select form-select-sm" onchange="this.form.submit()" style="border-radius: 0px !important; font-size: 12.5px; border-color: #cbd5e1; color: #032954; font-weight: 500;">
+                    <span class="input-group-text bg-light text-dark fw-medium" style="font-size: 12px; border-color: #cbd5e1;"><i class="bi bi-funnel me-1"></i> Filter</span>
+                    <select name="filter" class="form-select form-select-sm" onchange="this.form.submit()" style="font-size: 12px; border-color: #cbd5e1; color: #032954;">
                         <option value="all" selected="@(selectedFilter == "all" ? "selected" : null)">All Updates (@ViewBag.TotalCount)</option>
                         <option value="status:Published" selected="@(selectedFilter == "status:Published" ? "selected" : null)">Published (@ViewBag.PublishedCount)</option>
                         <option value="status:Draft" selected="@(selectedFilter == "status:Draft" ? "selected" : null)">Drafts (@ViewBag.DraftCount)</option>
+                        <option value="status:Inactive" selected="@(selectedFilter == "status:Inactive" ? "selected" : null)">Hidden / Inactive (@inactiveCount)</option>
                         <option value="type:Bug Fix" selected="@(selectedFilter == "type:Bug Fix" ? "selected" : null)">Bug Fix (@ViewBag.BugFixCount)</option>
                         <option value="type:Improvement" selected="@(selectedFilter == "type:Improvement" ? "selected" : null)">Improvement (@ViewBag.ImprovementCount)</option>
                         <option value="type:New Feature" selected="@(selectedFilter == "type:New Feature" ? "selected" : null)">New Feature (@ViewBag.NewFeatureCount)</option>
+                        <option value="type:System Alert" selected="@(selectedFilter == "type:System Alert" ? "selected" : null)">System Alert (@ViewBag.AlertCount)</option>
                     </select>
                 </div>
             </div>
 
-            <div class="col-12 col-md-7 col-lg-5">
+            <div class="col-12 col-md-3 col-lg-3">
                 <div class="input-group input-group-sm">
-                    <input type="text" name="search" value="@searchQuery" class="form-control" placeholder="Search title, version, changelog..." style="border-radius: 0px !important; font-size: 12.5px; border-color: #cbd5e1;" />
-                    <button class="btn text-white" type="submit" style="border-radius: 0px !important; font-size: 12.5px; padding: 5px 16px; background: #032954; border: 1px solid #032954;">
+                    <span class="input-group-text bg-light text-dark fw-medium" style="font-size: 12px; border-color: #cbd5e1;"><i class="bi bi-sort-down me-1"></i> Sort</span>
+                    <select name="sort" class="form-select form-select-sm" onchange="this.form.submit()" style="font-size: 12px; border-color: #cbd5e1; color: #032954;">
+                        <option value="latest" selected="@(selectedSort == "latest" ? "selected" : null)">Newest Release / Date</option>
+                        <option value="version" selected="@(selectedSort == "version" ? "selected" : null)">Version (Highest First)</option>
+                        <option value="drafts" selected="@(selectedSort == "drafts" ? "selected" : null)">Drafts First</option>
+                        <option value="oldest" selected="@(selectedSort == "oldest" ? "selected" : null)">Oldest First</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="col-12 col-md-5 col-lg-6">
+                <div class="input-group input-group-sm">
+                    <input type="text" name="search" value="@searchQuery" class="form-control" placeholder="Search title, version, changelog, author..." style="font-size: 12px; border-color: #cbd5e1;" />
+                    <button class="btn text-white" type="submit" style="font-size: 12px; padding: 5px 14px; background: #032954; border: 1px solid #032954;">
                         <i class="bi bi-search me-1"></i> Search
                     </button>
-                    @if (!string.IsNullOrWhiteSpace(searchQuery) || selectedFilter != "all")
+                    @if (!string.IsNullOrWhiteSpace(searchQuery) || selectedFilter != "all" || selectedSort != "latest")
                     {
-                        <a asp-action="Index" class="btn btn-outline-secondary" style="border-radius: 0px !important; font-size: 12.5px; border-color: #cbd5e1; padding: 5px 12px;" title="Reset Filter">
+                        <a asp-action="Index" class="btn btn-outline-secondary" style="font-size: 12px; border-color: #cbd5e1; padding: 5px 10px;" title="Reset Filter &amp; Sort">
                             <i class="bi bi-arrow-counterclockwise"></i>
                         </a>
                     }
@@ -325,128 +177,138 @@
         </form>
     </div>
 
-    <!-- Table of Release Records in Clean Bordered Container -->
+    <!-- Table -->
     @if (!Model.Any())
     {
-        <div class="p-5 text-center text-muted border" style="border-radius: 0px !important; background: #ffffff;">
+        <div class="p-5 text-center text-muted border bg-white">
             <i class="bi bi-inbox fs-3 text-secondary opacity-50 d-block mb-2"></i>
-            <div class="fw-medium text-dark mb-1">No update records found</div>
-            <div class="small text-muted mb-3">Click the "Create Update" button to document a new bug fix, improvement, or release draft.</div>
-            <button type="button" class="btn text-white btn-sm px-3" style="border-radius: 0px !important; background: #032954; border: 1px solid #032954;" data-bs-toggle="modal" data-bs-target="#createUpdateModal">
-                <i class="bi bi-plus-lg me-1"></i> Create First Update
+            <div class="fw-medium text-dark mb-1">No update records match your filter</div>
+            <div class="small text-muted mb-3">Try resetting the filter or click "Create Update" to add a new release note.</div>
+            <button type="button" class="btn text-white btn-sm px-3" style="background: #032954; border: 1px solid #032954;" data-bs-toggle="modal" data-bs-target="#createUpdateModal">
+                <i class="bi bi-plus-lg me-1"></i> Create Update
             </button>
         </div>
     }
     else
     {
-        <div class="dev-table-container table-responsive">
+        <div class="dev-table-container">
             <table class="dev-table">
                 <thead>
                     <tr>
-                        <th style="width: 140px;">VERSION &amp; STATUS</th>
-                        <th style="width: 130px;">CATEGORY</th>
+                        <th style="width: 145px;">VERSION &amp; STATUS</th>
+                        <th style="width: 125px;">CATEGORY</th>
                         <th>UPDATE TITLE &amp; CHANGELOG</th>
-                        <th style="width: 170px;">RELEASE DATE &amp; UPDATED</th>
-                        <th style="width: 140px;">EMAIL STATUS</th>
-                        <th style="width: 140px; text-align: center;">ACTIONS</th>
+                        <th style="width: 165px;">DATES (WIB)</th>
+                        <th style="width: 135px;">DELIVERY</th>
+                        <th style="width: 185px; text-align: center;">ACTIONS</th>
                     </tr>
                 </thead>
                 <tbody>
                     @foreach (var item in Model)
                     {
                         var isDraft = item.ReleaseStatus.Equals("Draft", StringComparison.OrdinalIgnoreCase);
+                        var duration = item.PopupDurationDays > 0 ? item.PopupDurationDays : 7;
+                        var relDate = item.ReleaseDate ?? item.CreatedAt;
+                        var expiry = relDate.AddDays(duration);
+                        var isPopupActive = item.IsActive && !isDraft && item.ShowPopupAlert && nowWib <= expiry;
+                        var daysRemaining = isPopupActive ? Math.Max(1, (int)Math.Ceiling((expiry - nowWib).TotalDays)) : 0;
 
-                        <tr>
+                        <tr class="@(item.IsActive ? "" : "is-inactive")"
+                            data-id="@item.Id"
+                            data-title="@item.Title"
+                            data-version="@item.Version"
+                            data-type="@item.UpdateType"
+                            data-status="@item.ReleaseStatus"
+                            data-audience="@item.TargetAudience"
+                            data-desc="@item.Description"
+                            data-action="@(item.ActionRequired ?? "")"
+                            data-reldate-fmt="@(!isDraft && item.ReleaseDate.HasValue ? item.ReleaseDate.Value.ToString("dd MMM yyyy HH:mm") : "- (Draft)")"
+                            data-reldate-iso="@(item.ReleaseDate.HasValue ? item.ReleaseDate.Value.ToString("yyyy-MM-ddTHH:mm") : "")"
+                            data-updated-fmt="@((item.UpdatedAt ?? item.CreatedAt).ToString("dd MMM yyyy HH:mm"))"
+                            data-author="@item.CreatedBy"
+                            data-recipients="@(item.RecipientEmails ?? defaultReceiver)"
+                            data-showpopup="@item.ShowPopupAlert.ToString().ToLower()"
+                            data-duration="@duration"
+                            data-daysleft="@daysRemaining"
+                            data-isactive="@item.IsActive.ToString().ToLower()">
                             <td>
-                                <div class="fw-semibold text-dark">
-                                    @item.Version &bull; @(isDraft ? "Draft" : "Published")
+                                <div class="fw-semibold text-dark d-flex align-items-center gap-1 flex-wrap">
+                                    <span>@item.Version</span>
+                                    <span class="badge @(isDraft ? "bg-secondary" : "bg-primary")" style="font-size: 10px; font-weight: 500; background-color: @(isDraft ? "#64748b" : "#032954") !important;">
+                                        @(isDraft ? "Draft" : "Published")
+                                    </span>
+                                    @if (!item.IsActive)
+                                    {
+                                        <span class="badge bg-light text-danger border border-danger-subtle" style="font-size: 10px;">Hidden</span>
+                                    }
                                 </div>
-                                <div class="text-muted" style="font-size: 11.5px; margin-top: 2px;">
-                                    Target: @item.TargetAudience
-                                </div>
+                                <div class="text-muted mt-1" style="font-size: 11px;">Target: @item.TargetAudience</div>
                             </td>
                             <td>
-                                <div class="text-dark fw-medium">
-                                    @item.UpdateType
-                                </div>
-                                @{
-                                    var duration = item.PopupDurationDays > 0 ? item.PopupDurationDays : 7;
-                                    var relDate = item.ReleaseDate ?? item.CreatedAt;
-                                    var expiry = relDate.AddDays(duration);
-                                    var isPopupActive = item.ShowPopupAlert && item.ReleaseStatus == "Published" && DateTime.Now <= expiry;
-                                    var daysRemaining = isPopupActive ? Math.Max(1, (int)Math.Ceiling((expiry - DateTime.Now).TotalDays)) : 0;
-                                }
+                                <div class="text-dark fw-medium">@item.UpdateType</div>
                                 @if (item.ShowPopupAlert)
                                 {
-                                    if (isPopupActive)
-                                    {
-                                        <div class="mt-1">
-                                            <span class="badge text-white" style="background:#032954; font-size:10px; font-weight:500; border-radius:0px !important;" title="Pop-up reminder is active upon login (@daysRemaining days remaining)">
-                                                <i class="bi bi-window-stack me-1"></i>Popup: @(daysRemaining)d left
-                                            </span>
-                                        </div>
-                                    }
-                                    else
-                                    {
-                                        <div class="mt-1">
-                                            <span class="badge bg-light text-muted border" style="font-size:10px; font-weight:400; border-radius:0px !important;" title="Pop-up reminder duration expired">
-                                                <i class="bi bi-clock-history me-1"></i>Popup Expired
-                                            </span>
-                                        </div>
-                                    }
+                                    <div class="mt-1">
+                                        @if (isDraft)
+                                        {
+                                            <span class="badge bg-light text-secondary border" style="font-size: 10px; font-weight: 400;"><i class="bi bi-window-stack me-1"></i>Popup: @(duration)d (Draft)</span>
+                                        }
+                                        else if (isPopupActive)
+                                        {
+                                            <span class="badge text-white" style="background: #032954; font-size: 10px; font-weight: 500;"><i class="bi bi-window-stack me-1"></i>Popup: @(daysRemaining)d left</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-light text-muted border" style="font-size: 10px; font-weight: 400;"><i class="bi bi-clock-history me-1"></i>Popup Expired</span>
+                                        }
+                                    </div>
                                 }
                             </td>
                             <td>
-                                <div class="fw-semibold text-dark" style="font-size: 13.5px;">@item.Title</div>
-                                <div class="text-muted text-truncate mt-1" style="max-width: 520px; font-size: 12.5px; line-height: 1.4;">
-                                    @item.Description
-                                </div>
+                                <div class="fw-semibold text-dark" style="font-size: 13px;">@item.Title</div>
+                                <div class="text-muted text-truncate mt-1" style="max-width: 480px; font-size: 12px;">@item.Description</div>
+                                @if (!string.IsNullOrWhiteSpace(item.ActionRequired))
+                                {
+                                    <div class="text-primary mt-1" style="font-size: 11px;"><i class="bi bi-info-circle me-1"></i>Action: @item.ActionRequired</div>
+                                }
                             </td>
                             <td>
-                                <div style="font-size: 12px; color: #032954;">
-                                    <span class="text-muted">Released:</span> 
-                                    @(item.ReleaseDate.HasValue ? item.ReleaseDate.Value.ToString("dd MMM yyyy HH:mm") : "- (Draft)")
+                                <div style="font-size: 11.5px; color: #032954;">
+                                    <span class="text-muted">Released:</span>
+                                    @(!isDraft && item.ReleaseDate.HasValue ? item.ReleaseDate.Value.ToString("dd MMM yyyy HH:mm") : "Draft")
                                 </div>
-                                <div class="text-muted" style="font-size: 11px; margin-top: 2px;">
+                                <div class="text-muted mt-1" style="font-size: 11px;">
                                     Updated: @((item.UpdatedAt ?? item.CreatedAt).ToString("dd MMM yyyy HH:mm"))
                                 </div>
                             </td>
                             <td>
-                                <div style="font-size: 12px; color: #032954;">
-                                    @(item.SendEmail && item.EmailSentCount > 0 ? $"Email Sent ({item.EmailSentCount})" : "In-App Bell Only")
+                                <div style="font-size: 11.5px; color: #032954;">
+                                    @(item.EmailSentCount > 0 ? $"Email Sent ({item.EmailSentCount})" : "In-App Bell Only")
                                 </div>
-                                <div class="text-muted" style="font-size: 11px; margin-top: 2px;">
-                                    By: @item.CreatedBy
-                                </div>
+                                <div class="text-muted mt-1" style="font-size: 11px;">By: @item.CreatedBy</div>
                             </td>
                             <td class="text-center">
                                 <div class="d-inline-flex align-items-center gap-1">
                                     @if (isDraft)
                                     {
-                                        <form asp-action="PublishDraft" asp-route-id="@item.Id" method="post" class="d-inline" onsubmit="return confirm('Publish this draft to the live system and bell notifications now?');">
+                                        <form asp-action="PublishDraft" asp-route-id="@item.Id" method="post" class="d-inline" onsubmit="return confirm('Publish this draft to live notifications now?');">
                                             @Html.AntiForgeryToken()
-                                            <button type="submit" class="dev-publish-btn" title="Publish This Draft Now">
-                                                <i class="bi bi-send-check"></i>
-                                            </button>
+                                            <button type="submit" class="dev-btn-icon primary" title="Publish Draft Now"><i class="bi bi-send-check"></i></button>
                                         </form>
                                     }
-                                    <button type="button" class="dev-action-btn" title="Preview Pop-up Card" onclick="if(window.previewLoginPopupModal) window.previewLoginPopupModal(@item.Id);">
-                                        <i class="bi bi-window-stack"></i>
-                                    </button>
-                                    <button type="button" class="dev-action-btn" title="View Release Details" onclick="openViewModal(@item.Id, '@Html.Raw(JavaScriptEncoder.Default.Encode(item.Title))', '@item.Version', '@item.UpdateType', '@item.ReleaseStatus', '@Html.Raw(JavaScriptEncoder.Default.Encode(item.Description))', '@Html.Raw(JavaScriptEncoder.Default.Encode(item.ActionRequired ?? ""))', '@(item.ReleaseDate.HasValue ? item.ReleaseDate.Value.ToString("dd MMMM yyyy HH:mm") : "-")', '@((item.UpdatedAt ?? item.CreatedAt).ToString("dd MMMM yyyy HH:mm"))', '@item.CreatedBy')">
-                                        <i class="bi bi-eye"></i>
-                                    </button>
-                                    <button type="button" class="dev-action-btn" title="Resend Email Broadcast" onclick="openResendModal(@item.Id, '@Html.Raw(JavaScriptEncoder.Default.Encode(item.Title))', '@item.Version', '@Html.Raw(JavaScriptEncoder.Default.Encode(item.RecipientEmails ?? defaultReceiver))')">
-                                        <i class="bi bi-envelope-arrow-up"></i>
-                                    </button>
-                                    <button type="button" class="dev-action-btn" title="Edit Update" onclick="openEditModal(@item.Id, '@Html.Raw(JavaScriptEncoder.Default.Encode(item.Title))', '@item.Version', '@item.UpdateType', '@item.ReleaseStatus', '@(item.ReleaseDate.HasValue ? item.ReleaseDate.Value.ToString("yyyy-MM-ddTHH:mm") : "")', '@Html.Raw(JavaScriptEncoder.Default.Encode(item.Description))', '@Html.Raw(JavaScriptEncoder.Default.Encode(item.ActionRequired ?? ""))', '@item.TargetAudience', @(item.ShowPopupAlert.ToString().ToLower()), @(item.PopupDurationDays > 0 ? item.PopupDurationDays : 7), @(item.IsActive.ToString().ToLower()))">
-                                        <i class="bi bi-pencil"></i>
-                                    </button>
-                                    <form asp-action="Delete" asp-route-id="@item.Id" method="post" class="d-inline" onsubmit="return confirm('Are you sure you want to delete this release record?');">
-                                        @Html.AntiForgeryToken()
-                                        <button type="submit" class="dev-action-btn" title="Delete Update">
-                                            <i class="bi bi-trash"></i>
+                                    else
+                                    {
+                                        <button type="button" class="dev-btn-icon @(item.IsActive ? "active-on" : "")" title="@(item.IsActive ? "Visible in Bell & Pop-up (Click to Hide)" : "Hidden from Users (Click to Show)")" onclick="toggleUpdateVisibility(@item.Id)">
+                                            <i class="bi @(item.IsActive ? "bi-eye-fill" : "bi-eye-slash")"></i>
                                         </button>
+                                    }
+                                    <button type="button" class="dev-btn-icon" title="Preview Pop-up Card" onclick="previewRowPopup(this)"><i class="bi bi-window-stack"></i></button>
+                                    <button type="button" class="dev-btn-icon" title="View Details" onclick="openViewModal(this)"><i class="bi bi-file-text"></i></button>
+                                    <button type="button" class="dev-btn-icon" title="Send / Resend Email" onclick="openResendModal(this)"><i class="bi bi-envelope-arrow-up"></i></button>
+                                    <button type="button" class="dev-btn-icon" title="Edit Update" onclick="openEditModal(this)"><i class="bi bi-pencil"></i></button>
+                                    <form asp-action="Delete" asp-route-id="@item.Id" method="post" class="d-inline" onsubmit="return confirm('Delete this release record permanently?');">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit" class="dev-btn-icon danger" title="Delete Update"><i class="bi bi-trash"></i></button>
                                     </form>
                                 </div>
                             </td>
@@ -459,36 +321,34 @@
 </div>
 
 <!-- MODAL 1: Create New Update -->
-<div class="modal fade" id="createUpdateModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade dev-modal" id="createUpdateModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
-        <div class="modal-content border-0 shadow" style="border-radius: 6px;">
+        <div class="modal-content border shadow">
             <form asp-action="Create" method="post" id="createUpdateForm">
                 @Html.AntiForgeryToken()
-                <div class="modal-header bg-white border-bottom py-3 px-4" style="border-radius: 6px 6px 0 0;">
+                <div class="modal-header bg-white border-bottom py-3 px-4">
                     <div>
-                        <h5 class="modal-title fw-semibold text-dark mb-0" style="font-size: 16px;">
-                            Create Release Note &amp; Draft Update
-                        </h5>
-                        <p class="text-muted small mb-0 mt-1" style="font-size: 12px;">Document system changes in a structured format.</p>
+                        <h5 class="modal-title fw-semibold text-dark mb-0" style="font-size: 15.5px;">Create Release Note &amp; Update</h5>
+                        <p class="text-muted small mb-0 mt-1" style="font-size: 12px;">Document changes, notify users via bell/pop-up, or save as Draft.</p>
                     </div>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body p-4 bg-white">
                     <div class="row g-3 mb-3">
                         <div class="col-md-3 col-6">
-                            <label class="form-label small fw-semibold text-dark mb-1">Release Status <span class="text-danger">*</span></label>
-                            <select name="ReleaseStatus" id="createReleaseStatus" class="form-select form-select-sm" style="border-radius: 4px;" required onchange="toggleReleaseDateSection(this.value)">
-                                <option value="Published">Published (Live Release)</option>
+                            <label class="form-label small fw-semibold mb-1">Status <span class="text-danger">*</span></label>
+                            <select name="ReleaseStatus" id="createReleaseStatus" class="form-select form-select-sm" required onchange="onCreateStatusChange(this.value)">
+                                <option value="Published">Published (Live)</option>
                                 <option value="Draft">Draft (Save Draft)</option>
                             </select>
                         </div>
                         <div class="col-md-3 col-6">
-                            <label class="form-label small fw-semibold text-dark mb-1">Version <span class="text-danger">*</span></label>
-                            <input type="text" name="Version" id="createVersion" class="form-control form-control-sm font-monospace" placeholder="e.g. v2.5.3" value="v2.5.3" style="border-radius: 4px;" required />
+                            <label class="form-label small fw-semibold mb-1">Version <span class="text-danger">*</span></label>
+                            <input type="text" name="Version" id="createVersion" class="form-control form-control-sm font-monospace" value="@suggestedVersion" placeholder="e.g. v2.5.4" required />
                         </div>
                         <div class="col-md-3 col-6">
-                            <label class="form-label small fw-semibold text-dark mb-1">Category <span class="text-danger">*</span></label>
-                            <select name="UpdateType" id="createUpdateType" class="form-select form-select-sm" style="border-radius: 4px;" required>
+                            <label class="form-label small fw-semibold mb-1">Category <span class="text-danger">*</span></label>
+                            <select name="UpdateType" id="createUpdateType" class="form-select form-select-sm" required>
                                 <option value="Improvement">Improvement</option>
                                 <option value="Bug Fix">Bug Fix</option>
                                 <option value="New Feature">New Feature</option>
@@ -496,8 +356,8 @@
                             </select>
                         </div>
                         <div class="col-md-3 col-6">
-                            <label class="form-label small fw-semibold text-dark mb-1">Target Audience</label>
-                            <select name="TargetAudience" class="form-select form-select-sm" style="border-radius: 4px;">
+                            <label class="form-label small fw-semibold mb-1">Audience</label>
+                            <select name="TargetAudience" class="form-select form-select-sm">
                                 <option value="All Users">All Users</option>
                                 <option value="Admin Only">Admin Only</option>
                                 <option value="Technician Only">Technician Only</option>
@@ -506,55 +366,52 @@
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label small fw-semibold text-dark mb-1">Update Title <span class="text-danger">*</span></label>
-                        <input type="text" name="Title" id="createTitle" class="form-control form-control-sm" placeholder="e.g. UI/UX Enhancements & System Notification Bell" style="border-radius: 4px;" required />
+                        <label class="form-label small fw-semibold mb-1">Update Title <span class="text-danger">*</span></label>
+                        <input type="text" name="Title" id="createTitle" class="form-control form-control-sm" placeholder="e.g. Peningkatan Performa &amp; Perbaikan Sistem" required />
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label small fw-semibold text-dark mb-1">Changelog Details <span class="text-danger">*</span></label>
-                        <textarea name="Description" id="createDescription" rows="5" class="form-control form-control-sm" placeholder="Use dash (-) to format changelog bullet points:&#10;- Optimized component A for faster load times&#10;- Resolved form validation issue on menu B&#10;- Added release status indicator and timestamp" style="border-radius: 4px; font-size: 12.5px; line-height: 1.5;" required></textarea>
+                        <label class="form-label small fw-semibold mb-1">Changelog Details <span class="text-danger">*</span></label>
+                        <textarea name="Description" id="createDescription" rows="4" class="form-control form-control-sm" placeholder="Use dash (-) for bullet points:&#10;- Added feature X&#10;- Fixed issue Y" required></textarea>
                     </div>
 
-                    <!-- Email Broadcast Options -->
-                    <div class="pt-3 border-top mb-2">
-                        <div class="form-check form-switch mb-1">
-                            <input class="form-check-input" type="checkbox" name="SendEmail" value="true" id="checkSendEmail" onchange="toggleEmailRecipientSection(this.checked)">
-                            <label class="form-check-label small fw-semibold text-dark" for="checkSendEmail">
-                                Automatically Broadcast Email to Team (via SMTP)
-                            </label>
-                        </div>
-                        <small class="text-muted d-block" style="font-size: 11.5px;">If saved as Draft, email and bell notifications will not be sent until the draft is published.</small>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold mb-1">Action Required (Optional)</label>
+                        <input type="text" name="ActionRequired" id="createActionRequired" class="form-control form-control-sm" placeholder="e.g. Silakan lakukan Ctrl+F5 jika tampilan belum berubah" />
+                    </div>
 
-                        <div id="emailRecipientSection" style="display: none;" class="mt-3 pt-2 border-top">
-                            <label class="form-label small fw-semibold text-dark mb-1">
-                                Recipient Email List (Comma-separated):
-                            </label>
-                            <input type="text" name="customRecipients" id="customRecipients" class="form-control form-control-sm" value="@defaultReceiver" placeholder="e.g. user1@yasulor.com, user2@yasulor.com" style="border-radius: 4px;" />
+                    <!-- Email Broadcast -->
+                    <div class="pt-3 border-top mb-2" id="createEmailBlock">
+                        <div class="form-check form-switch mb-1">
+                            <input class="form-check-input" type="checkbox" name="SendEmail" value="true" id="checkSendEmail" onchange="document.getElementById('emailRecipientSection').style.display = this.checked ? 'block' : 'none';">
+                            <label class="form-check-label small fw-semibold" for="checkSendEmail">Broadcast Email via SMTP</label>
+                        </div>
+                        <div id="emailRecipientSection" style="display: none;" class="mt-2 pt-2 border-top">
+                            <label class="form-label small fw-semibold mb-1">Recipient Emails (Comma-separated)</label>
+                            <input type="text" name="customRecipients" id="customRecipients" class="form-control form-control-sm" value="@defaultReceiver" placeholder="user1@yasulor.com, user2@yasulor.com" />
                             <div class="d-flex align-items-center justify-content-between mt-2 flex-wrap gap-2">
                                 <span class="text-muted small" style="font-size: 11.5px;">
-                                    SMTP Status: <strong>@(emailEnabled ? "Active & Ready to Send" : "Not Enabled in Email Settings")</strong>
+                                    SMTP Status: <strong class="@(emailEnabled ? "text-success" : "text-warning")">@(emailEnabled ? "Active & Ready" : "Disabled in Email Settings")</strong>
                                 </span>
-                                <button type="button" class="btn btn-outline-secondary btn-xs py-1 px-2" style="font-size: 11px; border-radius: 4px;" onclick="sendPreviewTestEmail()">
-                                    <i class="bi bi-send-check me-1"></i> Send Preview Test Email
+                                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 11.5px;" onclick="sendPreviewTestEmail()">
+                                    <i class="bi bi-send-check me-1"></i> Send Test Email
                                 </button>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Pop-up Reminder upon Login Options -->
-                    <div class="pt-3 border-top mb-2">
+                    <!-- Login Pop-up -->
+                    <div class="pt-3 border-top">
                         <div class="form-check form-switch mb-1">
                             <input class="form-check-input" type="checkbox" name="ShowPopupAlert" value="true" id="createShowPopupAlert" checked onchange="togglePopupDuration('create', this.checked)">
-                            <label class="form-check-label small fw-semibold text-dark" for="createShowPopupAlert">
+                            <label class="form-check-label small fw-semibold" for="createShowPopupAlert">
                                 <i class="bi bi-window-stack text-primary me-1"></i> Enable Pop-up Reminder on Login
                             </label>
                         </div>
-                        <small class="text-muted d-block" style="font-size: 11.5px;">Displays an announcement pop-up to users upon logging into the SMS system.</small>
-
                         <div id="createPopupDurationWrapper" class="mt-2 pt-2 border-top">
                             <div class="row g-2 align-items-center">
                                 <div class="col-md-6 col-12">
-                                    <label class="form-label small fw-semibold text-dark mb-1">Reminder Active Duration:</label>
+                                    <label class="form-label small fw-semibold mb-1">Active Duration</label>
                                     <select id="createPopupDurationPreset" class="form-select form-select-sm" onchange="onPopupPresetChange('create', this.value)">
                                         <option value="3">3 Days after release</option>
                                         <option value="7" selected>7 Days after release (Default)</option>
@@ -564,41 +421,38 @@
                                     </select>
                                 </div>
                                 <div class="col-md-4 col-8" id="createCustomDurationCol" style="display: none;">
-                                    <label class="form-label small fw-semibold text-dark mb-1">Custom Days:</label>
+                                    <label class="form-label small fw-semibold mb-1">Custom Days</label>
                                     <div class="input-group input-group-sm">
                                         <input type="number" id="createPopupDurationCustom" class="form-control form-control-sm" min="1" max="365" value="7" oninput="onCustomDurationInput('create', this.value)">
-                                        <span class="input-group-text bg-light text-muted">Days</span>
+                                        <span class="input-group-text bg-light">Days</span>
                                     </div>
                                 </div>
                                 <input type="hidden" name="PopupDurationDays" id="createPopupDurationDays" value="7" />
                             </div>
-                            <small class="text-muted d-block mt-1" style="font-size: 11px;">
-                                <i class="bi bi-info-circle me-1"></i> The pop-up will remind users upon login until the duration expires, after which it remains accessible via the notification bell.
-                            </small>
                         </div>
                     </div>
                 </div>
-                <div class="modal-footer bg-light py-2 px-4 border-top" style="border-radius: 0 0 6px 6px;">
-                    <button type="button" class="btn btn-outline-secondary btn-sm px-3" style="border-radius: 4px;" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn text-white btn-sm px-4" style="border-radius: 4px; background: #032954; border: 1px solid #032954;">
-                        Save Release Record
-                    </button>
+                <div class="modal-footer bg-light py-2 px-4 border-top">
+                    <button type="button" class="btn btn-outline-secondary btn-sm px-3" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn text-white btn-sm px-4" style="background: #032954; border: 1px solid #032954;">Save Release Record</button>
                 </div>
             </form>
         </div>
     </div>
 </div>
 
-<!-- MODAL 2: View Update Details -->
-<div class="modal fade" id="viewDetailModal" tabindex="-1" aria-hidden="true">
+<!-- MODAL 2: View Details -->
+<div class="modal fade dev-modal" id="viewDetailModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
-        <div class="modal-content border-0 shadow" style="border-radius: 6px;">
-            <div class="modal-header bg-white border-bottom py-3 px-4" style="border-radius: 6px 6px 0 0;">
+        <div class="modal-content border shadow">
+            <div class="modal-header bg-white border-bottom py-3 px-4">
                 <div>
-                    <div class="d-flex align-items-center gap-2 mb-1" style="font-size: 12px; color: #64748b;">
+                    <div class="d-flex align-items-center gap-2 mb-1" style="font-size: 11.5px; color: #64748b;">
                         <span id="viewStatusBadge" class="fw-semibold text-dark">PUBLISHED</span>
                         <span>&bull;</span>
                         <span id="viewTypeBadge" class="text-dark">IMPROVEMENT</span>
+                        <span>&bull;</span>
+                        <span id="viewAudienceBadge">All Users</span>
                     </div>
                     <h5 class="modal-title fw-semibold text-dark mb-0" id="viewModalTitle">Update Title</h5>
                 </div>
@@ -606,65 +460,53 @@
             </div>
             <div class="modal-body p-4 bg-white">
                 <div class="row g-2 border-bottom pb-2 mb-3 small">
-                    <div class="col-md-3 col-6">
-                        <span class="text-muted">Version:</span>
-                        <strong class="text-dark d-block" id="viewVersionTag">v1.0.0</strong>
-                    </div>
-                    <div class="col-md-4 col-6">
-                        <span class="text-muted">Release Date:</span>
-                        <strong class="text-dark d-block" id="viewReleaseDate">-</strong>
-                    </div>
-                    <div class="col-md-5 col-12">
-                        <span class="text-muted">Last Updated:</span>
-                        <span class="text-dark d-block" id="viewUpdatedAt">-</span>
-                    </div>
+                    <div class="col-md-3 col-6"><span class="text-muted">Version:</span> <strong class="d-block text-dark" id="viewVersionTag">-</strong></div>
+                    <div class="col-md-4 col-6"><span class="text-muted">Release Date:</span> <strong class="d-block text-dark" id="viewReleaseDate">-</strong></div>
+                    <div class="col-md-5 col-12"><span class="text-muted">Last Updated:</span> <span class="d-block text-dark" id="viewUpdatedAt">-</span></div>
                 </div>
-
                 <div class="mb-3">
-                    <div class="fw-bold small text-uppercase mb-2" style="font-size: 11.5px; color: #032954;">Changelog Details &amp; Improvements:</div>
+                    <div class="fw-bold small text-uppercase mb-2" style="font-size: 11px; color: #032954;">Changelog Details:</div>
                     <div id="viewChangelogBody" style="font-size: 13px; line-height: 1.6; color: #0f172a;"></div>
                 </div>
-
-                <div class="text-muted small mt-3" style="font-size: 11.5px;">
-                    Published by: <strong id="viewAuthor" class="text-dark">Developer</strong>
+                <div id="viewActionBox" class="p-2 px-3 border-start border-3 border-primary bg-light mb-3" style="display: none; font-size: 12.5px;">
+                    <strong>Action Required:</strong> <span id="viewActionText"></span>
                 </div>
+                <div class="text-muted small" style="font-size: 11.5px;">Author: <strong id="viewAuthor" class="text-dark">Developer</strong></div>
             </div>
-            <div class="modal-footer bg-light py-2 px-4 border-top" style="border-radius: 0 0 6px 6px;">
-                <button type="button" class="btn btn-outline-secondary btn-sm px-4" style="border-radius: 4px;" data-bs-dismiss="modal">Close</button>
+            <div class="modal-footer bg-light py-2 px-4 border-top">
+                <button type="button" class="btn btn-outline-secondary btn-sm px-4" data-bs-dismiss="modal">Close</button>
             </div>
         </div>
     </div>
 </div>
 
-<!-- MODAL 3: Edit Update Modal -->
-<div class="modal fade" id="editUpdateModal" tabindex="-1" aria-hidden="true">
+<!-- MODAL 3: Edit Update -->
+<div class="modal fade dev-modal" id="editUpdateModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
-        <div class="modal-content border-0 shadow" style="border-radius: 6px;">
+        <div class="modal-content border shadow">
             <form asp-action="Edit" method="post">
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="id" id="editId" />
-                <div class="modal-header bg-white border-bottom py-3 px-4" style="border-radius: 6px 6px 0 0;">
-                    <h5 class="modal-title fw-semibold text-dark mb-0" style="font-size: 16px;">
-                        Edit Release Note
-                    </h5>
+                <div class="modal-header bg-white border-bottom py-3 px-4">
+                    <h5 class="modal-title fw-semibold text-dark mb-0" style="font-size: 15.5px;">Edit Release Note</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body p-4 bg-white">
                     <div class="row g-3 mb-3">
                         <div class="col-md-3 col-6">
-                            <label class="form-label small fw-semibold text-dark mb-1">Release Status</label>
-                            <select name="releaseStatus" id="editReleaseStatus" class="form-select form-select-sm" style="border-radius: 4px;" required>
-                                <option value="Published">Published (Live Release)</option>
-                                <option value="Draft">Draft (Save Draft)</option>
+                            <label class="form-label small fw-semibold mb-1">Status</label>
+                            <select name="releaseStatus" id="editReleaseStatus" class="form-select form-select-sm" required>
+                                <option value="Published">Published (Live)</option>
+                                <option value="Draft">Draft</option>
                             </select>
                         </div>
                         <div class="col-md-3 col-6">
-                            <label class="form-label small fw-semibold text-dark mb-1">Version</label>
-                            <input type="text" name="version" id="editVersion" class="form-control form-control-sm font-monospace" style="border-radius: 4px;" required />
+                            <label class="form-label small fw-semibold mb-1">Version</label>
+                            <input type="text" name="version" id="editVersion" class="form-control form-control-sm font-monospace" required />
                         </div>
                         <div class="col-md-3 col-6">
-                            <label class="form-label small fw-semibold text-dark mb-1">Category</label>
-                            <select name="updateType" id="editUpdateType" class="form-select form-select-sm" style="border-radius: 4px;" required>
+                            <label class="form-label small fw-semibold mb-1">Category</label>
+                            <select name="updateType" id="editUpdateType" class="form-select form-select-sm" required>
                                 <option value="Improvement">Improvement</option>
                                 <option value="Bug Fix">Bug Fix</option>
                                 <option value="New Feature">New Feature</option>
@@ -672,8 +514,8 @@
                             </select>
                         </div>
                         <div class="col-md-3 col-6">
-                            <label class="form-label small fw-semibold text-dark mb-1">Target Audience</label>
-                            <select name="targetAudience" id="editTargetAudience" class="form-select form-select-sm" style="border-radius: 4px;">
+                            <label class="form-label small fw-semibold mb-1">Audience</label>
+                            <select name="targetAudience" id="editTargetAudience" class="form-select form-select-sm">
                                 <option value="All Users">All Users</option>
                                 <option value="Admin Only">Admin Only</option>
                                 <option value="Technician Only">Technician Only</option>
@@ -683,34 +525,36 @@
 
                     <div class="row g-3 mb-3">
                         <div class="col-md-8 col-12">
-                            <label class="form-label small fw-semibold text-dark mb-1">Update Title</label>
-                            <input type="text" name="title" id="editTitle" class="form-control form-control-sm" style="border-radius: 4px;" required />
+                            <label class="form-label small fw-semibold mb-1">Update Title</label>
+                            <input type="text" name="title" id="editTitle" class="form-control form-control-sm" required />
                         </div>
                         <div class="col-md-4 col-12">
-                            <label class="form-label small fw-semibold text-dark mb-1">Release Date (Optional)</label>
-                            <input type="datetime-local" name="releaseDate" id="editReleaseDate" class="form-control form-control-sm" style="border-radius: 4px;" />
+                            <label class="form-label small fw-semibold mb-1">Release Date (WIB)</label>
+                            <input type="datetime-local" name="releaseDate" id="editReleaseDate" class="form-control form-control-sm" />
                         </div>
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label small fw-semibold text-dark mb-1">Changelog Details</label>
-                        <textarea name="description" id="editDescription" rows="5" class="form-control form-control-sm" style="border-radius: 4px; font-size: 12.5px; line-height: 1.5;" required></textarea>
+                        <label class="form-label small fw-semibold mb-1">Changelog Details</label>
+                        <textarea name="description" id="editDescription" rows="4" class="form-control form-control-sm" required></textarea>
                     </div>
 
-                    <!-- Pop-up Reminder upon Login Options -->
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold mb-1">Action Required (Optional)</label>
+                        <input type="text" name="actionRequired" id="editActionRequired" class="form-control form-control-sm" placeholder="Optional instruction for users..." />
+                    </div>
+
                     <div class="pt-3 border-top mb-2">
                         <div class="form-check form-switch mb-1">
                             <input class="form-check-input" type="checkbox" name="showPopupAlert" value="true" id="editShowPopupAlert" onchange="togglePopupDuration('edit', this.checked)">
-                            <label class="form-check-label small fw-semibold text-dark" for="editShowPopupAlert">
+                            <label class="form-check-label small fw-semibold" for="editShowPopupAlert">
                                 <i class="bi bi-window-stack text-primary me-1"></i> Enable Pop-up Reminder on Login
                             </label>
                         </div>
-                        <small class="text-muted d-block" style="font-size: 11.5px;">Displays an announcement pop-up to users upon logging into the SMS system.</small>
-
                         <div id="editPopupDurationWrapper" class="mt-2 pt-2 border-top">
                             <div class="row g-2 align-items-center">
                                 <div class="col-md-6 col-12">
-                                    <label class="form-label small fw-semibold text-dark mb-1">Reminder Active Duration:</label>
+                                    <label class="form-label small fw-semibold mb-1">Active Duration</label>
                                     <select id="editPopupDurationPreset" class="form-select form-select-sm" onchange="onPopupPresetChange('edit', this.value)">
                                         <option value="3">3 Days after release</option>
                                         <option value="7">7 Days after release</option>
@@ -720,63 +564,65 @@
                                     </select>
                                 </div>
                                 <div class="col-md-4 col-8" id="editCustomDurationCol" style="display: none;">
-                                    <label class="form-label small fw-semibold text-dark mb-1">Custom Days:</label>
+                                    <label class="form-label small fw-semibold mb-1">Custom Days</label>
                                     <div class="input-group input-group-sm">
                                         <input type="number" id="editPopupDurationCustom" class="form-control form-control-sm" min="1" max="365" value="7" oninput="onCustomDurationInput('edit', this.value)">
-                                        <span class="input-group-text bg-light text-muted">Days</span>
+                                        <span class="input-group-text bg-light">Days</span>
                                     </div>
                                 </div>
                                 <input type="hidden" name="popupDurationDays" id="editPopupDurationDays" value="7" />
                             </div>
-                            <small class="text-muted d-block mt-1" style="font-size: 11px;">
-                                <i class="bi bi-info-circle me-1"></i> The pop-up will remind users upon login until the duration expires, after which it remains accessible via the notification bell.
-                            </small>
                         </div>
                     </div>
 
-                    <div class="d-flex gap-3 pt-2">
+                    <div class="pt-2">
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" name="isActive" value="true" id="editIsActive">
-                            <label class="form-check-label small fw-semibold text-dark" for="editIsActive">Active Release Status</label>
+                            <label class="form-check-label small fw-semibold" for="editIsActive">Visible in Bell &amp; Pop-up (Active)</label>
                         </div>
                     </div>
                 </div>
-                <div class="modal-footer bg-light py-2 px-4 border-top" style="border-radius: 0 0 6px 6px;">
-                    <button type="button" class="btn btn-outline-secondary btn-sm px-3" style="border-radius: 4px;" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn text-white btn-sm px-4" style="border-radius: 4px; background: #032954; border: 1px solid #032954;">Save Changes</button>
+                <div class="modal-footer bg-light py-2 px-4 border-top">
+                    <button type="button" class="btn btn-outline-secondary btn-sm px-3" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn text-white btn-sm px-4" style="background: #032954; border: 1px solid #032954;">Save Changes</button>
                 </div>
             </form>
         </div>
     </div>
 </div>
 
-<!-- MODAL 4: Resend Email Broadcast Modal -->
-<div class="modal fade" id="resendEmailModal" tabindex="-1" aria-hidden="true">
+<!-- MODAL 4: Send / Resend Email -->
+<div class="modal fade dev-modal" id="resendEmailModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-0 shadow" style="border-radius: 6px;">
+        <div class="modal-content border shadow">
             <form asp-action="ResendEmail" method="post">
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="id" id="resendId" />
-                <div class="modal-header bg-white border-bottom py-3 px-4" style="border-radius: 6px 6px 0 0;">
-                    <h5 class="modal-title fw-semibold text-dark mb-0" style="font-size: 16px;">
-                        Resend Email Broadcast
-                    </h5>
+                <div class="modal-header bg-white border-bottom py-3 px-4">
+                    <h5 class="modal-title fw-semibold text-dark mb-0" style="font-size: 15.5px;">Send Email Broadcast</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body p-4 bg-white">
+                    @if (!emailEnabled)
+                    {
+                        <div class="alert alert-warning py-2 px-3 small mb-3">
+                            <i class="bi bi-exclamation-triangle me-1"></i>
+                            Email broadcast is currently <strong>disabled</strong> in <a asp-controller="EmailSettings" asp-action="Index" class="fw-semibold">SMTP Settings</a>. Enable it before sending.
+                        </div>
+                    }
                     <div class="mb-3">
-                        <label class="form-label small fw-semibold text-dark mb-1">Release to Broadcast:</label>
+                        <label class="form-label small fw-semibold mb-1">Release to Broadcast</label>
                         <div class="fw-semibold text-dark small" id="resendReleaseInfo"></div>
                     </div>
-                    <div class="mb-3">
-                        <label class="form-label small fw-semibold text-dark mb-1">Recipient Email List <span class="text-danger">*</span></label>
-                        <textarea name="customRecipients" id="resendRecipients" rows="3" class="form-control form-control-sm" placeholder="user1@domain.com, user2@domain.com" style="border-radius: 4px;" required></textarea>
-                        <small class="text-muted" style="font-size: 11px;">Separate email addresses with commas or newlines.</small>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold mb-1">Recipient Emails <span class="text-danger">*</span></label>
+                        <textarea name="customRecipients" id="resendRecipients" rows="3" class="form-control form-control-sm" placeholder="user1@domain.com, user2@domain.com" required></textarea>
+                        <small class="text-muted" style="font-size: 11px;">Separate multiple addresses with commas or newlines.</small>
                     </div>
                 </div>
-                <div class="modal-footer bg-light py-2 px-4 border-top" style="border-radius: 0 0 6px 6px;">
-                    <button type="button" class="btn btn-outline-secondary btn-sm px-3" style="border-radius: 4px;" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn text-white btn-sm px-4" style="border-radius: 4px; background: #032954; border: 1px solid #032954;">Send Now</button>
+                <div class="modal-footer bg-light py-2 px-4 border-top">
+                    <button type="button" class="btn btn-outline-secondary btn-sm px-3" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn text-white btn-sm px-4" style="background: #032954; border: 1px solid #032954;">Send Now</button>
                 </div>
             </form>
         </div>
@@ -785,54 +631,39 @@
 
 @section Scripts {
 <script>
-    function toggleEmailRecipientSection(isChecked) {
-        const el = document.getElementById('emailRecipientSection');
-        if (el) el.style.display = isChecked ? 'block' : 'none';
+    function getAntiForgeryToken() {
+        return document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
     }
 
-    function openViewModal(id, title, version, type, status, description, actionRequired, releaseDate, updatedAt, author) {
-        document.getElementById('viewModalTitle').textContent = title;
-        document.getElementById('viewVersionTag').textContent = version;
-        document.getElementById('viewReleaseDate').textContent = releaseDate;
-        document.getElementById('viewUpdatedAt').textContent = updatedAt;
-        document.getElementById('viewAuthor').textContent = author;
-        
-        const statusBadge = document.getElementById('viewStatusBadge');
-        statusBadge.textContent = (status || 'PUBLISHED').toUpperCase();
+    function rowData(btn) {
+        return btn.closest('tr').dataset;
+    }
 
-        const badge = document.getElementById('viewTypeBadge');
-        badge.textContent = type;
-
-        // Format description with bullets
-        const lines = (description || '').split('\n');
-        let html = '';
-        lines.forEach(line => {
-            const trimmed = line.trim();
-            if (trimmed.startsWith('-') || trimmed.startsWith('*') || trimmed.startsWith('•')) {
-                html += '<div class="d-flex align-items-start mb-1"><span class="me-2 text-muted">&bull;</span><span>' + escapeHtml(trimmed.replace(/^[-*•]\s*/, '')) + '</span></div>';
-            } else if (trimmed) {
-                html += '<p class="mb-2">' + escapeHtml(trimmed) + '</p>';
-            }
-        });
-        document.getElementById('viewChangelogBody').innerHTML = html || '<span class="text-muted">No additional details provided.</span>';
-
-        const modal = new bootstrap.Modal(document.getElementById('viewDetailModal'));
-        modal.show();
+    function onCreateStatusChange(status) {
+        const isDraft = status === 'Draft';
+        const chk = document.getElementById('checkSendEmail');
+        const sec = document.getElementById('emailRecipientSection');
+        if (isDraft && chk) {
+            chk.checked = false;
+            chk.disabled = true;
+            if (sec) sec.style.display = 'none';
+        } else if (chk) {
+            chk.disabled = false;
+        }
     }
 
     function togglePopupDuration(prefix, isChecked) {
-        const wrapper = document.getElementById(prefix + 'PopupDurationWrapper');
-        if (wrapper) wrapper.style.display = isChecked ? 'block' : 'none';
+        const el = document.getElementById(prefix + 'PopupDurationWrapper');
+        if (el) el.style.display = isChecked ? 'block' : 'none';
     }
 
     function onPopupPresetChange(prefix, value) {
         const customCol = document.getElementById(prefix + 'CustomDurationCol');
-        const hiddenInput = document.getElementById(prefix + (prefix === 'create' ? 'PopupDurationDays' : 'PopupDurationDays'));
+        const hiddenInput = document.getElementById(prefix + 'PopupDurationDays');
         const customInput = document.getElementById(prefix + 'PopupDurationCustom');
-        
         if (value === 'custom') {
             if (customCol) customCol.style.display = 'block';
-            if (hiddenInput && customInput) hiddenInput.value = customInput.value || 7;
+            if (hiddenInput && customInput) hiddenInput.value = parseInt(customInput.value, 10) > 0 ? parseInt(customInput.value, 10) : 7;
         } else {
             if (customCol) customCol.style.display = 'none';
             if (hiddenInput) hiddenInput.value = value;
@@ -840,89 +671,146 @@
     }
 
     function onCustomDurationInput(prefix, value) {
-        const hiddenInput = document.getElementById(prefix + (prefix === 'create' ? 'PopupDurationDays' : 'PopupDurationDays'));
-        if (hiddenInput) {
-            hiddenInput.value = parseInt(value, 10) > 0 ? parseInt(value, 10) : 7;
+        const hiddenInput = document.getElementById(prefix + 'PopupDurationDays');
+        if (hiddenInput) hiddenInput.value = parseInt(value, 10) > 0 ? parseInt(value, 10) : 7;
+    }
+
+    function previewRowPopup(btn) {
+        const d = rowData(btn);
+        if (window.previewLoginPopupModal) {
+            window.previewLoginPopupModal({
+                id: d.id,
+                title: d.title,
+                releaseDate: d.reldateFmt,
+                description: d.desc,
+                status: d.status,
+                daysRemaining: parseInt(d.daysleft, 10) || parseInt(d.duration, 10) || 7,
+                popupDurationDays: parseInt(d.duration, 10) || 7
+            });
         }
     }
 
-    function openEditModal(id, title, version, type, status, releaseDate, description, actionRequired, audience, showPopup, popupDurationDays, isActive) {
-        document.getElementById('editId').value = id;
-        document.getElementById('editTitle').value = title;
-        document.getElementById('editVersion').value = version;
-        document.getElementById('editUpdateType').value = type;
-        document.getElementById('editReleaseStatus').value = status || 'Published';
-        document.getElementById('editReleaseDate').value = releaseDate || '';
-        document.getElementById('editDescription').value = description;
-        document.getElementById('editTargetAudience').value = audience || 'All Users';
-        
+    function openViewModal(btn) {
+        const d = rowData(btn);
+        document.getElementById('viewModalTitle').textContent = d.title;
+        document.getElementById('viewStatusBadge').textContent = (d.status || 'Published').toUpperCase() + (d.isactive === 'false' ? ' (HIDDEN)' : '');
+        document.getElementById('viewTypeBadge').textContent = (d.type || '').toUpperCase();
+        document.getElementById('viewAudienceBadge').textContent = d.audience || 'All Users';
+        document.getElementById('viewVersionTag').textContent = d.version;
+        document.getElementById('viewReleaseDate').textContent = d.reldateFmt;
+        document.getElementById('viewUpdatedAt').textContent = d.updatedFmt;
+        document.getElementById('viewAuthor').textContent = d.author;
+
+        const lines = (d.desc || '').split('\n');
+        let html = '';
+        lines.forEach(line => {
+            const t = line.trim();
+            if (t.startsWith('-') || t.startsWith('*') || t.startsWith('•')) {
+                html += '<div class="d-flex align-items-start mb-1"><span class="me-2 text-muted">&bull;</span><span>' + escapeHtml(t.replace(/^[-*•]\s*/, '')) + '</span></div>';
+            } else if (t) {
+                html += '<p class="mb-2">' + escapeHtml(t) + '</p>';
+            }
+        });
+        document.getElementById('viewChangelogBody').innerHTML = html || '<span class="text-muted">No changelog details.</span>';
+
+        const actionBox = document.getElementById('viewActionBox');
+        if (d.action && d.action.trim()) {
+            document.getElementById('viewActionText').textContent = d.action;
+            actionBox.style.display = 'block';
+        } else {
+            actionBox.style.display = 'none';
+        }
+
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('viewDetailModal')).show();
+    }
+
+    function openEditModal(btn) {
+        const d = rowData(btn);
+        document.getElementById('editId').value = d.id;
+        document.getElementById('editTitle').value = d.title;
+        document.getElementById('editVersion').value = d.version;
+        document.getElementById('editUpdateType').value = d.type;
+        document.getElementById('editReleaseStatus').value = d.status || 'Published';
+        document.getElementById('editReleaseDate').value = d.reldateIso || '';
+        document.getElementById('editDescription').value = d.desc;
+        document.getElementById('editActionRequired').value = d.action || '';
+        document.getElementById('editTargetAudience').value = d.audience || 'All Users';
+
+        const showPopup = d.showpopup === 'true';
         document.getElementById('editShowPopupAlert').checked = showPopup;
         togglePopupDuration('edit', showPopup);
 
-        const duration = parseInt(popupDurationDays, 10) > 0 ? parseInt(popupDurationDays, 10) : 7;
+        const duration = parseInt(d.duration, 10) > 0 ? parseInt(d.duration, 10) : 7;
         document.getElementById('editPopupDurationDays').value = duration;
-
         const presetSelect = document.getElementById('editPopupDurationPreset');
         const customCol = document.getElementById('editCustomDurationCol');
         const customInput = document.getElementById('editPopupDurationCustom');
-
         if (['3', '7', '14', '30'].includes(duration.toString())) {
             presetSelect.value = duration.toString();
-            if (customCol) customCol.style.display = 'none';
+            customCol.style.display = 'none';
         } else {
             presetSelect.value = 'custom';
-            if (customCol) customCol.style.display = 'block';
-            if (customInput) customInput.value = duration;
+            customCol.style.display = 'block';
+            customInput.value = duration;
         }
 
-        document.getElementById('editIsActive').checked = isActive;
-
-        const modal = new bootstrap.Modal(document.getElementById('editUpdateModal'));
-        modal.show();
+        document.getElementById('editIsActive').checked = d.isactive === 'true';
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('editUpdateModal')).show();
     }
 
-    function openResendModal(id, title, version, recipients) {
-        document.getElementById('resendId').value = id;
-        document.getElementById('resendReleaseInfo').textContent = `${title} (${version})`;
-        document.getElementById('resendRecipients').value = recipients;
+    function openResendModal(btn) {
+        const d = rowData(btn);
+        document.getElementById('resendId').value = d.id;
+        document.getElementById('resendReleaseInfo').textContent = `${d.title} (${d.version})`;
+        document.getElementById('resendRecipients').value = d.recipients || '';
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('resendEmailModal')).show();
+    }
 
-        const modal = new bootstrap.Modal(document.getElementById('resendEmailModal'));
-        modal.show();
+    function toggleUpdateVisibility(id) {
+        const params = new URLSearchParams();
+        params.append('id', id);
+        fetch('/DeveloperUpdates/ToggleActive', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+                'RequestVerificationToken': getAntiForgeryToken()
+            },
+            body: params.toString()
+        })
+        .then(r => r.json())
+        .then(res => {
+            if (res.success) {
+                window.location.reload();
+            } else {
+                alert(res.message || 'Failed to update status.');
+            }
+        })
+        .catch(() => alert('Network error while toggling status.'));
     }
 
     function sendPreviewTestEmail() {
-        const title = document.getElementById('createTitle').value;
-        const version = document.getElementById('createVersion').value;
-        const type = document.getElementById('createUpdateType').value;
-        const desc = document.getElementById('createDescription').value;
-
-        const testEmail = prompt('Enter destination email address to receive TEST PREVIEW:', '@defaultReceiver');
+        const testEmail = prompt('Enter destination email address for TEST PREVIEW:', '@defaultReceiver');
         if (!testEmail || !testEmail.trim()) return;
 
-        const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
         const params = new URLSearchParams();
-        params.append('title', title);
-        params.append('version', version);
-        params.append('updateType', type);
-        params.append('description', desc);
+        params.append('title', document.getElementById('createTitle').value);
+        params.append('version', document.getElementById('createVersion').value);
+        params.append('updateType', document.getElementById('createUpdateType').value);
+        params.append('description', document.getElementById('createDescription').value);
+        params.append('actionRequired', document.getElementById('createActionRequired').value);
         params.append('testEmail', testEmail.trim());
 
         fetch('/DeveloperUpdates/SendTestEmail', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/x-www-form-urlencoded',
-                'RequestVerificationToken': token
+                'RequestVerificationToken': getAntiForgeryToken()
             },
             body: params.toString()
         })
         .then(r => r.json())
-        .then(res => {
-            alert(res.message);
-        })
-        .catch(err => {
-            console.error(err);
-            alert('Failed to send test email.');
-        });
+        .then(res => alert(res.message))
+        .catch(() => alert('Failed to send test email.'));
     }
 
     function escapeHtml(text) {
