@@ -49,22 +49,14 @@ namespace UPMS.Web.Controllers
         [HttpGet]
         public async Task<IActionResult> LookupBin(string query)
         {
-            if (string.IsNullOrWhiteSpace(query)) return Json(null);
-            string q = query.Trim().ToUpper();
-            string qClean = q.Replace(" ", "");
+            string q = SparepartService.CleanScanTerm(query);
+            if (q.Length == 0) return Json(null);
 
             var item = await _sparepartService.GetByBinAsync(q)
-                    ?? (q != qClean ? await _sparepartService.GetByBinAsync(qClean) : null);
+                    ?? await _sparepartService.GetByIdAsync(q);
             if (item != null)
             {
                 return Json(new { Bin = item.Bin ?? "", ItemName = item.Item, PartNumber = item.Id, item.CurrentStock, item.CurrentUnitPrice, BudgetCode = item.BudgetCode ?? "" });
-            }
-
-            var itemById = await _sparepartService.GetByIdAsync(q)
-                       ?? (q != qClean ? await _sparepartService.GetByIdAsync(qClean) : null);
-            if (itemById != null)
-            {
-                return Json(new { Bin = itemById.Bin ?? "", ItemName = itemById.Item, PartNumber = itemById.Id, itemById.CurrentStock, itemById.CurrentUnitPrice, BudgetCode = itemById.BudgetCode ?? "" });
             }
 
             return Json(null);
@@ -73,16 +65,12 @@ namespace UPMS.Web.Controllers
         [HttpGet]
         public async Task<IActionResult> SearchMasterData(string query)
         {
-            if (string.IsNullOrWhiteSpace(query) || query.Trim().Length < 2) return Json(new List<object>());
-            string q = query.Trim().ToLower();
+            string q = SparepartService.CleanScanTerm(query);
+            if (q.Length < 2) return Json(new List<object>());
 
-            var matches = await _db.MasterDatas
-                .AsNoTracking()
-                .Where(m => !m.IsDeleted && (
-                    m.Id.ToLower().Contains(q) ||
-                    m.Item.ToLower().Contains(q) ||
-                    (m.Bin != null && m.Bin.ToLower().Contains(q))
-                ))
+            var matches = await UPMS.Web.Helpers.SearchHelper
+                .ApplyMasterDataSearch(_db.MasterDatas.AsNoTracking().Where(m => !m.IsDeleted), q)
+                .OrderBy(m => m.Item)
                 .Take(10)
                 .Select(x => new
                 {

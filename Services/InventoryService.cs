@@ -121,21 +121,24 @@ namespace UPMS.Web.Services
 
         private async Task ProcessBarangMasukProcurementSyncAsync(BarangMasuk item, string username)
         {
-            MasterData? masterItem = null;
-            if (!string.IsNullOrWhiteSpace(item.PartNumber))
-            {
-                masterItem = await _db.MasterDatas.FirstOrDefaultAsync(m => m.Id == item.PartNumber && !m.IsDeleted);
-            }
-            if (masterItem == null && !string.IsNullOrWhiteSpace(item.Bin))
-            {
-                masterItem = await _db.MasterDatas.FirstOrDefaultAsync(m => m.Bin == item.Bin && !m.IsDeleted);
-            }
+            MasterData? masterItem = await SparepartService.FindByIdAsync(_db, item.PartNumber)
+                ?? await SparepartService.FindByBinAsync(_db, item.Bin);
             if (masterItem == null && !string.IsNullOrWhiteSpace(item.ItemName))
             {
-                masterItem = await _db.MasterDatas.FirstOrDefaultAsync(m => m.Item.ToLower() == item.ItemName.Trim().ToLower() && !m.IsDeleted);
+                var itemLower = item.ItemName.Trim().ToLowerInvariant();
+                masterItem = await _db.MasterDatas.FirstOrDefaultAsync(m => m.Item.Trim().ToLower() == itemLower && !m.IsDeleted);
             }
 
             if (masterItem == null) return;
+
+            if (!string.IsNullOrWhiteSpace(masterItem.Bin))
+            {
+                item.Bin = masterItem.Bin;
+            }
+            if (string.IsNullOrWhiteSpace(item.PartNumber))
+            {
+                item.PartNumber = masterItem.Id;
+            }
 
             masterItem.CurrentStock = (masterItem.CurrentStock ?? 0) + item.Qty;
             masterItem.LastUpdatedBy = string.IsNullOrWhiteSpace(username) ? "system" : username;
@@ -223,13 +226,11 @@ namespace UPMS.Web.Services
                     var entry = await _db.BarangMasuks.FirstOrDefaultAsync(b => b.Id == id);
                     if (entry == null) return false;
 
-                    if (!string.IsNullOrWhiteSpace(entry.Bin))
+                    var masterItem = await SparepartService.FindByIdAsync(_db, entry.PartNumber)
+                        ?? await SparepartService.FindByBinAsync(_db, entry.Bin);
+                    if (masterItem != null)
                     {
-                        var masterItem = await _db.MasterDatas.FirstOrDefaultAsync(m => m.Bin == entry.Bin && !m.IsDeleted);
-                        if (masterItem != null)
-                        {
-                            masterItem.CurrentStock = Math.Max(0, (masterItem.CurrentStock ?? 0) - entry.Qty);
-                        }
+                        masterItem.CurrentStock = Math.Max(0, (masterItem.CurrentStock ?? 0) - entry.Qty);
                     }
 
                     _db.BarangMasuks.Remove(entry);
@@ -358,15 +359,31 @@ namespace UPMS.Web.Services
                 query = query.Where(b => b.Tanggal <= end);
             }
 
-            if (!string.IsNullOrWhiteSpace(search))
+            foreach (var term in SearchHelper.SplitTerms(search))
             {
-                string term = search.Trim().ToLower();
+                var t = term;
+                var tc = SearchHelper.CompactToken(term);
                 query = query.Where(b =>
-                    b.ItemName.ToLower().Contains(term) ||
-                    (b.Bin != null && b.Bin.ToLower().Contains(term)) ||
-                    (b.PartNumber != null && b.PartNumber.ToLower().Contains(term)) ||
-                    (b.Pic != null && b.Pic.ToLower().Contains(term)) ||
-                    (b.Supplier != null && b.Supplier.ToLower().Contains(term))
+                    b.ItemName.ToLower().Contains(t) ||
+                    (b.Bin != null && b.Bin.ToLower().Contains(t)) ||
+                    (b.PartNumber != null && b.PartNumber.ToLower().Contains(t)) ||
+                    (b.PuNumber != null && b.PuNumber.ToLower().Contains(t)) ||
+                    (b.PoNumber != null && b.PoNumber.ToLower().Contains(t)) ||
+                    (b.BudgetCode != null && b.BudgetCode.ToLower().Contains(t)) ||
+                    (b.Pic != null && b.Pic.ToLower().Contains(t)) ||
+                    (b.Supplier != null && b.Supplier.ToLower().Contains(t)) ||
+                    (b.Remarks != null && b.Remarks.ToLower().Contains(t)) ||
+                    (b.ApprovalStatus != null && b.ApprovalStatus.ToLower().Contains(t)) ||
+                    (b.ApprovedBy != null && b.ApprovedBy.ToLower().Contains(t)) ||
+                    (b.ActionNote != null && b.ActionNote.ToLower().Contains(t)) ||
+                    b.Qty.ToString().Contains(t) ||
+                    (b.UnitPrice != null && b.UnitPrice.Value.ToString().Contains(t)) ||
+                    (tc.Length >= 2 && (
+                        (b.Bin != null && b.Bin.Replace("-", "").Replace(" ", "").Replace("_", "").Replace("/", "").Replace(".", "").ToLower().Contains(tc)) ||
+                        (b.PartNumber != null && b.PartNumber.Replace("-", "").Replace(" ", "").Replace("_", "").Replace("/", "").Replace(".", "").ToLower().Contains(tc)) ||
+                        (b.PuNumber != null && b.PuNumber.Replace("-", "").Replace(" ", "").Replace("_", "").Replace("/", "").Replace(".", "").ToLower().Contains(tc)) ||
+                        (b.BudgetCode != null && b.BudgetCode.Replace("-", "").Replace(" ", "").Replace("_", "").Replace("/", "").Replace(".", "").ToLower().Contains(tc))
+                    ))
                 );
             }
 
@@ -689,23 +706,40 @@ namespace UPMS.Web.Services
                 ));
             }
 
-            if (!string.IsNullOrWhiteSpace(search))
+            foreach (var term in SearchHelper.SplitTerms(search))
             {
-                string term = search.Trim().ToLower();
+                var t = term;
+                var tc = SearchHelper.CompactToken(term);
                 var matchingMachineIds = await _db.MachineMasters
                     .AsNoTracking()
-                    .Where(m => m.MachineCode.ToLower().Contains(term) || m.MachineName.ToLower().Contains(term))
+                    .Where(m =>
+                        m.MachineCode.ToLower().Contains(t) ||
+                        m.MachineName.ToLower().Contains(t) ||
+                        (m.Line != null && m.Line.ToLower().Contains(t)) ||
+                        (m.Area != null && m.Area.ToLower().Contains(t)))
                     .Select(m => m.Id)
                     .ToListAsync();
 
                 query = query.Where(b =>
-                    b.ItemName.ToLower().Contains(term) ||
-                    (b.Bin != null && b.Bin.ToLower().Contains(term)) ||
-                    (b.PartNumber != null && b.PartNumber.ToLower().Contains(term)) ||
-                    (b.MasterDataId != null && b.MasterDataId.ToLower().Contains(term)) ||
-                    (b.Pic != null && b.Pic.ToLower().Contains(term)) ||
-                    (b.Line != null && b.Line.ToLower().Contains(term)) ||
-                    (b.MachineId.HasValue && matchingMachineIds.Contains(b.MachineId.Value))
+                    b.ItemName.ToLower().Contains(t) ||
+                    (b.Bin != null && b.Bin.ToLower().Contains(t)) ||
+                    (b.PartNumber != null && b.PartNumber.ToLower().Contains(t)) ||
+                    (b.MasterDataId != null && b.MasterDataId.ToLower().Contains(t)) ||
+                    (b.Pic != null && b.Pic.ToLower().Contains(t)) ||
+                    (b.Line != null && b.Line.ToLower().Contains(t)) ||
+                    (b.MaintenanceType != null && b.MaintenanceType.ToLower().Contains(t)) ||
+                    (b.ApprovalStatus != null && b.ApprovalStatus.ToLower().Contains(t)) ||
+                    (b.ApprovedBy != null && b.ApprovedBy.ToLower().Contains(t)) ||
+                    (b.ActionNote != null && b.ActionNote.ToLower().Contains(t)) ||
+                    b.Qty.ToString().Contains(t) ||
+                    (b.UnitPrice != null && b.UnitPrice.Value.ToString().Contains(t)) ||
+                    (b.TotalCost != null && b.TotalCost.Value.ToString().Contains(t)) ||
+                    (b.MachineId.HasValue && matchingMachineIds.Contains(b.MachineId.Value)) ||
+                    (tc.Length >= 2 && (
+                        (b.Bin != null && b.Bin.Replace("-", "").Replace(" ", "").Replace("_", "").Replace("/", "").Replace(".", "").ToLower().Contains(tc)) ||
+                        (b.PartNumber != null && b.PartNumber.Replace("-", "").Replace(" ", "").Replace("_", "").Replace("/", "").Replace(".", "").ToLower().Contains(tc)) ||
+                        (b.MasterDataId != null && b.MasterDataId.Replace("-", "").Replace(" ", "").Replace("_", "").Replace("/", "").Replace(".", "").ToLower().Contains(tc))
+                    ))
                 );
             }
 

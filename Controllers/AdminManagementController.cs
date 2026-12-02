@@ -87,19 +87,8 @@ namespace UPMS.Web.Controllers
                 .AsNoTracking()
                 .ToListAsync();
 
-            // 2. Apply Filters
-            var filteredQuery = masterQuery;
-            if (!string.IsNullOrWhiteSpace(search))
-            {
-                var s = search.Trim().ToLower();
-                filteredQuery = filteredQuery.Where(m =>
-                    m.Id.ToLower().Contains(s) ||
-                    m.Item.ToLower().Contains(s) ||
-                    (m.Bin != null && m.Bin.ToLower().Contains(s)) ||
-                    (m.UpArea != null && m.UpArea.ToLower().Contains(s)) ||
-                    (m.Brand != null && m.Brand.ToLower().Contains(s))
-                );
-            }
+            // 2. Apply Filters (all MasterData columns + Supplier Offers)
+            var filteredQuery = UPMS.Web.Helpers.SearchHelper.ApplyMasterDataSearch(masterQuery, search, _db.SupplierOffers);
 
             if (!string.IsNullOrWhiteSpace(category))
             {

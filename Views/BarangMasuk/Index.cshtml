@@ -174,7 +174,7 @@
                         <div class="form-text text-muted fst-italic mb-1" style="font-size: 11px;">Cari Part Number / BIN / Item untuk auto-fill</div>
                         <div class="input-group input-group-sm bm-input-group">
                             <span class="input-group-text"><i class="bi bi-search text-primary"></i></span>
-                            <input type="text" id="refSearch" class="form-control form-control-sm" placeholder="Ketik minimal 2 karakter..." oninput="onRefSearch(this.value)" autocomplete="off" />
+                            <input type="text" id="refSearch" class="form-control form-control-sm" placeholder="Ketik minimal 2 karakter atau scan..." oninput="onRefSearch(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();lookupFromRefSearch(this.value);}" autocomplete="off" />
                         </div>
                         <div id="refSearchResults" class="list-group position-absolute w-100 ref-search-dropdown" style="display: none;"></div>
                     </div>
@@ -209,7 +209,7 @@
                             <label class="form-label small fw-bold text-secondary mb-1">BIN Location <span class="text-danger">*</span></label>
                             <div class="input-group input-group-sm bm-input-group">
                                 <span class="input-group-text"><i class="bi bi-geo-alt text-danger"></i></span>
-                                <input type="text" id="binLocation" name="Bin" class="form-control form-control-sm font-monospace text-uppercase" placeholder="Contoh: A1-1-001 / Scan..." oninput="onBinInput(this.value)" required />
+                                <input type="text" id="binLocation" name="Bin" class="form-control form-control-sm font-monospace text-uppercase" placeholder="Contoh: A1-1-001 / Scan..." oninput="onBinInput(this.value, false)" onkeydown="if(event.key==='Enter'){event.preventDefault();onBinInput(this.value, true);}" onblur="onBinInput(this.value, true)" autocomplete="off" required />
                             </div>
                         </div>
                     </div>
@@ -288,12 +288,23 @@
 
 <!-- Riwayat Transaksi Barang Masuk Card -->
 <div class="bm-card overflow-hidden mb-4">
-    <div class="card-header bg-light py-2 px-3 d-flex justify-content-between align-items-center border-bottom">
+    <div class="card-header bg-light py-2 px-3 d-flex flex-wrap justify-content-between align-items-center gap-2 border-bottom">
         <div class="d-flex align-items-center gap-2">
             <i class="bi bi-clock-history text-primary fw-bold"></i>
             <span class="fw-bold text-dark" style="font-size: 0.9rem;">Riwayat Transaksi Stock In</span>
+            <span class="text-muted small fw-medium">(@Model?.TotalCount.ToString("N0") Record(s))</span>
         </div>
-        <span class="text-muted small fw-medium">@Model?.TotalCount.ToString("N0") Record(s)</span>
+        <form method="get" asp-action="Index" class="d-flex align-items-center gap-1" style="min-width: 260px;">
+            <div class="input-group input-group-sm">
+                <span class="input-group-text bg-white"><i class="bi bi-search text-primary"></i></span>
+                <input type="text" name="search" value="@ViewBag.Search" class="form-control form-control-sm" placeholder="Cari BIN, Part #, Item, PO, Budget, PIC, Supplier, Status..." />
+                <button type="submit" class="btn btn-primary btn-sm px-3">Search</button>
+                @if (!string.IsNullOrWhiteSpace(ViewBag.Search as string))
+                {
+                    <a asp-action="Index" class="btn btn-outline-secondary btn-sm" title="Reset Search"><i class="bi bi-x-lg"></i></a>
+                }
+            </div>
+        </form>
     </div>
 
     <!-- Desktop & Tablet View (Table) -->
@@ -504,66 +515,102 @@
             }
         }
 
-        function selectMasterItem(item) {
-            document.getElementById("binLocation").value = item.bin !== '-' ? item.bin : '';
-            document.getElementById("partNumber").value = item.id || '';
-            document.getElementById("itemName").value = item.item || '';
-            document.getElementById("itemName").readOnly = true;
+        var binTimeout = null;
+        var binLookupSeq = 0;
 
+        function cleanScanInput(val) {
+            return (val || "").replace(/[\r\n\t]+/g, "").trim();
+        }
+
+        function applyMasterLookupData(data, syncBin) {
+            var binEl = document.getElementById("binLocation");
+            var itemEl = document.getElementById("itemName");
+            var partEl = document.getElementById("partNumber");
             var priceEl = document.getElementById("unitPriceInput");
-            if (priceEl && item.unitPrice && (!priceEl.value || parseFloat(priceEl.value) === 0)) {
-                priceEl.value = item.unitPrice;
+            var budgetEl = document.getElementById("budgetCodeInput");
+            var statusEl = document.getElementById("binStatus");
+
+            var prevPart = partEl ? partEl.value : "";
+            var matchedBin = data.bin && data.bin !== '-' ? data.bin : '';
+            if (syncBin && binEl && matchedBin) {
+                binEl.value = matchedBin;
+            }
+            if (partEl) partEl.value = data.partNumber || data.id || '';
+            if (itemEl) {
+                itemEl.value = data.itemName || data.item || '';
+                itemEl.readOnly = true;
+            }
+            var unitPrice = data.currentUnitPrice ?? data.unitPrice;
+            if (priceEl && unitPrice && (!priceEl.value || parseFloat(priceEl.value) === 0 || prevPart !== (data.partNumber || data.id || ''))) {
+                priceEl.value = unitPrice;
                 calcTotalMasukPrice();
             }
-
-            var budgetEl = document.getElementById("budgetCodeInput");
-            if (budgetEl) {
-                budgetEl.value = item.budgetCode || '';
+            if (budgetEl && (data.budgetCode || prevPart !== (data.partNumber || data.id || ''))) {
+                budgetEl.value = data.budgetCode || '';
             }
+            if (statusEl) {
+                statusEl.innerText = "Ditemukan di Master Data";
+                statusEl.className = "small fw-semibold text-success";
+            }
+        }
 
-            var statusEl = document.getElementById("binStatus");
-            statusEl.innerText = "Ditemukan di Master Data";
-            statusEl.className = "small fw-semibold text-success";
+        function selectMasterItem(item) {
+            applyMasterLookupData(item, true);
             document.getElementById("refSearch").value = "";
         }
 
-        function onBinInput(val) {
+        function lookupFromRefSearch(val) {
+            var q = cleanScanInput(val);
+            var resultsBox = document.getElementById("refSearchResults");
+            if (resultsBox) resultsBox.style.display = "none";
+            if (q.length < 2) return;
+
+            fetch('/BarangMasuk/LookupBin?query=' + encodeURIComponent(q))
+                .then(res => res.json())
+                .then(data => {
+                    if (data) {
+                        applyMasterLookupData(data, true);
+                        document.getElementById("refSearch").value = "";
+                    } else {
+                        onRefSearch(q);
+                    }
+                })
+                .catch(err => console.error(err));
+        }
+
+        function onBinInput(val, immediate) {
+            clearTimeout(binTimeout);
+            var cleaned = cleanScanInput(val);
             var statusEl = document.getElementById("binStatus");
             var itemEl = document.getElementById("itemName");
             var partEl = document.getElementById("partNumber");
 
-            if (!val || val.trim().length < 2) {
-                statusEl.innerText = "";
-                itemEl.readOnly = false;
+            if (!cleaned || cleaned.length < 2) {
+                if (statusEl) statusEl.innerText = "";
+                if (itemEl) itemEl.readOnly = false;
                 return;
             }
 
-            fetch('/BarangMasuk/LookupBin?query=' + encodeURIComponent(val.trim()))
-                .then(res => res.json())
-                .then(data => {
-                    if (data) {
-                        var prevPart = partEl.value;
-                        itemEl.value = data.itemName || '';
-                        partEl.value = data.partNumber || '';
-                        var priceEl = document.getElementById("unitPriceInput");
-                        if (priceEl && data.currentUnitPrice && (!priceEl.value || parseFloat(priceEl.value) === 0)) {
-                            priceEl.value = data.currentUnitPrice;
-                            calcTotalMasukPrice();
+            var seq = ++binLookupSeq;
+            var delay = immediate ? 0 : 150;
+            binTimeout = setTimeout(function () {
+                fetch('/BarangMasuk/LookupBin?query=' + encodeURIComponent(cleaned))
+                    .then(res => res.json())
+                    .then(data => {
+                        if (seq !== binLookupSeq) return;
+                        if (data) {
+                            applyMasterLookupData(data, !!immediate);
+                        } else {
+                            if (partEl) partEl.value = "";
+                            if (itemEl) itemEl.readOnly = false;
+                            if (statusEl) {
+                                statusEl.innerText = "BIN baru - isi nama item manual";
+                                statusEl.className = "small fw-semibold text-warning";
+                            }
                         }
-                        var budgetEl = document.getElementById("budgetCodeInput");
-                        if (budgetEl && (data.budgetCode || prevPart !== (data.partNumber || ''))) {
-                            budgetEl.value = data.budgetCode || '';
-                        }
-                        itemEl.readOnly = true;
-                        statusEl.innerText = "Ditemukan di Master Data";
-                        statusEl.className = "small fw-semibold text-success";
-                    } else {
-                        itemEl.readOnly = false;
-                        statusEl.innerText = "BIN baru - isi nama item manual";
-                        statusEl.className = "small fw-semibold text-warning";
-                    }
-                })
-                .catch(err => console.error(err));
+                    })
+                    .catch(err => console.error(err));
+            }, delay);
         }
 
         function resetMasukForm() {
@@ -577,9 +624,13 @@
         }
 
         document.getElementById("masukForm")?.addEventListener("submit", function (e) {
+            var binEl = document.getElementById("binLocation");
             var puEl = document.getElementById("puNumberInput");
             var priceEl = document.getElementById("unitPriceInput");
             var budgetEl = document.getElementById("budgetCodeInput");
+            if (binEl) {
+                binEl.value = cleanScanInput(binEl.value).toUpperCase();
+            }
             if (puEl) {
                 puEl.value = puEl.value.trim();
                 syncPuAndPo(puEl.value);

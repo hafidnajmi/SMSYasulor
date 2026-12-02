@@ -233,13 +233,7 @@ namespace UPMS.Web.Controllers
 
             if (!string.IsNullOrWhiteSpace(search))
             {
-                var term = search.Trim();
-                monthFiltered = monthFiltered.Where(p =>
-                    (!string.IsNullOrEmpty(p.Title) && p.Title.Contains(term, StringComparison.OrdinalIgnoreCase)) ||
-                    (!string.IsNullOrEmpty(p.MachineName) && p.MachineName.Contains(term, StringComparison.OrdinalIgnoreCase)) ||
-                    (!string.IsNullOrEmpty(p.MachineCode) && p.MachineCode.Contains(term, StringComparison.OrdinalIgnoreCase)) ||
-                    (!string.IsNullOrEmpty(p.Technician) && p.Technician.Contains(term, StringComparison.OrdinalIgnoreCase)) ||
-                    (!string.IsNullOrEmpty(p.Notes) && p.Notes.Contains(term, StringComparison.OrdinalIgnoreCase)));
+                monthFiltered = monthFiltered.Where(p => MatchesPmSearch(p, search, machines));
             }
 
             var monthEvents = monthFiltered.ToList();
@@ -1615,13 +1609,7 @@ namespace UPMS.Web.Controllers
 
             if (!string.IsNullOrWhiteSpace(search))
             {
-                var term = search.Trim();
-                filtered = filtered.Where(p =>
-                    (!string.IsNullOrEmpty(p.Title) && p.Title.Contains(term, StringComparison.OrdinalIgnoreCase)) ||
-                    (!string.IsNullOrEmpty(p.MachineName) && p.MachineName.Contains(term, StringComparison.OrdinalIgnoreCase)) ||
-                    (!string.IsNullOrEmpty(p.MachineCode) && p.MachineCode.Contains(term, StringComparison.OrdinalIgnoreCase)) ||
-                    (!string.IsNullOrEmpty(p.Technician) && p.Technician.Contains(term, StringComparison.OrdinalIgnoreCase)) ||
-                    (!string.IsNullOrEmpty(p.Notes) && p.Notes.Contains(term, StringComparison.OrdinalIgnoreCase)));
+                filtered = filtered.Where(p => MatchesPmSearch(p, search, masterMachines));
             }
 
             var data = filtered.ToList();
@@ -1702,6 +1690,23 @@ namespace UPMS.Web.Controllers
                 if (trimmed.StartsWith("J") || trimmed.StartsWith("T")) return "UP1";
             }
             return "UP2";
+        }
+
+        private static bool MatchesPmSearch(PmSchedule p, string? search, List<MachineMaster> machines)
+        {
+            return UPMS.Web.Helpers.SearchHelper.MatchesAllTerms(
+                search,
+                p.Title,
+                p.MachineName,
+                p.MachineCode,
+                p.Technician,
+                p.Notes,
+                p.UpArea ?? ResolveUpArea(p, machines),
+                p.Status,
+                p.StatusDisplayLabel,
+                p.DisplayStatusCategory,
+                p.SourceStatus,
+                p.ScheduledDate);
         }
 
         public static string ResolveUpArea(PmSchedule p, List<MachineMaster> masterMachines)

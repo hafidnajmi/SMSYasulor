@@ -625,9 +625,16 @@
             var matchLine    = !line    || (item.line || '').toLowerCase() === line;
             var matchMachine = !machine || (item.machineName || '').toLowerCase().includes(machine);
             var matchFreq    = !freq    || (item.frequency || '').toLowerCase() === freq;
-            var matchSearch  = !search  ||
-                (item.sparepartId || '').toLowerCase().includes(search) ||
-                (item.sparepartName || '').toLowerCase().includes(search);
+            var matchSearch  = !search || [
+                item.sparepartId,
+                item.sparepartName,
+                item.line,
+                item.machineName,
+                item.frequency,
+                item.targetMonths,
+                item.durationMin,
+                item.qty
+            ].some(v => (v !== null && v !== undefined ? String(v) : '').toLowerCase().includes(search));
             return matchLine && matchMachine && matchFreq && matchSearch;
         });
         renderTable(filtered);

@@ -101,12 +101,11 @@ namespace UPMS.Web.Controllers
 
             if (!string.IsNullOrWhiteSpace(search))
             {
-                string s = search.Trim();
-                filtered = filtered.Where(u =>
-                    (u.Title?.Contains(s, StringComparison.OrdinalIgnoreCase) ?? false) ||
-                    (u.Version?.Contains(s, StringComparison.OrdinalIgnoreCase) ?? false) ||
-                    (u.Description?.Contains(s, StringComparison.OrdinalIgnoreCase) ?? false) ||
-                    (u.CreatedBy?.Contains(s, StringComparison.OrdinalIgnoreCase) ?? false));
+                filtered = filtered.Where(u => UPMS.Web.Helpers.SearchHelper.MatchesAllTerms(
+                    search,
+                    u.Title, u.Version, u.UpdateType, u.Description, u.ActionRequired,
+                    u.TargetAudience, u.ReleaseStatus, u.CreatedBy, u.RecipientEmails,
+                    u.ReleaseDate ?? u.CreatedAt));
             }
 
             string sortMode = string.IsNullOrWhiteSpace(sort) ? "latest" : sort.Trim().ToLowerInvariant();

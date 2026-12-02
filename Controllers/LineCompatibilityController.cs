@@ -95,10 +95,6 @@ namespace UPMS.Web.Controllers
             {
                 var area = GetLineArea(line);
 
-                // filter by lineSearch
-                if (!string.IsNullOrEmpty(vm.LineSearch) && !line.ToLower().Contains(vm.LineSearch.ToLower()))
-                    continue;
-
                 // filter by areaFilter
                 if (!string.IsNullOrEmpty(vm.AreaFilter) && !area.Equals(vm.AreaFilter, StringComparison.OrdinalIgnoreCase))
                     continue;
@@ -113,6 +109,9 @@ namespace UPMS.Web.Controllers
                 // Health status calculation
                 string healthStatus = "Healthy";
                 if (pendingReview > 0) healthStatus = "Warning";
+
+                if (!UPMS.Web.Helpers.SearchHelper.MatchesAllTerms(vm.LineSearch, line, area, healthStatus, compatiblePartsCount, totalMachines))
+                    continue;
 
                 lineHealthList.Add(new LineHealthDto
                 {
@@ -166,17 +165,19 @@ namespace UPMS.Web.Controllers
 
                 var allParts = allMasterParts.Where(m => combinedPartIds.Contains(m.Id)).ToList();
 
-                // Apply detailSearch (search by Part #, Item Name, Machine, Bin, Category)
+                // Apply detailSearch across all part & mapping columns
                 if (!string.IsNullOrWhiteSpace(detailSearch))
                 {
-                    var q = detailSearch.Trim().ToLower();
                     allParts = allParts.Where(p =>
-                        (p.Id?.ToLower().Contains(q) ?? false) ||
-                        (p.Item?.ToLower().Contains(q) ?? false) ||
-                        (p.Machine?.ToLower().Contains(q) ?? false) ||
-                        (p.Bin?.ToLower().Contains(q) ?? false) ||
-                        (p.Category?.ToLower().Contains(q) ?? false)
-                    ).ToList();
+                    {
+                        var mapping = lineMappings.FirstOrDefault(m => m.SparepartId == p.Id && IsLineMatch(m.MappingSource, selectedLine));
+                        var statusDisplay = (mapping?.Approved == 1 || mapping == null) ? "Approved" : "Pending";
+                        return UPMS.Web.Helpers.SearchHelper.MatchesAllTerms(
+                            detailSearch,
+                            p.Id, p.Item, p.Detail, p.Brand, p.Machine, p.UpArea, p.Bin, p.Line,
+                            p.Category, p.Frequency, p.BudgetCode, p.CurrentStock, p.CurrentUnitPrice,
+                            mapping?.MappingSource ?? selectedLine, statusDisplay);
+                    }).ToList();
                 }
 
                 vm.SelectedLineData = lineHealthList.FirstOrDefault(l => l.LineCode == selectedLine);
@@ -185,11 +186,10 @@ namespace UPMS.Web.Controllers
                 vm.MachinesInLine = allMachines.Where(m => IsLineMatch(m.Line, selectedLine)).ToList();
                 if (!string.IsNullOrWhiteSpace(detailSearch) && kpiTab == "machines")
                 {
-                    var q = detailSearch.Trim().ToLower();
                     vm.MachinesInLine = vm.MachinesInLine.Where(m =>
-                        (m.MachineCode?.ToLower().Contains(q) ?? false) ||
-                        (m.MachineName?.ToLower().Contains(q) ?? false) ||
-                        (m.MachineType?.ToLower().Contains(q) ?? false)
+                        UPMS.Web.Helpers.SearchHelper.MatchesAllTerms(
+                            detailSearch,
+                            m.MachineCode, m.MachineName, m.MachineType, m.Line, m.Area, m.Manufacturer, m.Model, m.Status)
                     ).ToList();
                 }
                 else if (kpiTab == "pending")
@@ -233,12 +233,9 @@ namespace UPMS.Web.Controllers
             // ── MACHINE COMPATIBILITY TAB ─────────────────────────────────────────
             if (vm.SubTab == "machine")
             {
-                var allSpareparts = await _db.MasterDatas.AsNoTracking().Where(m => !m.IsDeleted).ToListAsync();
-                if (!string.IsNullOrEmpty(spSearch))
-                    allSpareparts = allSpareparts.Where(p =>
-                        (p.Id?.ToLower().Contains(spSearch.ToLower()) ?? false) ||
-                        (p.Item?.ToLower().Contains(spSearch.ToLower()) ?? false) ||
-                        (p.Bin?.ToLower().Contains(spSearch.ToLower()) ?? false)).ToList();
+                var spQuery = UPMS.Web.Helpers.SearchHelper.ApplyMasterDataSearch(
+                    _db.MasterDatas.AsNoTracking().Where(m => !m.IsDeleted), spSearch);
+                var allSpareparts = await spQuery.OrderBy(m => m.Id).ToListAsync();
 
                 vm.AllSpareparts = allSpareparts.Take(50).ToList();
 
