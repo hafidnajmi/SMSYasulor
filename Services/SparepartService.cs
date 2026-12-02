@@ -30,30 +30,7 @@ namespace UPMS.Web.Services
         {
             var query = _db.MasterDatas.Where(m => !m.IsDeleted).AsNoTracking();
 
-            if (!string.IsNullOrWhiteSpace(search))
-            {
-                // Multi-term tokenized search: Splits keywords so users can search across Item, Detail & Brand effortlessly
-                // e.g. "sensor festo" or "bearing 6205 skf" matches across Item, Detail, Brand, etc.
-                var terms = search.Trim()
-                    .Split(new[] { ' ', ',', '+', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                    .Select(t => t.ToLower())
-                    .Distinct()
-                    .ToList();
-
-                foreach (var term in terms)
-                {
-                    var t = term;
-                    query = query.Where(m =>
-                        (m.Item != null && m.Item.ToLower().Contains(t)) ||
-                        (m.Detail != null && m.Detail.ToLower().Contains(t)) ||
-                        (m.Brand != null && m.Brand.ToLower().Contains(t)) ||
-                        (m.Id != null && m.Id.ToLower().Contains(t)) ||
-                        (m.Bin != null && m.Bin.ToLower().Contains(t)) ||
-                        (m.Machine != null && m.Machine.ToLower().Contains(t)) ||
-                        (m.Line != null && m.Line.ToLower().Contains(t))
-                    );
-                }
-            }
+            query = UPMS.Web.Helpers.SearchHelper.ApplyMasterDataSearch(query, search);
 
             if (!string.IsNullOrWhiteSpace(upArea))
             {
@@ -78,7 +55,8 @@ namespace UPMS.Web.Services
 
             if (!string.IsNullOrWhiteSpace(bin))
             {
-                query = query.Where(m => m.Bin == bin);
+                var binLower = CleanScanTerm(bin).ToLowerInvariant();
+                query = query.Where(m => m.Bin != null && m.Bin.Trim().ToLower() == binLower);
             }
 
             if (!string.IsNullOrWhiteSpace(stockStatus))
@@ -122,16 +100,49 @@ namespace UPMS.Web.Services
             };
         }
 
-        public async Task<MasterData?> GetByIdAsync(string id)
+        public static string CleanScanTerm(string? value)
+            => string.IsNullOrWhiteSpace(value)
+                ? string.Empty
+                : value.Replace("\r", "").Replace("\n", "").Replace("\t", "").Trim();
+
+        public static string CompactScanTerm(string? value)
         {
-            return await _db.MasterDatas.FirstOrDefaultAsync(m => m.Id == id && !m.IsDeleted);
+            var cleaned = CleanScanTerm(value);
+            if (cleaned.Length == 0) return string.Empty;
+            return new string(cleaned.Where(c => !char.IsWhiteSpace(c) && c != '-' && c != '_' && c != '/' && c != '.').ToArray()).ToLowerInvariant();
         }
 
-        public async Task<MasterData?> GetByBinAsync(string bin)
+        public static async Task<MasterData?> FindByIdAsync(UpmsDbContext db, string? id)
         {
-            if (string.IsNullOrWhiteSpace(bin)) return null;
-            return await _db.MasterDatas.FirstOrDefaultAsync(m => m.Bin == bin && !m.IsDeleted);
+            var cleaned = CleanScanTerm(id);
+            if (cleaned.Length == 0) return null;
+            var lower = cleaned.ToLowerInvariant();
+            var exact = await db.MasterDatas.FirstOrDefaultAsync(m => !m.IsDeleted && m.Id.Trim().ToLower() == lower);
+            if (exact != null) return exact;
+
+            var compact = CompactScanTerm(cleaned);
+            if (compact.Length == 0) return null;
+            return await db.MasterDatas.FirstOrDefaultAsync(m => !m.IsDeleted &&
+                m.Id.Replace("-", "").Replace(" ", "").Replace("_", "").Replace("/", "").Replace(".", "").ToLower() == compact);
         }
+
+        public static async Task<MasterData?> FindByBinAsync(UpmsDbContext db, string? bin)
+        {
+            var cleaned = CleanScanTerm(bin);
+            if (cleaned.Length == 0) return null;
+            var lower = cleaned.ToLowerInvariant();
+            var exact = await db.MasterDatas.FirstOrDefaultAsync(m => !m.IsDeleted && m.Bin != null && m.Bin.Trim().ToLower() == lower);
+            if (exact != null) return exact;
+
+            var compact = CompactScanTerm(cleaned);
+            if (compact.Length == 0) return null;
+            return await db.MasterDatas.FirstOrDefaultAsync(m => !m.IsDeleted && m.Bin != null &&
+                m.Bin.Replace("-", "").Replace(" ", "").Replace("_", "").Replace("/", "").Replace(".", "").ToLower() == compact);
+        }
+
+        public Task<MasterData?> GetByIdAsync(string id) => FindByIdAsync(_db, id);
+
+        public Task<MasterData?> GetByBinAsync(string bin) => FindByBinAsync(_db, bin);
 
         public async Task<List<MasterData>> GetLowStockItemsAsync(int top = 5)
         {

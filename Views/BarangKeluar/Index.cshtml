@@ -293,12 +293,24 @@
 
 <!-- Riwayat Transaksi Barang Keluar Card -->
 <div class="bk-card overflow-hidden mb-4">
-    <div class="card-header bg-light py-2 px-3 d-flex justify-content-between align-items-center border-bottom">
+    <div class="card-header bg-light py-2 px-3 d-flex flex-wrap justify-content-between align-items-center gap-2 border-bottom">
         <div class="d-flex align-items-center gap-2">
             <i class="bi bi-clock-history text-danger fw-bold"></i>
             <span class="fw-bold text-dark" style="font-size: 0.9rem;">Riwayat Transaksi Stock Out</span>
+            <span class="text-muted small fw-medium">(@Model?.TotalCount.ToString("N0") Record(s))</span>
         </div>
-        <span class="text-muted small fw-medium">@Model?.TotalCount.ToString("N0") Record(s)</span>
+        <form method="get" asp-action="Index" class="d-flex align-items-center gap-1" style="min-width: 260px;">
+            <input type="hidden" name="dept" value="@ViewBag.ActiveDept" />
+            <div class="input-group input-group-sm">
+                <span class="input-group-text bg-white"><i class="bi bi-search text-danger"></i></span>
+                <input type="text" name="search" value="@ViewBag.Search" class="form-control form-control-sm" placeholder="Cari BIN, Part #, Item, Line, Mesin, Maint Type, PIC, Status..." />
+                <button type="submit" class="btn btn-danger btn-sm px-3">Search</button>
+                @if (!string.IsNullOrWhiteSpace(ViewBag.Search as string))
+                {
+                    <a asp-action="Index" asp-route-dept="@ViewBag.ActiveDept" class="btn btn-outline-secondary btn-sm" title="Reset Search"><i class="bi bi-x-lg"></i></a>
+                }
+            </div>
+        </form>
     </div>
 
     <!-- Desktop & Tablet View (Table) -->
@@ -336,14 +348,7 @@
                                 <td class="small">
                                     @if (!string.IsNullOrEmpty(item.MaintenanceType))
                                     {
-                                        if (item.MaintenanceType.Equals("Overhoul", StringComparison.OrdinalIgnoreCase))
-                                        {
-                                            <span class="badge border fw-bold text-dark" style="background-color: #FFD300; font-size: 11px;">Overhoul</span>
-                                        }
-                                        else
-                                        {
-                                            <span class="text-secondary">@item.MaintenanceType</span>
-                                        }
+                                        <span class="text-secondary">@item.MaintenanceType</span>
                                     }
                                     else
                                     {
@@ -423,18 +428,9 @@
                         }
                         @if (!string.IsNullOrEmpty(item.MaintenanceType))
                         {
-                            if (item.MaintenanceType.Equals("Overhoul", StringComparison.OrdinalIgnoreCase))
-                            {
-                                <span class="badge border fw-bold text-dark" style="background-color: #FFD300; font-size: 11px;">
-                                    Overhoul
-                                </span>
-                            }
-                            else
-                            {
-                                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle" style="font-size: 11px;">
-                                    @item.MaintenanceType
-                                </span>
-                            }
+                            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle" style="font-size: 11px;">
+                                @item.MaintenanceType
+                            </span>
                         }
                     </div>
 

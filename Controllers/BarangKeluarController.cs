@@ -129,15 +129,12 @@ namespace UPMS.Web.Controllers
         [HttpGet]
         public async Task<IActionResult> SearchMasterData(string query)
         {
-            if (string.IsNullOrWhiteSpace(query)) return Json(new List<object>());
-            string term = query.Trim().ToLower();
+            string term = SparepartService.CleanScanTerm(query);
+            if (term.Length == 0) return Json(new List<object>());
 
-            var results = await _db.MasterDatas
-                .Where(m => !m.IsDeleted && (
-                    m.Id.ToLower().Contains(term) ||
-                    m.Item.ToLower().Contains(term) ||
-                    (m.Bin != null && m.Bin.ToLower().Contains(term))
-                ))
+            var results = await UPMS.Web.Helpers.SearchHelper
+                .ApplyMasterDataSearch(_db.MasterDatas.AsNoTracking().Where(m => !m.IsDeleted), term)
+                .OrderBy(m => m.Item)
                 .Take(15)
                 .Select(m => new {
                     id = m.Id,
@@ -155,22 +152,14 @@ namespace UPMS.Web.Controllers
         [HttpGet]
         public async Task<IActionResult> LookupBarcode(string query)
         {
-            if (string.IsNullOrWhiteSpace(query)) return Json(null);
-            string term = query.Trim();
-            string termClean = term.Replace(" ", "");
+            string term = SparepartService.CleanScanTerm(query);
+            if (term.Length == 0) return Json(null);
 
-            var itemByBin = await _sparepartService.GetByBinAsync(term)
-                         ?? (term != termClean ? await _sparepartService.GetByBinAsync(termClean) : null);
-            if (itemByBin != null)
+            var found = await _sparepartService.GetByBinAsync(term)
+                     ?? await _sparepartService.GetByIdAsync(term);
+            if (found != null)
             {
-                return Json(new { MasterDataId = itemByBin.Id, itemByBin.Bin, ItemName = itemByBin.Item, itemByBin.CurrentStock, itemByBin.CurrentUnitPrice });
-            }
-
-            var itemById = await _sparepartService.GetByIdAsync(term)
-                        ?? (term != termClean ? await _sparepartService.GetByIdAsync(termClean) : null);
-            if (itemById != null)
-            {
-                return Json(new { MasterDataId = itemById.Id, Bin = itemById.Bin ?? "", ItemName = itemById.Item, itemById.CurrentStock, itemById.CurrentUnitPrice });
+                return Json(new { MasterDataId = found.Id, Bin = found.Bin ?? "", ItemName = found.Item, found.CurrentStock, found.CurrentUnitPrice });
             }
 
             return Json(null);

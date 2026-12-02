@@ -441,17 +441,22 @@
 
     <!-- Approval Barang Keluar Content (Matching Python ApprovalBarangKeluarContent) -->
     <div class="ems-filter-card mb-4" style="border-radius:0;">
-        <div class="ems-filter-header d-block p-3 border-bottom bg-light">
-            <h5 class="fw-bold mb-1" style="color: #0F4C81; font-family: Arial, sans-serif;">
-                Barang Keluar Approvals Queue
-            </h5>
-            <p class="text-muted small mb-0" style="font-family: Arial, sans-serif;">
-                Approve or reject outgoing sparepart transactions requested by users.
-            </p>
+        <div class="ems-filter-header d-flex flex-wrap justify-content-between align-items-center gap-2 p-3 border-bottom bg-light">
+            <div>
+                <h5 class="fw-bold mb-1" style="color: #0F4C81; font-family: Arial, sans-serif;">
+                    Barang Keluar Approvals Queue
+                </h5>
+                <p class="text-muted small mb-0" style="font-family: Arial, sans-serif;">
+                    Approve or reject outgoing sparepart transactions requested by users.
+                </p>
+            </div>
+            <div style="min-width: 260px;">
+                <input type="text" id="approvalsSearchInput" onkeyup="filterTableRows('approvalsSearchInput', '#approvalsTable tbody tr')" class="form-control form-control-sm" placeholder="🔍 Search semua kolom (tanggal, part, item, line, PIC, submitter)..." style="border-radius:0;" />
+            </div>
         </div>
         <div class="p-0">
             <div class="table-responsive">
-                <table class="table-ems mb-0" style="font-family: Arial, sans-serif;">
+                <table class="table-ems mb-0" id="approvalsTable" style="font-family: Arial, sans-serif;">
                     <thead>
                         <tr style="background-color: #F8FAFC;">
                             <th style="font-family: Arial, sans-serif;">TANGGAL</th>
@@ -1445,17 +1450,18 @@
             });
         }
 
-        function filterBiddingTable() {
-            var search = document.getElementById("biddingSearchInput").value.toLowerCase();
-            var rows = document.querySelectorAll("#biddingTable tbody tr");
+        function filterTableRows(inputId, rowSelector) {
+            var inputEl = document.getElementById(inputId);
+            var search = (inputEl ? inputEl.value : "").toLowerCase().trim();
+            var rows = document.querySelectorAll(rowSelector);
             rows.forEach(function(row) {
-                var text = row.innerText.toLowerCase();
-                if (!search || text.includes(search)) {
-                    row.style.display = "";
-                } else {
-                    row.style.display = "none";
-                }
+                var text = (row.innerText || "").toLowerCase();
+                row.style.display = (!search || text.includes(search)) ? "" : "none";
             });
+        }
+
+        function filterBiddingTable() {
+            filterTableRows("biddingSearchInput", "#biddingTable tbody tr");
         }
 
         function openEditMappingModal(id, partInfo, currentLine) {

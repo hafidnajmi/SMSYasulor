@@ -40,9 +40,9 @@ namespace UPMS.Web.Controllers
 
             var query = _db.Suppliers.AsNoTracking();
 
-            if (!string.IsNullOrWhiteSpace(search))
+            foreach (var t in UPMS.Web.Helpers.SearchHelper.SplitTerms(search))
             {
-                string term = search.Trim().ToLower();
+                var term = t;
                 query = query.Where(s =>
                     s.Name.ToLower().Contains(term) ||
                     (s.Pic != null && s.Pic.ToLower().Contains(term)) ||
