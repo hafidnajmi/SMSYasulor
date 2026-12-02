@@ -246,7 +246,7 @@ public static class FeasibilityCalculator
             var first = Enumerable.Range(0, n).First(i => kv.Value[i]);
             var affected = bulksInOrders.Where(b => RmOfBulk(b).Contains(kv.Key)).OrderBy(b => b).ToList();
             return new RmShortage(p.Material, p.Description, p.Vendor, p.StockOk,
-                weeks.ToDictionary(w => w.Label, w => p.Projected.GetValueOrDefault(w.Label) - p.SupplierStock),
+                weeks.GroupBy(w => w.Label).ToDictionary(g => g.Key, g => p.Projected.GetValueOrDefault(g.Key) - p.SupplierStock),
                 weeks[first].Label, affected);
         }).OrderByDescending(r => r.AffectedBulks.Count > 0).ThenBy(r => r.FirstKoWeek).ThenBy(r => r.Material).ToList();
 

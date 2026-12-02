@@ -79,18 +79,21 @@ public static class FormatCodeParser
                     var field = (all[1][i]?.ToString() ?? "").Split('-')[0];
                     if (field is "MOD" or "Speed" or "EEM") cols.Add((i, d.ToString("yyyy-MM"), field));
                 }
+                var byCode = new Dictionary<string, Dictionary<string, MonthParams>>(StringComparer.OrdinalIgnoreCase);
                 foreach (var r in all.Skip(2))
                 {
                     var code = Cell.Str(r, 0);
                     if (code.Length == 0) continue;
-                    var by = new Dictionary<string, MonthParams>();
+                    if (!byCode.TryGetValue(code, out var by))
+                        byCode[code] = by = new Dictionary<string, MonthParams>();
                     foreach (var grp in cols.GroupBy(c => c.Period))
                     {
                         double Get(string f) => grp.Where(c => c.Field == f).Select(c => Cell.Num(r, c.Col)).FirstOrDefault();
                         by[grp.Key] = new MonthParams(Get("MOD"), Get("Speed"), Get("EEM"));
                     }
-                    monthly.Add(new FormatMonthly(code, by));
                 }
+                foreach (var kv in byCode)
+                    monthly.Add(new FormatMonthly(kv.Key, kv.Value));
             }
         }
         return new FormatCodeData(items, monthly);

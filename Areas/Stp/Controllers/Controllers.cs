@@ -106,7 +106,8 @@ public class FeasibilityController(FeasibilityService feasibility, Collaboration
         if (view.Report is { } r)
         {
             ViewBag.PmSchedule = await collab.PmScheduleAsync(r.AsOf, r.Orders.Count == 0 ? r.AsOf : DateOnly.FromDateTime(r.Orders.Max(o => o.Order.End)), ct);
-            ViewBag.Summary = await BuildSummaryAsync(r, ct);
+            try { ViewBag.Summary = await BuildSummaryAsync(r, ct); }
+            catch { ViewBag.Summary = null; }
         }
         return View(view);
     }

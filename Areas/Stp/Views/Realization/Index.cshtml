@@ -37,7 +37,7 @@
 {
     <div class="alert alert-info">
         <i class="bi bi-info-circle"></i> @Model.Error
-        @if (User.IsInRole(Roles.Stp)) { <a asp-controller="Upload" asp-action="Index" class="alert-link ms-1">Upload data</a> }
+        @if (CurrentUser.From(User).IsStp) { <a asp-controller="Upload" asp-action="Index" class="alert-link ms-1">Upload data</a> }
     </div>
 }
 else if (r is not null)
@@ -98,7 +98,7 @@ else if (r is not null)
             <details class="mt-2" @(monthOt.Count > 0 ? "open" : "")>
                 <summary class="small fw-semibold">Lembur (overtime) di hari libur · @monthOt.Count entri bulan ini</summary>
                 <div class="small-muted mb-2">Line yang diisi boleh jalan di tanggal libur/weekend: hari kerja &amp; target line itu bertambah (3 shift = 1 hari), dan shift tersedia di Plan &amp; Kapasitas ikut bertambah.</div>
-                @if (User.IsInRole(Roles.Stp))
+                @if (CurrentUser.From(User).IsStp)
                 {
                     <form method="post" asp-action="AddOvertime" class="row g-2 align-items-end mb-2">
                         <input type="hidden" name="period" value="@Model.Period" />
@@ -120,7 +120,7 @@ else if (r is not null)
                         @foreach (var o in monthOt)
                         {
                             <tr><td>@o.Date.ToString("ddd, dd MMM", id)</td><td>@o.Line</td><td class="num">@o.Shifts</td>
-                                <td class="text-end">@if (User.IsInRole(Roles.Stp))
+                                <td class="text-end">@if (CurrentUser.From(User).IsStp)
                                 {
                                     <form method="post" asp-action="RemoveOvertime" class="d-inline">
                                         <input type="hidden" name="period" value="@Model.Period" /><input type="hidden" name="date" value="@o.Date.ToString("yyyy-MM-dd")" /><input type="hidden" name="line" value="@o.Line" />

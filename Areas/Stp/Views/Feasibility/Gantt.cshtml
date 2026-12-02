@@ -47,7 +47,7 @@
 @if (Model.Error is not null)
 {
     <div class="alert alert-info"><i class="bi bi-info-circle"></i> @Model.Error
-        @if (User.IsInRole(Roles.Stp)) { <a asp-controller="Upload" asp-action="Index" class="alert-link ms-1">Upload data</a> }</div>
+        @if (CurrentUser.From(User).IsStp) { <a asp-controller="Upload" asp-action="Index" class="alert-link ms-1">Upload data</a> }</div>
     return;
 }
 @if (Model.Warning is not null)
@@ -215,7 +215,7 @@
             h += '</tbody></table></div><div class="small-muted">Stock saat ini = Unrestricted + QI (snapshot upload Stock). Tersedia untuk order ini = stock setelah dipakai order-order yang mulai lebih dulu.</div>';
         } else if (o.bulk) h += '<div class="text-muted">Order bulk: tidak memakai packaging material.</div>';
         else if (o.bom) h += '<div class="text-success"><i class="bi bi-check-circle"></i> Semua packaging material tersedia dari stock.</div>';
-        if (canFeedback) h += `<div class="mt-3"><a class="btn btn-sm btn-outline-primary" href="/Feedback?order=${encodeURIComponent(o.ord)}&material=${encodeURIComponent(o.prod)}&line=${encodeURIComponent(o.line)}"><i class="bi bi-chat-square-text"></i> Beri feedback</a></div>`;
+        if (canFeedback) h += `<div class="mt-3"><a class="btn btn-sm btn-outline-primary" href="/stp/Feedback?order=${encodeURIComponent(o.ord)}&material=${encodeURIComponent(o.prod)}&line=${encodeURIComponent(o.line)}"><i class="bi bi-chat-square-text"></i> Beri feedback</a></div>`;
         document.getElementById('gDetailBody').innerHTML = h;
         modal.show();
     }

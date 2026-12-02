@@ -5,8 +5,8 @@
     var id = CultureInfo.GetCultureInfo("id-ID");
     string N(double v) => v.ToString("N0", id);
     string Local(DateTime utc) => TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.SpecifyKind(utc, DateTimeKind.Utc), "Asia/Jakarta").ToString("dd MMM yyyy HH:mm", id);
-    var canEdit = User.IsInRole(Roles.Stp) || User.IsInRole(Roles.Procurement);
-    var isStp = User.IsInRole(Roles.Stp);
+    var isStp = CurrentUser.From(User).IsStp;
+    var canEdit = isStp || User.IsInRole(Roles.Procurement);
     var r = Model.Report;
     var s = Model.Settings;
     var today = CallOffService.Today;

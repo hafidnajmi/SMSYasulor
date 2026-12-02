@@ -75,7 +75,7 @@ public sealed class CollaborationService(IStpStore store)
                 CreatedAtUtc = DateTime.UtcNow, Recipient = Notification.ForRole(Roles.Stp),
                 Title = $"Feedback baru: {FeedbackTypes.Label(item.Type)}",
                 Body = $"{u.DisplayName} ({Roles.Label(u.Role)}): {Target(item)} — {Shorten(item.Message, 120)}",
-                Link = $"/Feedback#fb{id}"
+                Link = $"/stp/Feedback#fb{id}"
             }, ct);
         return (true, $"Feedback #{id} terkirim ke Short Term Planner.");
     }
@@ -99,7 +99,7 @@ public sealed class CollaborationService(IStpStore store)
                 CreatedAtUtc = DateTime.UtcNow, Recipient = item.Author,
                 Title = $"Feedback #{id}: {status}",
                 Body = $"{u.DisplayName}: {item.Response ?? status} ({Target(item)})",
-                Link = $"/Feedback#fb{id}"
+                Link = $"/stp/Feedback#fb{id}"
             }, ct);
         return (true, $"Feedback #{id} diubah menjadi {status}.");
     }
@@ -187,7 +187,7 @@ public sealed class AlertService(CollaborationService collab, ReportService repo
                 .OrderBy(l => l.Kpi.Trend).ToList();
             if (low.Count > 0)
                 list.Add(new AlertItem("warning", $"{low.Count} line dengan trend < {TrendThreshold:P0}",
-                    string.Join(", ", low.Take(8).Select(l => $"{l.Key} {l.Kpi.Trend:P0}")) + (low.Count > 8 ? " …" : ""), "/Realization"));
+                    string.Join(", ", low.Take(8).Select(l => $"{l.Key} {l.Kpi.Trend:P0}")) + (low.Count > 8 ? " …" : ""), "/stp/Realization"));
         }
 
         var fv = await feasibility.GetAsync(ct);
@@ -197,7 +197,7 @@ public sealed class AlertService(CollaborationService collab, ReportService repo
             var ko = f.Orders.Where(o => !o.Order.IsBulkOrder && o.Overall == Status.KO && DateOnly.FromDateTime(o.Order.Start) <= limit).ToList();
             if (ko.Count > 0)
                 list.Add(new AlertItem("danger", $"{ko.Count} order PPDS KO PM s.d. {limit:dd MMM}",
-                    string.Join(", ", ko.Take(6).Select(o => $"{o.Order.Line} {o.Order.Product}")) + (ko.Count > 6 ? " …" : ""), "/Feasibility"));
+                    string.Join(", ", ko.Take(6).Select(o => $"{o.Order.Line} {o.Order.Product}")) + (ko.Count > 6 ? " …" : ""), "/stp/Feasibility"));
         }
 
         if (u.Role is Roles.Stp or Roles.Up or Roles.Procurement or Roles.CountryPlanner)
@@ -210,7 +210,7 @@ public sealed class AlertService(CollaborationService collab, ReportService repo
                 var bad = gv.Orders.Where(o => !o.Complete && o.Order.End >= today && o.Order.Start < limit).OrderBy(o => o.Order.Start).ToList();
                 if (bad.Count > 0)
                     list.Add(new AlertItem("danger", $"{bad.Count} order PPDS mulai s.d. {limit.AddDays(-1):dd MMM} PM belum lengkap (stock)",
-                        string.Join(", ", bad.Take(6).Select(o => $"{o.Order.Line} {o.Order.Product}")) + (bad.Count > 6 ? " …" : ""), "/Feasibility/Gantt"));
+                        string.Join(", ", bad.Take(6).Select(o => $"{o.Order.Line} {o.Order.Product}")) + (bad.Count > 6 ? " …" : ""), "/stp/Feasibility/Gantt"));
             }
         }
 
@@ -223,14 +223,14 @@ public sealed class AlertService(CollaborationService collab, ReportService repo
                 if (due.Count > 0)
                     list.Add(new AlertItem(due.Any(x => x.RequestBy < co.Today) ? "danger" : "warning",
                         $"{due.Count} RM call off harus direquest s.d. {co.Today.AddDays(1):dd MMM}",
-                        string.Join(", ", due.Take(6).Select(x => $"{x.Material} {x.QtyKg:N0} kg datang {x.ArrivalDate:dd/MM}")), "/CallOff"));
+                        string.Join(", ", due.Take(6).Select(x => $"{x.Material} {x.QtyKg:N0} kg datang {x.ArrivalDate:dd/MM}")), "/stp/CallOff"));
             }
         }
 
         if (u.IsStp)
         {
             var open = (await collab.ListAsync(ct)).Count(x => FeedbackStatus.IsOpen(x.Status));
-            if (open > 0) list.Add(new AlertItem("info", $"{open} feedback belum selesai diproses", "Buka halaman Feedback.", "/Feedback"));
+            if (open > 0) list.Add(new AlertItem("info", $"{open} feedback belum selesai diproses", "Buka halaman Feedback.", "/stp/Feedback"));
         }
         return list;
     }

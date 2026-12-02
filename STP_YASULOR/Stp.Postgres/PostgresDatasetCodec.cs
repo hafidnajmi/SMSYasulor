@@ -158,7 +158,11 @@ internal static class PostgresDatasetCodec
                         await w.WriteAsync(r.Eem, NpgsqlDbType.Double, ct);
                     }, ct);
 
-                var monthlyFlat = fc.Monthly.SelectMany(m => m.ByMonth.Select(kv => (m.FormatCode, Period: kv.Key, kv.Value))).ToList();
+                var monthlyFlat = fc.Monthly
+                    .SelectMany(m => m.ByMonth.Select(kv => (m.FormatCode, Period: kv.Key, kv.Value)))
+                    .GroupBy(x => (x.FormatCode, x.Period))
+                    .Select(g => g.Last())
+                    .ToList();
                 await WriteRowsAsync(conn, "COPY stp.format_monthly (dataset_id, row_no, format_code, period_ym, mod, speed, eem) FROM STDIN (FORMAT BINARY)",
                     monthlyFlat, async (w, r, idx) =>
                     {
@@ -475,8 +479,11 @@ internal static class PostgresDatasetCodec
             datasetId, r => (Code: r.GetString(0), Period: r.GetString(1), Params: new MonthParams(r.GetDouble(2), r.GetDouble(3), r.GetDouble(4))), ct);
 
         var monthly = monthlyRows
-            .GroupBy(x => x.Code)
-            .Select(g => new FormatMonthly(g.Key, g.ToDictionary(x => x.Period, x => x.Params)))
+            .GroupBy(x => x.Code, StringComparer.OrdinalIgnoreCase)
+            .Select(g => new FormatMonthly(
+                g.Key,
+                g.GroupBy(x => x.Period)
+                 .ToDictionary(pg => pg.Key, pg => pg.Last().Params)))
             .ToList();
 
         return JsonSerializer.Serialize(new FormatCodeData(items, monthly), Json);
