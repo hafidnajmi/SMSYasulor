@@ -361,7 +361,7 @@ namespace PPI.IM.WebApi.Controllers
                         return NotFound(new { Success = false, Message = "Spec Code tidak ditemukan." });
                     }
 
-                    const string conflictEditSql = "SELECT id FROM ppi_spec_code_masters WHERE UPPER(spec_code) = UPPER(@SpecCode) AND id <> @Id LIMIT 1;";
+                    const string conflictEditSql = "SELECT id FROM ppi_spec_code_masters WHERE UPPER(TRIM(spec_code)) = UPPER(@SpecCode) AND id <> @Id LIMIT 1;";
                     var conflictId = await conn.QueryFirstOrDefaultAsync<int?>(conflictEditSql, new { SpecCode = cleanSpec, Id = id.Value });
                     if (conflictId.HasValue && conflictId.Value > 0)
                     {
@@ -374,7 +374,7 @@ namespace PPI.IM.WebApi.Controllers
                 }
                 else
                 {
-                    const string duplicateCreateSql = "SELECT id FROM ppi_spec_code_masters WHERE UPPER(spec_code) = UPPER(@SpecCode) LIMIT 1;";
+                    const string duplicateCreateSql = "SELECT id FROM ppi_spec_code_masters WHERE UPPER(TRIM(spec_code)) = UPPER(@SpecCode) LIMIT 1;";
                     var existingId = await conn.QueryFirstOrDefaultAsync<int?>(duplicateCreateSql, new { SpecCode = cleanSpec });
                     if (existingId.HasValue && existingId.Value > 0)
                     {
