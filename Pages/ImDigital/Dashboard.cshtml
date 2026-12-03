@@ -270,7 +270,7 @@
             <span>Back</span>
         </button>
         <div class="d-flex align-items-center gap-2">
-            <span id="matchedSpecBadge" class="badge rounded-0 fw-semibold px-2 py-1 d-none" style="background-color: #DBEAFE; color: #1E3A8A; border: 1px solid #93C5FD; font-size: 11px;"></span>
+            <span id="matchedSpecBadge" class="text-primary fw-normal d-none" style="font-size: 11.5px;"></span>
             <button type="button" class="btn btn-sm btn-danger rounded-0 px-4 py-1.5 fw-semibold d-inline-flex align-items-center justify-content-center shadow-sm" style="gap: 8px; min-width: 135px;" onclick="printCurrentPreviewDoc()" title="Print / Simpan PDF Lembar IM">
                 <i class="bi bi-printer fs-6"></i>
                 <span>Print / PDF</span>
@@ -605,9 +605,21 @@
             <form method="post" id="formDeleteConfirm" asp-page-handler="Delete">
                 @Html.AntiForgeryToken()
                 <input type="hidden" id="deleteDocId" name="id" value="0" />
+                <div class="text-start mb-3">
+                    <label for="launchDeletePasswordInput" class="form-label text-dark mb-1" style="font-size: 11.5px;">
+                        Password akun yang sedang login <span class="text-danger">*</span>
+                    </label>
+                    <input type="password"
+                           id="launchDeletePasswordInput"
+                           class="form-control form-control-sm rounded-0"
+                           placeholder="Masukkan password Anda..."
+                           autocomplete="current-password"
+                           style="border-color: #CBD5E1; font-size: 12px;" />
+                    <div id="launchDeletePasswordError" class="text-danger fw-normal mt-1 d-none" style="font-size: 11.5px;"></div>
+                </div>
                 <div class="d-flex justify-content-center gap-2">
                     <button type="button" class="btn btn-sm btn-outline-secondary rounded-0 px-4 py-2 flex-fill" data-bs-dismiss="modal">BATAL</button>
-                    <button type="submit" class="btn btn-sm btn-danger rounded-0 px-4 py-2 flex-fill fw-semibold">YA, HAPUS</button>
+                    <button type="submit" id="btnLaunchConfirmDelete" class="btn btn-sm btn-danger rounded-0 px-4 py-2 flex-fill fw-semibold">YA, HAPUS</button>
                 </div>
             </form>
         </div>
@@ -648,7 +660,7 @@
 
                 <!-- File info & Alert -->
                 <div id="importFileInfo" class="small fst-italic text-secondary mb-2">Belum ada file yang dipilih.</div>
-                <div id="importAlertError" class="alert alert-danger py-1.5 px-3 small rounded-0 d-none"></div>
+                <div id="importAlertError" class="text-danger fw-normal small mb-2 d-none" style="font-size: 11.5px;"></div>
 
                 <!-- Preview Table -->
                 <div class="fw-bold small text-dark mb-1">Preview Data</div>
@@ -1184,7 +1196,58 @@
             document.getElementById('deleteDocId').value = id;
             document.getElementById('deleteDocDesc').innerText = desc || '-';
             document.getElementById('deleteDocCode').innerText = imCode || '-';
+            const pwdEl = document.getElementById('launchDeletePasswordInput');
+            const errEl = document.getElementById('launchDeletePasswordError');
+            if (pwdEl) pwdEl.value = '';
+            if (errEl) { errEl.textContent = ''; errEl.classList.add('d-none'); }
             modalDeleteInstance.show();
+            setTimeout(() => { if (pwdEl) pwdEl.focus(); }, 200);
+        }
+
+        const formDeleteConfirmEl = document.getElementById('formDeleteConfirm');
+        if (formDeleteConfirmEl) {
+            let deletePasswordVerified = false;
+            formDeleteConfirmEl.addEventListener('submit', async function (e) {
+                if (deletePasswordVerified) return;
+                e.preventDefault();
+                const pwdEl = document.getElementById('launchDeletePasswordInput');
+                const errEl = document.getElementById('launchDeletePasswordError');
+                const submitBtn = document.getElementById('btnLaunchConfirmDelete');
+                const pwd = pwdEl ? pwdEl.value : '';
+
+                if (!pwd) {
+                    if (errEl) {
+                        errEl.textContent = 'Masukkan password akun yang sedang login.';
+                        errEl.classList.remove('d-none');
+                    }
+                    if (pwdEl) pwdEl.focus();
+                    return;
+                }
+
+                const origText = submitBtn ? submitBtn.innerHTML : 'YA, HAPUS';
+                if (submitBtn) {
+                    submitBtn.disabled = true;
+                    submitBtn.innerHTML = 'Memverifikasi...';
+                }
+                if (errEl) errEl.classList.add('d-none');
+
+                const res = await window.imVerifyCurrentUserPassword(pwd);
+                if (!res.success) {
+                    if (submitBtn) {
+                        submitBtn.disabled = false;
+                        submitBtn.innerHTML = origText;
+                    }
+                    if (errEl) {
+                        errEl.textContent = res.message || 'Password salah.';
+                        errEl.classList.remove('d-none');
+                    }
+                    if (pwdEl) { pwdEl.select(); pwdEl.focus(); }
+                    return;
+                }
+
+                deletePasswordVerified = true;
+                formDeleteConfirmEl.submit();
+            });
         }
 
         // =====================================================================

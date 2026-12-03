@@ -60,12 +60,11 @@
             </p>
         </div>
 
-        <!-- Alert Error Message -->
+        <!-- Error Message -->
         @if (!string.IsNullOrEmpty(Model.ErrorMessage))
         {
-            <div class="alert alert-danger py-2 px-3 small d-flex align-items-center mb-3 rounded-0" role="alert" style="font-size: 12px; font-weight: 400;">
-                <i class="bi bi-exclamation-triangle-fill me-2 flex-shrink-0" style="font-size: 14px;"></i>
-                <div>@Model.ErrorMessage</div>
+            <div class="text-danger fw-normal small mb-3" role="alert" style="font-size: 12px;">
+                @Model.ErrorMessage
             </div>
         }
 

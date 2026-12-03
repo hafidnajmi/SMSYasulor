@@ -1233,6 +1233,11 @@
             } catch { }
         }
 
+        if (isLipEye && (!poleData['A.2'] || !poleData['A.2'].imageDataUrl) && poleData['A.3'] && poleData['A.3'].imageDataUrl) {
+            // Legacy LipEye fallback: POLE previously saved Assembly under key A.3
+            poleData['A.2'] = poleData['A.3'];
+        }
+
         const mscDiv = findDiv('MSC ADM');
         if (mscDiv && mscDiv.dataJson) {
             try {
@@ -1242,20 +1247,22 @@
                     : (m.savedPoleData && typeof m.savedPoleData === 'object' ? m.savedPoleData : {});
                 if (mscPole['A.3_MSC']) {
                     poleData['A.3_MSC'] = mscPole['A.3_MSC'];
-                }
-                if (isLipEye && mscPole['A.2']) {
-                    poleData['A.2'] = mscPole['A.2'];
+                } else if (isLipEye && mscPole['A.2']) {
+                    // Legacy LipEye fallback: MSC previously saved Packing under key A.2
+                    poleData['A.3_MSC'] = mscPole['A.2'];
                 }
                 mergeImg('A.3_MSC', m.A3MscImageData);
-                if (isLipEye) mergeImg('A.2', m.A2ImageData);
+                if (isLipEye && (!poleData['A.3_MSC'] || !poleData['A.3_MSC'].imageDataUrl)) {
+                    mergeImg('A.3_MSC', m.A2ImageData);
+                }
             } catch { }
         }
 
         const secMap = [
             { key: 'A.1', divs: ['A.1. Appearance Filling'] },
-            { key: 'A.2', divs: ['A.2. Appearance Assembly', 'A.2. Appearance Packing'] },
-            { key: 'A.3', divs: ['A.3. Appearance Packing (POLE)'] },
-            { key: 'A.3_MSC', divs: ['A.3. Appearance Packing (MSC)'] },
+            { key: 'A.2', divs: ['A.2. Appearance Assembly'] },
+            { key: 'A.3', divs: isLipEye ? [] : ['A.3. Appearance Packing (POLE)'] },
+            { key: 'A.3_MSC', divs: isLipEye ? ['A.3. Appearance Packing (MSC)', 'A.2. Appearance Packing'] : ['A.3. Appearance Packing (MSC)'] },
             { key: 'A.6', divs: ['A.6. Paletisasi'] }
         ];
         secMap.forEach(cfg => {
@@ -1491,8 +1498,8 @@
         const boxA1 = mkBox('A.1', 'A.1. Appearance Filling', '');
 
         if (isLipEye) {
-            const boxA2 = mkBox('A.2', 'A.2. Appearance Packing', '');
-            const boxA3 = mkBox('A.3', 'A.3 Appearance Assembly', '');
+            const boxA2 = mkBox('A.2', 'A.2. Appearance Assembly', '');
+            const boxA3 = mkBox('A.3_MSC', 'A.3. Appearance Packing', '');
             return `
                 <div class="d-flex flex-column" style="flex: 1 1 0%; min-height: 0;">
                     <div class="fw-bold border-bottom border-dark d-flex align-items-center" style="${hdrStyle}">A.1. Appearance Filling</div>
@@ -1500,11 +1507,11 @@
                 </div>
                 <div class="d-flex flex-row border-top border-dark position-relative" style="flex: 1 1 0%; min-height: 0; z-index: 10;">
                     <div class="d-flex flex-column border-end border-dark" style="flex: 1 1 0%; min-width: 0; min-height: 0;">
-                        <div class="fw-bold border-bottom border-dark d-flex align-items-center justify-content-center text-center" style="${hdrStyle}">A.2. Appearance Packing</div>
+                        <div class="fw-bold border-bottom border-dark d-flex align-items-center justify-content-center text-center" style="${hdrStyle}">A.2. Appearance Assembly</div>
                         <div style="flex: 1 1 0%; min-height: 0; overflow: hidden;">${boxA2}</div>
                     </div>
                     <div class="d-flex flex-column" style="flex: 1 1 0%; min-width: 0; min-height: 0;">
-                        <div class="fw-bold border-bottom border-dark d-flex align-items-center justify-content-center text-center" style="${hdrStyle}">A.3 Appearance Assembly</div>
+                        <div class="fw-bold border-bottom border-dark d-flex align-items-center justify-content-center text-center" style="${hdrStyle}">A.3. Appearance Packing</div>
                         <div style="flex: 1 1 0%; min-height: 0; overflow: hidden;">${boxA3}</div>
                     </div>
                 </div>`;

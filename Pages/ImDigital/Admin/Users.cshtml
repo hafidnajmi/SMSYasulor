@@ -561,15 +561,25 @@
                     Apakah Anda yakin ingin melakukan tindakan ini?
                 </p>
 
-                <!-- Warning Callout for Delete Action -->
-                <div id="authDeleteWarning" class="alert alert-danger py-2 px-3 small rounded-0 d-none align-items-center mb-3" style="font-size: 11px; background-color: #FEF2F2; border-color: #F87171; color: #991B1B;">
-                    <i class="bi bi-exclamation-triangle-fill me-2 fs-6 flex-shrink-0"></i>
-                    <div>Peringatan: Akun ini akan dihapus permanen dari sistem. Tindakan ini tidak dapat dibatalkan.</div>
+                <!-- Warning Text for Delete Action -->
+                <div id="authDeleteWarning" class="text-danger fw-normal small d-none mb-3" style="font-size: 11.5px;">
+                    Akun ini akan dihapus permanen dari sistem. Tindakan ini tidak dapat dibatalkan.
                 </div>
 
                 <div>
                     <label class="im-form-label">Alasan tindakan <span class="text-danger">*</span></label>
                     <input type="text" id="authReasonInput" class="form-control im-form-control" placeholder="Masukkan alasan untuk security audit log..." required />
+                </div>
+
+                <div id="authDeletePasswordWrap" class="mt-3 d-none">
+                    <label for="authDeletePasswordInput" class="im-form-label">Password akun yang sedang login <span class="text-danger">*</span></label>
+                    <input type="password"
+                           id="authDeletePasswordInput"
+                           class="form-control im-form-control"
+                           placeholder="Masukkan password Anda..."
+                           autocomplete="current-password"
+                           onkeydown="if(event.key==='Enter'){event.preventDefault();executeAuthAction();}" />
+                    <div id="authDeletePasswordError" class="text-danger fw-normal mt-1 d-none" style="font-size: 11.5px;"></div>
                 </div>
             </div>
             <div class="modal-footer p-3 bg-light border-top" style="border-color: #D1D5DB;">
@@ -1185,16 +1195,22 @@
         const headline = document.getElementById('authModalHeadline');
         const message = document.getElementById('authModalMessage');
         const deleteWarning = document.getElementById('authDeleteWarning');
+        const deletePwdWrap = document.getElementById('authDeletePasswordWrap');
+        const deletePwdInput = document.getElementById('authDeletePasswordInput');
+        const deletePwdErr = document.getElementById('authDeletePasswordError');
         const confirmBtn = document.getElementById('btnConfirmAuthAction');
 
         deleteWarning.classList.add('d-none');
         deleteWarning.classList.remove('d-flex');
+        if (deletePwdWrap) deletePwdWrap.classList.add('d-none');
+        if (deletePwdInput) deletePwdInput.value = '';
+        if (deletePwdErr) { deletePwdErr.textContent = ''; deletePwdErr.classList.add('d-none'); }
 
         if (actionType === 'Delete') {
             headline.textContent = `Konfirmasi Hapus Akun`;
             message.innerHTML = `Apakah Anda yakin ingin menghapus akun <strong>${escapeHtml(username)}</strong>?`;
             deleteWarning.classList.remove('d-none');
-            deleteWarning.classList.add('d-flex');
+            if (deletePwdWrap) deletePwdWrap.classList.remove('d-none');
             confirmBtn.className = "btn btn-danger btn-sm px-4 fw-semibold rounded-0";
             confirmBtn.style.backgroundColor = "#D83B01";
             confirmBtn.style.borderColor = "#D83B01";
@@ -1240,6 +1256,27 @@
         try {
             let resp;
             if (actionType === 'Delete') {
+                const pwdInput = document.getElementById('authDeletePasswordInput');
+                const pwdErr = document.getElementById('authDeletePasswordError');
+                const pwd = pwdInput ? pwdInput.value : '';
+                if (!pwd) {
+                    if (pwdErr) {
+                        pwdErr.textContent = 'Masukkan password akun yang sedang login.';
+                        pwdErr.classList.remove('d-none');
+                    }
+                    if (pwdInput) pwdInput.focus();
+                    return;
+                }
+                if (pwdErr) pwdErr.classList.add('d-none');
+                const authRes = await window.imVerifyCurrentUserPassword(pwd);
+                if (!authRes.success) {
+                    if (pwdErr) {
+                        pwdErr.textContent = authRes.message || 'Password salah.';
+                        pwdErr.classList.remove('d-none');
+                    }
+                    if (pwdInput) { pwdInput.select(); pwdInput.focus(); }
+                    return;
+                }
                 resp = await fetch(`/api/users/${id}?reason=${encodeURIComponent(reason)}`, {
                     method: 'DELETE',
                     headers: { 'RequestVerificationToken': getAntiForgeryToken() }

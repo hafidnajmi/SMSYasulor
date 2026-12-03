@@ -25,6 +25,7 @@
             this._boundMouseMove = this._onMouseMove.bind(this);
             this._boundMouseUp = this._onMouseUp.bind(this);
             this._boundKeyDown = this._onKeyDown.bind(this);
+            this._boundPaste = this._onPaste.bind(this);
             this._initialized = false;
         }
 
@@ -48,6 +49,16 @@
                         this.render();
                     }
                 });
+                canvas.addEventListener('dragover', (e) => {
+                    if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')) {
+                        e.preventDefault();
+                        canvas.style.outline = '2px dashed #0078D4';
+                    }
+                });
+                canvas.addEventListener('dragleave', () => {
+                    canvas.style.outline = '';
+                });
+                canvas.addEventListener('drop', (e) => this._onDrop(e));
             }
 
             const bindBtn = (id, fn) => {
@@ -81,6 +92,7 @@
             window.addEventListener('mousemove', this._boundMouseMove);
             window.addEventListener('mouseup', this._boundMouseUp);
             window.addEventListener('keydown', this._boundKeyDown);
+            window.addEventListener('paste', this._boundPaste);
         }
 
         _toCamelKeys(obj) {
@@ -270,10 +282,58 @@
         _handleFileSelect(e) {
             const file = e.target.files && e.target.files[0];
             e.target.value = '';
+            this._loadImageFile(file);
+        }
+
+        _onPaste(e) {
+            const modalEl = document.getElementById('modalPoleCanvas');
+            if (!modalEl || !modalEl.classList.contains('show')) return;
+
+            const cd = e.clipboardData || window.clipboardData;
+            if (!cd) return;
+
+            let imageFile = null;
+            if (cd.items && cd.items.length > 0) {
+                for (const item of cd.items) {
+                    if (item.kind === 'file' && (item.type || '').toLowerCase().startsWith('image/')) {
+                        imageFile = item.getAsFile();
+                        break;
+                    }
+                }
+            }
+            if (!imageFile && cd.files && cd.files.length > 0) {
+                for (const f of cd.files) {
+                    if ((f.type || '').toLowerCase().startsWith('image/')) {
+                        imageFile = f;
+                        break;
+                    }
+                }
+            }
+
+            if (!imageFile) return;
+
+            e.preventDefault();
+            this._loadImageFile(imageFile);
+        }
+
+        _onDrop(e) {
+            const canvas = document.getElementById('pole-canvas-container');
+            if (canvas) canvas.style.outline = '';
+
+            const files = e.dataTransfer && e.dataTransfer.files;
+            if (!files || files.length === 0) return;
+
+            const imageFile = Array.from(files).find(f => (f.type || '').toLowerCase().startsWith('image/')) || files[0];
+            e.preventDefault();
+            this._loadImageFile(imageFile);
+        }
+
+        _loadImageFile(file) {
             if (!file) return;
 
-            if (!ALLOWED_MIMES.includes((file.type || '').toLowerCase())) {
-                this.onAlert('Peringatan', 'Format file tidak didukung. Harap pilih gambar PNG, JPG, WebP, atau BMP.');
+            const mime = (file.type || '').toLowerCase();
+            if (!ALLOWED_MIMES.includes(mime) && !mime.startsWith('image/')) {
+                this.onAlert('Peringatan', 'Format file tidak didukung. Harap pilih atau paste gambar PNG, JPG, WebP, atau BMP.');
                 return;
             }
             if (file.size > MAX_FILE_BYTES) {

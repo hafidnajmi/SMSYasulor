@@ -20,7 +20,6 @@ namespace PPI.IM.WebApi.Pages.Divisions
         private const string SigCommentKey = "msc_adm";
         private const string LegacyCommentDivision = "MSC ADM_COMMENT";
         private const string NormalSectionDiv = "A.3. Appearance Packing (MSC)";
-        private const string LipEyeSectionDiv = "A.2. Appearance Assembly";
 
         private readonly ImRepository _imRepo;
         private readonly LockRepository _lockRepo;
@@ -145,10 +144,9 @@ namespace PPI.IM.WebApi.Pages.Divisions
 
             var existingMscDiv = existingDivs.FirstOrDefault(x => string.Equals(x.Division, DivisionName, StringComparison.OrdinalIgnoreCase));
 
-            // Server derives whether the template is LipEye from authoritative UP data
-            bool isLipEye = DivisionSheetSupport.IsUpLipEyeTemplate(upDiv?.DataJson);
-            string allowedKey = isLipEye ? "A.2" : "A.3_MSC";
-            string targetSecDiv = isLipEye ? LipEyeSectionDiv : NormalSectionDiv;
+            // MSC ADM always owns A.3_MSC ("A.3. Appearance Packing (MSC)") across Standard & LipEye templates
+            const string allowedKey = "A.3_MSC";
+            const string targetSecDiv = NormalSectionDiv;
 
             Services.PoleSectionInput? secVal = null;
             req.PoleData?.TryGetValue(allowedKey, out secVal);
@@ -195,8 +193,8 @@ namespace PPI.IM.WebApi.Pages.Divisions
             var mscPayload = new Dictionary<string, object?>
             {
                 ["poleData"] = normalizedPole,
-                ["A3MscImageData"] = isLipEye ? null : activeImgUrl,
-                ["A2ImageData"] = isLipEye ? activeImgUrl : null,
+                ["A3MscImageData"] = activeImgUrl,
+                ["A2ImageData"] = null,
                 ["is_filled"] = hasContent,
                 ["status"] = hasContent ? "Filled" : "Not Filled",
                 ["filledBy"] = hasContent ? (existingFilledBy ?? username) : null,

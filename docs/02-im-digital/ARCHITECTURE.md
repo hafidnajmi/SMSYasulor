@@ -22,3 +22,7 @@
 - `POST /api/speccode`: fallback kompatibel JSON (tetap menolak duplikat `409 Conflict` dan menyimpan Base64 ke file storage bila ada).
 - `GET /api/speccode/{idOrCode}/pdf/{pallet|fgSpec}?download=true|false`: men-stream `application/pdf` langsung dari `FileStream` dengan `enableRangeProcessing: true` (`HTTP 206`), `ETag` SHA-256, dan fallback sementara untuk data Base64 lama.
 - `DELETE /api/speccode/{id}`: menghapus baris database beserta file PDF fisiknya di disk.
+
+## 4. Verifikasi Password Hapus Data & Pemetaan Seksi LipEye
+- **`POST /api/auth/verify-password`** (`[Authorize]` pada `AuthController` + `AuthService.VerifyUserPasswordAsync`): memvalidasi password milik `User.Identity.Name` yang sedang login (`PasswordSecurityHelper` + fallback akun SSO UPMS di `UPMS.Web`). Digunakan oleh modal konfirmasi hapus bersama (`window.imVerifyDeleteWithPassword` di `_DashboardLayout.cshtml`) dan seluruh modal hapus/batal tanda tangan di menu IM Digital.
+- **Template `LipEye` (`LIP EYE MAKE UP REMOVER`):** Seksi `A.2. Appearance Assembly` berada di kolom kiri (`A.2`, diisi oleh **POLE**) dan `A.3. Appearance Packing` berada di kolom kanan (`A.3_MSC`, diisi oleh **MSC ADM**), dengan fallback baca kompatibel di `im-sheet-shared.js` dan `POLE.cshtml` untuk dokumen LipEye lama.

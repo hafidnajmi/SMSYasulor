@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PPI.IM.Application.Services;
 using PPI.IM.Domain.Models;
@@ -45,6 +46,33 @@ namespace PPI.IM.WebApi.Controllers
                     AllowedDivisions = session?.AllowedDivisions
                 }
             });
+        }
+
+        public class VerifyPasswordRequest
+        {
+            public string Password { get; set; } = string.Empty;
+        }
+
+        [Authorize]
+        [HttpPost("verify-password")]
+        public async Task<IActionResult> VerifyCurrentPassword([FromBody] VerifyPasswordRequest? request)
+        {
+            var username = User.Identity?.Name?.Trim();
+            if (string.IsNullOrWhiteSpace(username))
+            {
+                return Unauthorized(new { success = false, message = "Sesi login tidak valid." });
+            }
+
+            var password = request?.Password ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(password))
+            {
+                return Ok(new { success = false, message = "Masukkan password akun yang sedang login." });
+            }
+
+            var (success, message, _) = await _authService.VerifyUserPasswordAsync(username, password);
+            return success
+                ? Ok(new { success = true })
+                : Ok(new { success = false, message });
         }
     }
 }
