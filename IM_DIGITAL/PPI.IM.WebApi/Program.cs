@@ -7,6 +7,7 @@ using PPI.IM.Application.Services;
 using PPI.IM.Infrastructure.Config;
 using PPI.IM.Infrastructure.Data;
 using PPI.IM.Infrastructure.Repositories;
+using PPI.IM.Infrastructure.Storage;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -50,6 +51,7 @@ var dbConfig = new DatabaseConfig();
 builder.Configuration.GetSection("Database").Bind(dbConfig);
 builder.Services.AddSingleton(dbConfig);
 
+builder.Services.AddSingleton<SpecPdfStorageService>();
 builder.Services.AddSingleton<DbConnectionFactory>();
 builder.Services.AddSingleton<DbInitializer>();
 // Repositories

@@ -442,6 +442,12 @@
                 <form id="formSpecMaster" autocomplete="off" onsubmit="event.preventDefault(); saveSpecMaster();">
                     <input type="hidden" id="editMasterId" value="" />
 
+                    <!-- Submit Error Notification Banner -->
+                    <div id="specFormErrorBanner" class="alert alert-danger py-2 px-3 rounded-0 d-none mb-3 small" role="alert">
+                        <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                        <span id="specFormErrorText"></span>
+                    </div>
+
                     <!-- 1. Spec Code Input -->
                     <div class="mb-3">
                         <label class="form-label fw-bold mb-1" style="font-size: 11.5px; color: #334155;">
@@ -453,7 +459,11 @@
                                required
                                placeholder="Contoh: SPEC-01"
                                style="height: 34px; font-size: 13px; border-color: #CBD5E1; color: #0F172A;"
-                               oninput="this.value = this.value.toUpperCase().trim()" />
+                               oninput="onSpecCodeInput()" />
+                        <div id="specCodeDuplicateAlert" class="text-danger small mt-1 d-none" style="font-size: 11.5px;">
+                            <i class="bi bi-exclamation-circle-fill me-1"></i>
+                            <span id="specCodeDuplicateText">Spec Code ini sudah terdaftar dan tidak dapat digunakan.</span>
+                        </div>
                     </div>
 
                     <!-- 2. Daftar Kode FG Input with Batch Paste & Action Buttons -->
@@ -915,8 +925,8 @@
         };
         let formA7List = [];
         let editingA7Index = -1;
-        let formPalletPdf = { name: '', data: '' };
-        let formFgSpecPdf = { name: '', data: '' };
+        let formPalletPdf = { name: '', file: null, url: '', localBlobUrl: '', removed: false };
+        let formFgSpecPdf = { name: '', file: null, url: '', localBlobUrl: '', removed: false };
         let currentModalFgList = [];
 
         // Stacked Bootstrap 5 Modals z-index elevation and backdrop fix
@@ -1317,7 +1327,13 @@
             renderA7View();
         }
 
-        // Section PDF Handlers in Main Modal
+        function revokeLocalPdfUrl(pdfObj) {
+            if (pdfObj && pdfObj.localBlobUrl) {
+                try { URL.revokeObjectURL(pdfObj.localBlobUrl); } catch { }
+            }
+        }
+
+        // Section PDF Handlers in Main Modal (Binary multipart + disk streaming, zero Base64 bloat)
         function onPdfFileSelected(e, type) {
             const file = e.target.files?.[0];
             if (!file) return;
@@ -1334,16 +1350,15 @@
                 return;
             }
 
-            const reader = new FileReader();
-            reader.onload = function(evt) {
-                if (type === 'pallet') {
-                    formPalletPdf = { name: file.name, data: evt.target.result };
-                } else {
-                    formFgSpecPdf = { name: file.name, data: evt.target.result };
-                }
-                updatePdfCardsView();
-            };
-            reader.readAsDataURL(file);
+            const blobUrl = URL.createObjectURL(file);
+            if (type === 'pallet') {
+                revokeLocalPdfUrl(formPalletPdf);
+                formPalletPdf = { name: file.name, file: file, url: blobUrl, localBlobUrl: blobUrl, removed: false };
+            } else {
+                revokeLocalPdfUrl(formFgSpecPdf);
+                formFgSpecPdf = { name: file.name, file: file, url: blobUrl, localBlobUrl: blobUrl, removed: false };
+            }
+            updatePdfCardsView();
             e.target.value = '';
         }
 
@@ -1353,7 +1368,7 @@
             const palletUploaded = document.getElementById('boxPalletUploaded');
             const palletStatus = document.getElementById('badgePalletStatus');
 
-            if (formPalletPdf && formPalletPdf.name) {
+            if (formPalletPdf && formPalletPdf.name && !formPalletPdf.removed) {
                 palletEmpty.classList.add('d-none');
                 palletUploaded.classList.remove('d-none');
                 palletStatus.innerHTML = '<span class="badge rounded-0" style="background-color: #F0FDF4; color: #166534; border: 1px solid #BBF7D0; font-size: 9.5px; font-weight: 700; padding: 2px 7px;"><i class="bi bi-check-circle-fill me-1 text-success"></i>Terunggah</span>';
@@ -1370,7 +1385,7 @@
             const fgSpecUploaded = document.getElementById('boxFgSpecUploaded');
             const fgSpecStatus = document.getElementById('badgeFgSpecStatus');
 
-            if (formFgSpecPdf && formFgSpecPdf.name) {
+            if (formFgSpecPdf && formFgSpecPdf.name && !formFgSpecPdf.removed) {
                 fgSpecEmpty.classList.add('d-none');
                 fgSpecUploaded.classList.remove('d-none');
                 fgSpecStatus.innerHTML = '<span class="badge rounded-0" style="background-color: #F0FDF4; color: #166534; border: 1px solid #BBF7D0; font-size: 9.5px; font-weight: 700; padding: 2px 7px;"><i class="bi bi-check-circle-fill me-1 text-success"></i>Terunggah</span>';
@@ -1385,59 +1400,102 @@
 
         function removeUploadedPdf(type) {
             if (type === 'pallet') {
-                formPalletPdf = { name: '', data: '' };
+                revokeLocalPdfUrl(formPalletPdf);
+                formPalletPdf = { name: '', file: null, url: '', localBlobUrl: '', removed: true };
             } else {
-                formFgSpecPdf = { name: '', data: '' };
+                revokeLocalPdfUrl(formFgSpecPdf);
+                formFgSpecPdf = { name: '', file: null, url: '', localBlobUrl: '', removed: true };
             }
             updatePdfCardsView();
         }
 
         function previewUploadedPdf(type) {
             const pdf = type === 'pallet' ? formPalletPdf : formFgSpecPdf;
-            if (!pdf || !pdf.data) return;
-            openPdfInNewTab(pdf.data, pdf.name);
+            if (!pdf || !pdf.url || pdf.removed) return;
+            window.open(pdf.url, '_blank');
         }
 
         function downloadUploadedPdf(type) {
             const pdf = type === 'pallet' ? formPalletPdf : formFgSpecPdf;
-            if (!pdf || !pdf.data) return;
-            downloadPdfFile(pdf.data, pdf.name);
-        }
-
-        function openPdfInNewTab(dataUri, filename) {
-            if (!dataUri) return;
-            try {
-                const parts = dataUri.split(',');
-                const base64 = parts[1] || parts[0];
-                const byteCharacters = atob(base64);
-                const byteNumbers = new Array(byteCharacters.length);
-                for (let i = 0; i < byteCharacters.length; i++) {
-                    byteNumbers[i] = byteCharacters.charCodeAt(i);
-                }
-                const byteArray = new Uint8Array(byteNumbers);
-                const blob = new Blob([byteArray], { type: 'application/pdf' });
-                const blobUrl = URL.createObjectURL(blob);
-                window.open(blobUrl, '_blank');
-            } catch (e) {
-                const win = window.open();
-                if (win) {
-                    win.document.write(`<html><head><title>${filename || 'PDF Preview'}</title></head><body style="margin:0"><embed width="100%" height="100%" src="${dataUri}" type="application/pdf"></body></html>`);
-                }
-            }
-        }
-
-        function downloadPdfFile(dataUri, filename) {
-            if (!dataUri) return;
+            if (!pdf || !pdf.url || pdf.removed) return;
+            const dlUrl = pdf.localBlobUrl
+                ? pdf.localBlobUrl
+                : (pdf.url + (pdf.url.includes('?') ? '&' : '?') + 'download=true');
             const a = document.createElement('a');
-            a.href = dataUri;
-            a.download = filename || 'document.pdf';
+            a.href = dlUrl;
+            a.download = pdf.name || 'document.pdf';
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
         }
 
+        function findRegisteredSpecRow(specCode, currentEditId) {
+            const cleanCode = (specCode || '').trim().toUpperCase();
+            if (!cleanCode) return null;
+            const rows = document.querySelectorAll('.spec-row');
+            for (const r of rows) {
+                const rowSpec = (r.getAttribute('data-spec') || '').trim().toUpperCase();
+                const rowId = (r.getAttribute('data-id') || '').trim();
+                if (rowSpec === cleanCode && (!currentEditId || String(currentEditId) !== rowId)) {
+                    return { id: rowId, spec: rowSpec };
+                }
+            }
+            return null;
+        }
+
+        function resetSpecCodeValidationUI() {
+            const inp = document.getElementById('inpSpecCode');
+            const dupAlert = document.getElementById('specCodeDuplicateAlert');
+            const errBanner = document.getElementById('specFormErrorBanner');
+            const btnSave = document.getElementById('btnSaveMaster');
+            if (inp) inp.classList.remove('is-invalid');
+            if (dupAlert) dupAlert.classList.add('d-none');
+            if (errBanner) errBanner.classList.add('d-none');
+            if (btnSave) {
+                btnSave.disabled = false;
+                btnSave.innerHTML = '<i class="bi bi-check2"></i> Simpan Spec Code';
+            }
+        }
+
+        function showSpecFormError(message) {
+            const errBanner = document.getElementById('specFormErrorBanner');
+            const errText = document.getElementById('specFormErrorText');
+            if (errBanner && errText) {
+                errText.textContent = message;
+                errBanner.classList.remove('d-none');
+            }
+        }
+
+        function onSpecCodeInput() {
+            const inp = document.getElementById('inpSpecCode');
+            const val = inp.value.toUpperCase().trim();
+            inp.value = val;
+
+            const editId = document.getElementById('editMasterId').value;
+            const dup = findRegisteredSpecRow(val, editId);
+            const dupAlert = document.getElementById('specCodeDuplicateAlert');
+            const dupText = document.getElementById('specCodeDuplicateText');
+            const btnSave = document.getElementById('btnSaveMaster');
+            const errBanner = document.getElementById('specFormErrorBanner');
+            if (errBanner) errBanner.classList.add('d-none');
+
+            if (dup) {
+                inp.classList.add('is-invalid');
+                if (dupText) {
+                    dupText.textContent = `Spec Code "${val}" sudah terdaftar dan tidak dapat digunakan. Silakan gunakan tombol Edit pada tabel untuk memperbarui data tersebut.`;
+                }
+                if (dupAlert) dupAlert.classList.remove('d-none');
+                if (btnSave) btnSave.disabled = true;
+            } else {
+                inp.classList.remove('is-invalid');
+                if (dupAlert) dupAlert.classList.add('d-none');
+                if (btnSave) btnSave.disabled = false;
+            }
+        }
+
         // Open Modal: Tambah Spec Code (Persis Foto 2)
         function openCreateModal() {
+            resetSpecCodeValidationUI();
             document.getElementById('modalSpecCodeTitle').innerHTML = 'TAMBAH SPEC CODE';
             document.getElementById('editMasterId').value = '';
             document.getElementById('inpSpecCode').value = '';
@@ -1451,8 +1509,10 @@
             formA7List = [];
             renderA7View();
 
-            formPalletPdf = { name: '', data: '' };
-            formFgSpecPdf = { name: '', data: '' };
+            revokeLocalPdfUrl(formPalletPdf);
+            revokeLocalPdfUrl(formFgSpecPdf);
+            formPalletPdf = { name: '', file: null, url: '', localBlobUrl: '', removed: false };
+            formFgSpecPdf = { name: '', file: null, url: '', localBlobUrl: '', removed: false };
             updatePdfCardsView();
 
             new bootstrap.Modal(document.getElementById('modalSpecCodeForm')).show();
@@ -1461,6 +1521,7 @@
         // Open Modal: Edit Spec Code (Persis Foto 3)
         async function openEditModalById(id) {
             try {
+                resetSpecCodeValidationUI();
                 const res = await fetch(`/api/speccode/${id}`);
                 if (!res.ok) {
                     alert('Gagal mengambil data spec code');
@@ -1505,8 +1566,22 @@
                 renderA7View();
 
                 // PDF
-                formPalletPdf = { name: data.palletPdfName || '', data: data.palletPdfData || '' };
-                formFgSpecPdf = { name: data.fgSpecPdfName || '', data: data.fgSpecPdfData || '' };
+                revokeLocalPdfUrl(formPalletPdf);
+                revokeLocalPdfUrl(formFgSpecPdf);
+                formPalletPdf = {
+                    name: data.palletPdfName || '',
+                    file: null,
+                    url: data.palletPdfUrl || (data.palletPdfName ? `/api/speccode/${data.id}/pdf/pallet` : ''),
+                    localBlobUrl: '',
+                    removed: false
+                };
+                formFgSpecPdf = {
+                    name: data.fgSpecPdfName || '',
+                    file: null,
+                    url: data.fgSpecPdfUrl || (data.fgSpecPdfName ? `/api/speccode/${data.id}/pdf/fgSpec` : ''),
+                    localBlobUrl: '',
+                    removed: false
+                };
                 updatePdfCardsView();
 
                 new bootstrap.Modal(document.getElementById('modalSpecCodeForm')).show();
@@ -1517,14 +1592,25 @@
 
         // Save Master Spec Code
         async function saveSpecMaster() {
-            const specCode = document.getElementById('inpSpecCode').value.trim().toUpperCase();
+            const inpSpec = document.getElementById('inpSpecCode');
+            const specCode = inpSpec.value.trim().toUpperCase();
             if (!specCode) {
-                alert('SPEC CODE wajib diisi!');
-                document.getElementById('inpSpecCode').focus();
+                showSpecFormError('SPEC CODE wajib diisi!');
+                inpSpec.focus();
                 return;
             }
 
             const idVal = document.getElementById('editMasterId').value;
+            const dup = findRegisteredSpecRow(specCode, idVal);
+            if (dup) {
+                onSpecCodeInput();
+                const msg = `Spec Code "${specCode}" sudah terdaftar dan tidak dapat dipakai lagi. Silakan gunakan tombol Edit pada tabel jika ingin memperbarui data tersebut.`;
+                showSpecFormError(msg);
+                alert(msg);
+                inpSpec.focus();
+                return;
+            }
+
             const parsedFg = parseFgInput(document.getElementById('txtFgCodes').value);
             const fgCodesJoined = parsedFg.codes.join(', ');
 
@@ -1549,42 +1635,53 @@
             // Construct A.7 JSON
             const a7DataJson = formA7List.length > 0 ? JSON.stringify(formA7List) : null;
 
-            const payload = {
-                id: idVal ? parseInt(idVal) : null,
-                specCode: specCode,
-                specName: null,
-                fgCodes: fgCodesJoined,
-                a6DataJson: a6DataJson,
-                a7DataJson: a7DataJson,
-                palletPdfName: formPalletPdf.name || null,
-                palletPdfData: formPalletPdf.data || null,
-                fgSpecPdfName: formFgSpecPdf.name || null,
-                fgSpecPdfData: formFgSpecPdf.data || null,
-                createdBy: '@Model.CurrentUsername'
-            };
+            const formData = new FormData();
+            if (idVal) formData.append('id', idVal);
+            formData.append('specCode', specCode);
+            formData.append('specName', '');
+            formData.append('fgCodes', fgCodesJoined);
+            if (a6DataJson) formData.append('a6DataJson', a6DataJson);
+            if (a7DataJson) formData.append('a7DataJson', a7DataJson);
+            formData.append('createdBy', '@Model.CurrentUsername');
+            formData.append('removePalletPdf', formPalletPdf.removed ? 'true' : 'false');
+            formData.append('removeFgSpecPdf', formFgSpecPdf.removed ? 'true' : 'false');
+            if (formPalletPdf.file) {
+                formData.append('palletPdfFile', formPalletPdf.file, formPalletPdf.file.name);
+            }
+            if (formFgSpecPdf.file) {
+                formData.append('fgSpecFile', formFgSpecPdf.file, formFgSpecPdf.file.name);
+            }
 
             const btnSave = document.getElementById('btnSaveMaster');
             btnSave.disabled = true;
             btnSave.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Menyimpan...';
 
             try {
-                const res = await fetch('/api/speccode', {
+                const res = await fetch('/api/speccode/save', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
+                    body: formData
                 });
 
                 if (!res.ok) {
-                    const err = await res.json();
-                    throw new Error(err.message || 'Gagal menyimpan data');
+                    const err = await res.json().catch(() => ({}));
+                    const serverMsg = err.message || err.Message || 'Gagal menyimpan data';
+                    if (res.status === 409) {
+                        inpSpec.classList.add('is-invalid');
+                        const dupAlert = document.getElementById('specCodeDuplicateAlert');
+                        const dupText = document.getElementById('specCodeDuplicateText');
+                        if (dupText) dupText.textContent = serverMsg;
+                        if (dupAlert) dupAlert.classList.remove('d-none');
+                    }
+                    throw new Error(serverMsg);
                 }
 
                 bootstrap.Modal.getInstance(document.getElementById('modalSpecCodeForm')).hide();
                 window.location.reload();
             } catch (err) {
-                alert('Gagal menyimpan Spec Code: ' + err.message);
+                showSpecFormError(err.message);
+                alert(err.message);
                 btnSave.disabled = false;
-                btnSave.innerHTML = '<i class="bi bi-check2 fs-6"></i> Simpan Spec Code';
+                btnSave.innerHTML = '<i class="bi bi-check2"></i> Simpan Spec Code';
             }
         }
 
