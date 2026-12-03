@@ -456,71 +456,50 @@
             document.getElementById('footerCount').textContent = `Total Master: ${visibleCount} Spec Code`;
         }
 
-        // PDF Viewer Modal
-        async function viewPdfModal(specCode, typeLabel, fileName, id, pdfField) {
+        // PDF Viewer Modal (Direct streaming from enterprise PDF endpoint, zero Base64 bloat)
+        function viewPdfModal(specCode, typeLabel, fileName, id, pdfField) {
             document.getElementById('modalPdfViewerTitle').textContent = `${typeLabel}: ${fileName}`;
             document.getElementById('modalPdfViewerSubtitle').textContent = `Spec Code: ${specCode}`;
 
             const spinner = document.getElementById('pdfLoadingSpinner');
             const frame = document.getElementById('pdfViewerFrame');
 
+            spinner.innerHTML = '<div class="spinner-border text-primary" role="status"></div><div class="small text-muted mt-2">Memuat dokumen PDF...</div>';
             spinner.style.display = 'block';
             frame.style.display = 'none';
             frame.src = '';
 
+            const streamUrl = `/api/speccode/${id}/pdf/${encodeURIComponent(pdfField)}`;
+            const downloadUrl = `${streamUrl}?download=true`;
+
+            activeViewerData = {
+                fileName: fileName || `${specCode}_${pdfField}.pdf`,
+                downloadUrl: downloadUrl
+            };
+
             const modal = new bootstrap.Modal(document.getElementById('modalPdfViewer'));
             modal.show();
 
-            try {
-                const res = await fetch(`/api/speccode/${id}`);
-                if (!res.ok) throw new Error('Gagal mengambil data PDF');
-                const data = await res.json();
-
-                const dataUri = pdfField === 'pallet' ? data.palletPdfData : data.fgSpecPdfData;
-                if (!dataUri) {
-                    spinner.innerHTML = '<div class="text-danger small"><i class="bi bi-exclamation-triangle fs-3 d-block mb-1"></i> Data file PDF tidak ditemukan di server.</div>';
-                    return;
-                }
-
-                activeViewerData = {
-                    fileName: fileName || `${specCode}_${pdfField}.pdf`,
-                    dataUri: dataUri
-                };
-
-                frame.src = dataUri;
-                frame.onload = function() {
-                    spinner.style.display = 'none';
-                    frame.style.display = 'block';
-                };
-            } catch (err) {
-                spinner.innerHTML = `<div class="text-danger small"><i class="bi bi-exclamation-triangle fs-3 d-block mb-1"></i> Gagal memuat file PDF: ${err.message}</div>`;
-            }
+            frame.onload = function () {
+                spinner.style.display = 'none';
+                frame.style.display = 'block';
+            };
+            frame.src = `${streamUrl}?v=${Date.now()}`;
         }
 
         function downloadActivePdf() {
-            if (!activeViewerData || !activeViewerData.dataUri) return;
-            triggerDownload(activeViewerData.dataUri, activeViewerData.fileName);
+            if (!activeViewerData || !activeViewerData.downloadUrl) return;
+            triggerDownload(activeViewerData.downloadUrl, activeViewerData.fileName);
         }
 
-        async function downloadPdfDirect(id, pdfField, fileName) {
-            try {
-                const res = await fetch(`/api/speccode/${id}`);
-                if (!res.ok) throw new Error('Gagal mengunduh');
-                const data = await res.json();
-                const dataUri = pdfField === 'pallet' ? data.palletPdfData : data.fgSpecPdfData;
-                if (!dataUri) {
-                    alert('Data file PDF tidak ditemukan');
-                    return;
-                }
-                triggerDownload(dataUri, fileName || `spec_${id}_${pdfField}.pdf`);
-            } catch (err) {
-                alert('Gagal mengunduh berkas: ' + err.message);
-            }
+        function downloadPdfDirect(id, pdfField, fileName) {
+            const downloadUrl = `/api/speccode/${id}/pdf/${encodeURIComponent(pdfField)}?download=true`;
+            triggerDownload(downloadUrl, fileName || `spec_${id}_${pdfField}.pdf`);
         }
 
-        function triggerDownload(dataUri, fileName) {
+        function triggerDownload(url, fileName) {
             const link = document.createElement('a');
-            link.href = dataUri;
+            link.href = url;
             link.download = fileName;
             document.body.appendChild(link);
             link.click();

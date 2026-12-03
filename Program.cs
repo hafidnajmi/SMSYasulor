@@ -328,6 +328,7 @@ if (string.IsNullOrWhiteSpace(imDbConfig.Password) && !string.IsNullOrWhiteSpace
 }
 
 builder.Services.AddSingleton(imDbConfig);
+builder.Services.AddSingleton<PPI.IM.Infrastructure.Storage.SpecPdfStorageService>();
 builder.Services.AddSingleton<PPI.IM.Infrastructure.Data.DbConnectionFactory>();
 builder.Services.AddSingleton<PPI.IM.Infrastructure.Data.DbInitializer>();
 builder.Services.AddSingleton<PPI.IM.Infrastructure.Repositories.UserRepository>();

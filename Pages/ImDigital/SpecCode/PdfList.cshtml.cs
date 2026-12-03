@@ -29,9 +29,11 @@ namespace PPI.IM.WebApi.Pages.SpecCode
             public string? SpecName { get; set; }
             public string? FgCodes { get; set; }
             public string? PalletPdfName { get; set; }
-            public string? PalletPdfData { get; set; }
+            public string? PalletPdfPath { get; set; }
+            public long? PalletPdfSize { get; set; }
             public string? FgSpecPdfName { get; set; }
-            public string? FgSpecPdfData { get; set; }
+            public string? FgSpecPdfPath { get; set; }
+            public long? FgSpecPdfSize { get; set; }
             public DateTime? UpdatedAt { get; set; }
 
             public List<string> FgList => string.IsNullOrWhiteSpace(FgCodes)
@@ -42,10 +44,18 @@ namespace PPI.IM.WebApi.Pages.SpecCode
                          .Distinct()
                          .ToList();
 
-            public bool HasPalletPdf => !string.IsNullOrWhiteSpace(PalletPdfName);
-            public bool HasFgSpecPdf => !string.IsNullOrWhiteSpace(FgSpecPdfName);
+            public bool HasPalletPdf => !string.IsNullOrWhiteSpace(PalletPdfName) || !string.IsNullOrWhiteSpace(PalletPdfPath);
+            public bool HasFgSpecPdf => !string.IsNullOrWhiteSpace(FgSpecPdfName) || !string.IsNullOrWhiteSpace(FgSpecPdfPath);
 
             public int PdfCount => (HasPalletPdf ? 1 : 0) + (HasFgSpecPdf ? 1 : 0);
+
+            public static string FormatSize(long? bytes)
+            {
+                if (!bytes.HasValue || bytes.Value <= 0) return string.Empty;
+                if (bytes.Value < 1024) return $"{bytes.Value} B";
+                if (bytes.Value < 1024 * 1024) return $"{bytes.Value / 1024.0:0.#} KB";
+                return $"{bytes.Value / (1024.0 * 1024.0):0.##} MB";
+            }
         }
 
         public List<SpecPdfItemViewModel> SpecMasters { get; set; } = new();
@@ -75,10 +85,10 @@ namespace PPI.IM.WebApi.Pages.SpecCode
             {
                 using var conn = await _dbFactory.OpenConnectionWithRetryAsync();
                 const string sql = @"
-                    SELECT id, spec_code AS SpecCode, spec_name AS SpecName, 
+                    SELECT id, spec_code AS SpecCode, spec_name AS SpecName,
                            fg_codes AS FgCodes,
-                           pallet_pdf_name AS PalletPdfName, pallet_pdf_data AS PalletPdfData,
-                           fg_spec_pdf_name AS FgSpecPdfName, fg_spec_pdf_data AS FgSpecPdfData,
+                           pallet_pdf_name AS PalletPdfName, pallet_pdf_path AS PalletPdfPath, pallet_pdf_size AS PalletPdfSize,
+                           fg_spec_pdf_name AS FgSpecPdfName, fg_spec_pdf_path AS FgSpecPdfPath, fg_spec_pdf_size AS FgSpecPdfSize,
                            updated_at AS UpdatedAt
                     FROM ppi_spec_code_masters
                     ORDER BY updated_at DESC;";

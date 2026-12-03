@@ -1,4 +1,9 @@
-# Changelog
+# Changelog (UPMS Platform Index)
+
+Catatan perubahan kini dipisahkan per sistem agar penomoran versi tiap aplikasi independen:
+- **SMS (Sparepart Management System):** [docs/01-sms/CHANGELOG.md](docs/01-sms/CHANGELOG.md) (`release-sms/<KODE-JIRA>`)
+- **IM Digital:** [docs/02-im-digital/CHANGELOG.md](docs/02-im-digital/CHANGELOG.md) (`release-im/<KODE-JIRA>`)
+- **STP Yasulor:** [docs/03-stp/CHANGELOG.md](docs/03-stp/CHANGELOG.md) (`release-stp/<KODE-JIRA>`)
 
 | Versi | Tanggal | Tiket Jira | Modul | Ringkasan Perubahan | Migrasi DB | Rollback Tag |
 |---|---|---|---|---|---|---|
