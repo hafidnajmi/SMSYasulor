@@ -215,18 +215,18 @@
         </div>
 
         <div class="d-flex align-items-center gap-2 text-truncate" style="max-width: 600px; font-size: 12px; color: #64748B;">
-            <span id="matchedSpecBadge" class="badge rounded-0 fw-semibold px-2 py-1 d-none" style="background-color: #DBEAFE; color: #1E3A8A; border: 1px solid #93C5FD; font-size: 11px;"></span>
+            <span id="matchedSpecBadge" class="text-primary fw-normal d-none" style="font-size: 11.5px;"></span>
             <span id="toolbarProductTitle" class="fw-semibold text-dark text-truncate" style="font-size: 13px;"></span>
-            <span id="toolbarFgCode" class="badge rounded-1 fw-medium px-2 py-1 text-secondary" style="background-color: #E2E8F0; font-size: 11px;"></span>
+            <span id="toolbarFgCode" class="text-secondary fw-normal" style="font-size: 11.5px;"></span>
         </div>
     </div>
 
     <!-- Scrollable Canvas Area -->
     <div id="poleCanvasWrapper" class="flex-grow-1 overflow-auto p-4 custom-scrollbar" style="background-color: #F8FAFC;">
-        <!-- Multi-FLA Warning Banner -->
-        <div id="poleMultiFlaWarning" class="d-none d-print-none mx-auto mb-3 p-2 border bg-warning-subtle text-warning-emphasis fw-medium" style="width: 1400px; font-size: 12.5px; border-radius: 0;">
-            <i class="bi bi-exclamation-triangle-fill me-2"></i>
-            <strong>Perhatian:</strong> Dokumen ini memiliki lebih dari 1 No. FLA (<span id="multiFlaCount">0</span> FLA). <strong>Divisi UP harus mengisi data terlebih dahulu</strong> sebelum divisi POLE dapat melakukan pengisian data seksi A.1, A.2, A.3, A.6, dan A.7.
+        <!-- Multi-FLA Notice -->
+        <div id="poleMultiFlaWarning" class="d-none d-print-none mx-auto mb-2 text-warning-emphasis fw-normal" style="width: 1400px; font-size: 12px;">
+            <i class="bi bi-exclamation-circle me-1"></i>
+            Dokumen ini memiliki lebih dari 1 No. FLA (<span id="multiFlaCount">0</span> FLA). Divisi UP harus mengisi data terlebih dahulu sebelum pengisian A.1, A.2, A.3, A.6, dan A.7.
         </div>
 
         <!-- Lembar IM 1400 x 1020 px -->
@@ -688,6 +688,15 @@
         currentPoleData = {};
         currentA7List = [];
 
+        const mergeImg = (secKey, rawVal) => {
+            if (rawVal && (!currentPoleData[secKey] || !currentPoleData[secKey].imageDataUrl)) {
+                currentPoleData[secKey] = {
+                    ...(currentPoleData[secKey] || {}),
+                    imageDataUrl: rawVal.startsWith('data:') ? rawVal : `data:image/jpeg;base64,${rawVal}`
+                };
+            }
+        };
+
         const poleDiv = findDiv('POLE');
         if (poleDiv && poleDiv.dataJson) {
             try {
@@ -695,14 +704,6 @@
                 if (p.poleData && typeof p.poleData === 'object') {
                     currentPoleData = { ...p.poleData };
                 }
-                const mergeImg = (secKey, rawVal) => {
-                    if (rawVal && (!currentPoleData[secKey] || !currentPoleData[secKey].imageDataUrl)) {
-                        currentPoleData[secKey] = {
-                            ...(currentPoleData[secKey] || {}),
-                            imageDataUrl: rawVal.startsWith('data:') ? rawVal : `data:image/jpeg;base64,${rawVal}`
-                        };
-                    }
-                };
                 mergeImg('A.1', p.A1ImageData);
                 mergeImg('A.2', p.A2ImageData);
                 mergeImg('A.3', p.A3PoleImageData);
@@ -723,16 +724,25 @@
             } catch { }
         }
 
-        // Recover MSC ADM A.3_MSC & LipEye A.2
+        const isLipEyeMode = !!(currentQcResult && currentQcResult.type === 'LipEye');
+        if (isLipEyeMode && (!currentPoleData['A.2'] || !currentPoleData['A.2'].imageDataUrl) && currentPoleData['A.3'] && currentPoleData['A.3'].imageDataUrl) {
+            currentPoleData['A.2'] = currentPoleData['A.3'];
+        }
+
+        // Recover MSC ADM A.3_MSC (with legacy LipEye fallback if MSC previously saved under A.2)
         const mscDiv = findDiv('MSC ADM');
         if (mscDiv && mscDiv.dataJson) {
             try {
                 const m = JSON.parse(mscDiv.dataJson);
                 if (m.poleData && m.poleData['A.3_MSC']) {
                     currentPoleData['A.3_MSC'] = m.poleData['A.3_MSC'];
+                } else if (isLipEyeMode && m.poleData && m.poleData['A.2']) {
+                    currentPoleData['A.3_MSC'] = m.poleData['A.2'];
                 }
-                if (m.poleData && m.poleData['A.2'] && currentQcResult?.type === 'LipEye') {
-                    currentPoleData['A.2'] = m.poleData['A.2'];
+                if (m.A3MscImageData) {
+                    mergeImg('A.3_MSC', m.A3MscImageData);
+                } else if (isLipEyeMode && m.A2ImageData && (!currentPoleData['A.3_MSC'] || !currentPoleData['A.3_MSC'].imageDataUrl)) {
+                    mergeImg('A.3_MSC', m.A2ImageData);
                 }
             } catch { }
         }
@@ -740,12 +750,13 @@
         // Recover binary images from specific sub-divisions (Matching page.tsx:2797-2845)
         const secMap = [
             { key: 'A.1', div: 'A.1. Appearance Filling' },
-            { key: 'A.2', div: currentQcResult?.type === 'LipEye' ? 'A.2. Appearance Packing' : 'A.2. Appearance Assembly' },
-            { key: 'A.3', div: 'A.3. Appearance Packing (POLE)' },
+            { key: 'A.2', div: 'A.2. Appearance Assembly' },
+            { key: 'A.3', div: isLipEyeMode ? '' : 'A.3. Appearance Packing (POLE)' },
             { key: 'A.3_MSC', div: 'A.3. Appearance Packing (MSC)' },
             { key: 'A.6', div: 'A.6. Paletisasi' }
         ];
         secMap.forEach(cfg => {
+            if (!cfg.div) return;
             const sd = findDiv(cfg.div);
             if (!sd) return;
             let sceneState = {};
@@ -957,7 +968,7 @@
 
     function createSectionHtml(secKey, secTitle, isPaletload) {
         const item = currentPoleData[secKey];
-        const isMscKey = secKey === 'A.3_MSC' || (currentQcResult?.type === 'LipEye' && secKey === 'A.2');
+        const isMscKey = secKey === 'A.3_MSC';
         const canEdit = !isMscKey && isPoleAllowedToFill;
 
         if (item && item.imageDataUrl) {
@@ -1016,18 +1027,18 @@
                 <div class="d-flex flex-row border-top border-dark" style="flex: 1 1 0%; min-height: 0; overflow: hidden;">
                     <div class="d-flex flex-column border-end border-dark" style="flex: 1 1 0%; min-width: 0; min-height: 0; overflow: hidden;">
                         <div class="fw-bold px-1 border-bottom border-dark d-flex align-items-center justify-content-center flex-shrink-0" style="background-color: #FFB300; color: #1E3A8A; height: 14px; font-size: 9px;">
-                            A.2. Appearance Packing
+                            A.2. Appearance Assembly
                         </div>
                         <div style="flex: 1 1 0%; min-height: 0; overflow: hidden;">
-                            ${createSectionHtml('A.2', 'A.2. Appearance Packing', false)}
+                            ${createSectionHtml('A.2', 'A.2. Appearance Assembly', false)}
                         </div>
                     </div>
                     <div class="d-flex flex-column" style="flex: 1 1 0%; min-width: 0; min-height: 0; overflow: hidden;">
                         <div class="fw-bold px-1 border-bottom border-dark d-flex align-items-center justify-content-center flex-shrink-0" style="background-color: #FFB300; color: #1E3A8A; height: 14px; font-size: 9px;">
-                            A.3 Appearance Assembly
+                            A.3. Appearance Packing
                         </div>
                         <div style="flex: 1 1 0%; min-height: 0; overflow: hidden;">
-                            ${createSectionHtml('A.3', 'A.3 Appearance Assembly', false)}
+                            ${createSectionHtml('A.3_MSC', 'A.3. Appearance Packing', false)}
                         </div>
                     </div>
                 </div>`;
@@ -1150,7 +1161,7 @@
     }
 
     function openPoleModal(sectionKey, sectionTitle, isPaletload) {
-        const isMscKey = sectionKey === 'A.3_MSC' || (currentQcResult?.type === 'LipEye' && sectionKey === 'A.2');
+        const isMscKey = sectionKey === 'A.3_MSC';
         if (isMscKey) return;
         if (!isPoleAllowedToFill) {
             showAlert('Peringatan', 'Dokumen ini memiliki lebih dari 1 No. FLA. Divisi UP harus mengisi data terlebih dahulu sebelum POLE dapat melakukan pengisian.');
@@ -1173,9 +1184,11 @@
 
     function deletePoleSection(secKey) {
         if (!isPoleAllowedToFill) return;
-        currentPoleData[secKey] = { imageDataUrl: '' };
-        markDirty();
-        renderPoleSections();
+        window.imVerifyDeleteWithPassword(`data seksi ${secKey}`, () => {
+            currentPoleData[secKey] = { imageDataUrl: '' };
+            markDirty();
+            renderPoleSections();
+        });
     }
 
     // =========================================================================
@@ -1248,9 +1261,13 @@
 
     function deleteA7Item(idx) {
         if (!isPoleAllowedToFill) return;
-        currentA7List.splice(idx, 1);
-        markDirty();
-        renderA7Section();
+        const item = currentA7List[idx];
+        const label = `item pengujian A.7 (${item && item.type ? item.type : 'Test'})`;
+        window.imVerifyDeleteWithPassword(label, () => {
+            currentA7List.splice(idx, 1);
+            markDirty();
+            renderA7Section();
+        });
     }
 
     function resetA6ToSpecTemplate() {

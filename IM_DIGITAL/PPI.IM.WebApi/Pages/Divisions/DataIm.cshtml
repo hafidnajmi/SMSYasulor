@@ -468,9 +468,9 @@
             </button>
         </div>
         <div class="d-flex align-items-center gap-2 text-truncate" style="max-width: 600px; font-size: 12px; color: #64748B;">
-            <span id="matchedSpecBadge" class="badge rounded-0 fw-semibold px-2 py-1 d-none" style="background-color: #DBEAFE; color: #1E3A8A; border: 1px solid #93C5FD; font-size: 11px;"></span>
+            <span id="matchedSpecBadge" class="text-primary fw-normal d-none" style="font-size: 11.5px;"></span>
             <span id="topDetailProductName" class="fw-semibold text-dark text-truncate" style="font-size: 13px;">-</span>
-            <span id="topDetailFgCode" class="badge rounded-1 fw-medium px-2 py-1 text-secondary" style="background-color: #E2E8F0; font-size: 11px;">-</span>
+            <span id="topDetailFgCode" class="text-secondary fw-normal" style="font-size: 11.5px;">-</span>
         </div>
     </div>
 
@@ -630,9 +630,7 @@
         <div class="modal-content rounded-0 border shadow">
             <!-- Header -->
             <div class="p-3 border-bottom d-flex align-items-center gap-2" style="background-color: #F8FAFC;">
-                <div class="p-1.5 rounded-circle d-flex align-items-center justify-content-center" style="background-color: #FEF3C7; width: 34px; height: 34px;">
-                    <i class="bi bi-arrow-counterclockwise fs-5" style="color: #D97706;"></i>
-                </div>
+                <i class="bi bi-arrow-counterclockwise text-warning-emphasis fs-5"></i>
                 <div>
                     <h6 class="fw-bold mb-0 text-dark" style="font-size: 14px;">Pulihkan Dokumen IM (Revisi Data)</h6>
                     <div class="text-secondary small" id="restoreSubtitle" style="font-size: 11px;">FG: - | SF: -</div>
@@ -780,16 +778,9 @@
                     </div>
                 </div>
 
-                <!-- Jaminan Keamanan Box -->
-                <div class="p-3 border-start border-4 border-warning" style="background-color: #FFFBEB; border-color: #F59E0B !important;">
-                    <div class="d-flex align-items-center gap-1 fw-bold text-warning-emphasis mb-1" style="font-size: 12px;">
-                        <i class="bi bi-info-circle-fill text-warning"></i>
-                        <span>Jaminan Keamanan Data IM</span>
-                    </div>
-                    <p class="small text-secondary mb-0" style="font-size: 11px; line-height: 1.5;">
-                        Seluruh data, isian form, foto, dan nilai parameter yang telah disimpan sebelumnya <strong class="text-dark text-decoration-underline">tetap tersimpan utuh</strong>. Operator/divisi hanya perlu mengubah atau merevisi bagian yang dibutuhkan tanpa harus mengisi dari awal.
-                    </p>
-                </div>
+                <p class="small text-muted mb-0" style="font-size: 11.5px; line-height: 1.5;">
+                    Data form, foto, dan parameter yang telah tersimpan tetap utuh dan dapat langsung direvisi.
+                </p>
             </div>
 
             <!-- Footer Actions -->
@@ -817,9 +808,21 @@
                 <p class="text-secondary small mb-3" style="font-size: 12px; line-height: 1.5;">
                     Apakah Anda yakin ingin menghapus dokumen IM <strong id="deleteDocName" class="text-dark">-</strong>? Tindakan ini tidak dapat dibatalkan.
                 </p>
-                <div class="alert alert-danger py-2 px-3 small rounded-0 d-flex align-items-center mb-0" style="font-size: 11px;">
-                    <i class="bi bi-exclamation-triangle-fill me-2 fs-6 flex-shrink-0"></i>
-                    <div>Dokumen akan dihapus dari sistem secara permanen.</div>
+                <div class="text-danger fw-normal small mb-3" style="font-size: 11.5px;">
+                    Dokumen akan dihapus dari sistem secara permanen.
+                </div>
+                <div>
+                    <label for="dataImDeletePasswordInput" class="form-label text-dark mb-1" style="font-size: 11.5px;">
+                        Password akun yang sedang login <span class="text-danger">*</span>
+                    </label>
+                    <input type="password"
+                           id="dataImDeletePasswordInput"
+                           class="form-control form-control-sm rounded-0"
+                           placeholder="Masukkan password Anda..."
+                           autocomplete="current-password"
+                           style="border-color: #CBD5E1; font-size: 12px;"
+                           onkeydown="if(event.key==='Enter'){event.preventDefault();submitDeleteIm();}" />
+                    <div id="dataImDeletePasswordError" class="text-danger fw-normal mt-1 d-none" style="font-size: 11.5px;"></div>
                 </div>
             </div>
             <div class="p-3 bg-light border-top d-flex justify-content-end gap-2">
@@ -1377,15 +1380,47 @@
     function openDeleteModal() {
         if (!selectedDocId) return;
         document.getElementById('deleteDocName').textContent = `"${selectedDocDesc || selectedDocCode}"`;
+        const pwdEl = document.getElementById('dataImDeletePasswordInput');
+        const errEl = document.getElementById('dataImDeletePasswordError');
+        if (pwdEl) pwdEl.value = '';
+        if (errEl) { errEl.textContent = ''; errEl.classList.add('d-none'); }
         bsModalDelete.show();
+        setTimeout(() => { if (pwdEl) pwdEl.focus(); }, 200);
     }
 
     // 13. Submit Delete IM Action
     async function submitDeleteIm() {
         if (!selectedDocId) return;
 
+        const pwdEl = document.getElementById('dataImDeletePasswordInput');
+        const errEl = document.getElementById('dataImDeletePasswordError');
+        const pwd = pwdEl ? pwdEl.value : '';
+        if (!pwd) {
+            if (errEl) {
+                errEl.textContent = 'Masukkan password akun yang sedang login.';
+                errEl.classList.remove('d-none');
+            }
+            if (pwdEl) pwdEl.focus();
+            return;
+        }
+
         const btnConfirm = document.getElementById('btnConfirmDelete');
         btnConfirm.disabled = true;
+        btnConfirm.textContent = 'Memverifikasi...';
+        if (errEl) errEl.classList.add('d-none');
+
+        const authRes = await window.imVerifyCurrentUserPassword(pwd);
+        if (!authRes.success) {
+            btnConfirm.disabled = false;
+            btnConfirm.textContent = 'Hapus';
+            if (errEl) {
+                errEl.textContent = authRes.message || 'Password salah.';
+                errEl.classList.remove('d-none');
+            }
+            if (pwdEl) { pwdEl.select(); pwdEl.focus(); }
+            return;
+        }
+
         btnConfirm.textContent = 'Menghapus...';
 
         try {

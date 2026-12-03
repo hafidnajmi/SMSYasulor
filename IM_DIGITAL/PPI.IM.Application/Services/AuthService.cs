@@ -82,5 +82,32 @@ namespace PPI.IM.Application.Services
 
             return (true, "Login berhasil.", session);
         }
+
+        public async Task<(bool Success, string Message, bool UserFound)> VerifyUserPasswordAsync(string username, string password)
+        {
+            if (string.IsNullOrWhiteSpace(username))
+                return (false, "Sesi akun tidak valid.", false);
+
+            if (string.IsNullOrWhiteSpace(password))
+                return (false, "Masukkan password akun yang sedang login.", true);
+
+            var user = await _userRepo.GetByUsernameIncludingInactiveAsync(username.Trim());
+            if (user == null)
+                return (false, "Akun tidak ditemukan.", false);
+
+            if (user.IsActive == 0)
+                return (false, "Akun Anda sudah dinonaktifkan.", true);
+
+            bool isPasswordValid = PasswordSecurityHelper.VerifyHashedPassword(user.Password, password, out _);
+            if (!isPasswordValid)
+            {
+                string legacyHash = DbInitializer.HashPassword(password);
+                isPasswordValid = (user.Password == legacyHash || user.Password == password);
+            }
+
+            return isPasswordValid
+                ? (true, "Password terverifikasi.", true)
+                : (false, "Password salah. Gunakan password akun yang sedang login.", true);
+        }
     }
 }

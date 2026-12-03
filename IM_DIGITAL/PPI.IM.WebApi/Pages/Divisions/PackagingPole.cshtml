@@ -268,9 +268,9 @@
             </span>
         </div>
         <div class="d-flex align-items-center gap-2 text-truncate" style="max-width: 600px; font-size: 12px; color: #64748B;">
-            <span id="matchedSpecBadge" class="badge rounded-0 fw-semibold px-2 py-1 d-none" style="background-color: #DBEAFE; color: #1E3A8A; border: 1px solid #93C5FD; font-size: 11px;"></span>
+            <span id="matchedSpecBadge" class="text-primary fw-normal d-none" style="font-size: 11.5px;"></span>
             <span id="topDetailProductName" class="fw-semibold text-dark text-truncate" style="font-size: 13px;">-</span>
-            <span id="topDetailFgCode" class="badge rounded-1 fw-medium px-2 py-1 text-secondary" style="background-color: #E2E8F0; font-size: 11px;">-</span>
+            <span id="topDetailFgCode" class="text-secondary fw-normal" style="font-size: 11.5px;">-</span>
         </div>
     </div>
 
@@ -443,7 +443,7 @@
                     Anda akan menandatangani dokumen ini secara resmi sebagai:
                     <div class="mt-1 p-2 bg-light border text-dark fw-bold d-flex justify-content-between align-items-center">
                         <span id="modalSignerFullNameDisplay">-</span>
-                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle" id="modalSignerUsernameDisplay" style="font-size: 10px;">-</span>
+                        <span class="text-muted fw-normal" id="modalSignerUsernameDisplay" style="font-size: 11px;">-</span>
                     </div>
                 </div>
                 <div class="mb-3">
@@ -456,9 +456,8 @@
                            onkeydown="if(event.key === 'Enter') confirmAndSubmitSign()" />
                     <div id="signPasswordErrorMsg" class="text-danger small mt-1 d-none" style="font-size: 11px;"></div>
                 </div>
-                <div class="alert alert-info py-1 px-2 mb-0 d-flex align-items-center" style="font-size: 10px; border-radius: 0;">
-                    <i class="bi bi-info-circle me-1.5 flex-shrink-0"></i>
-                    <span>Sesuai standar audit internasional (ISO/21 CFR Part 11), re-autentikasi password diperlukan untuk setiap tanda tangan elektronik.</span>
+                <div class="text-muted mb-0" style="font-size: 11px;">
+                    Verifikasi password diperlukan sebelum menandatangani dokumen.
                 </div>
             </div>
             <div class="modal-footer bg-light border-top py-2 px-3 d-flex justify-content-end gap-2">
@@ -487,8 +486,21 @@
                 <p class="text-dark mb-0" style="font-size: 12px; line-height: 1.4;">
                     Apakah Anda yakin ingin <strong>membatalkan / menghapus</strong> tanda tangan digital PACKAGING &amp; POLE pada dokumen ini?
                 </p>
-                <div class="text-muted small mt-2" style="font-size: 11px;">
+                <div class="text-muted small mt-2 mb-3" style="font-size: 11px;">
                     Tindakan ini akan mengembalikan status dokumen menjadi <em>Menunggu Tanda Tangan</em>.
+                </div>
+                <div>
+                    <label for="deleteSignPasswordInput" class="form-label text-dark mb-1" style="font-size: 11.5px;">
+                        Password akun yang sedang login <span class="text-danger">*</span>
+                    </label>
+                    <input type="password"
+                           id="deleteSignPasswordInput"
+                           class="form-control form-control-sm rounded-0"
+                           placeholder="Masukkan password Anda..."
+                           autocomplete="current-password"
+                           style="border-color: #CBD5E1; font-size: 12px;"
+                           onkeydown="if(event.key==='Enter'){event.preventDefault();confirmDeleteSign();}" />
+                    <div id="deleteSignPasswordError" class="text-danger fw-normal mt-1 d-none" style="font-size: 11.5px;"></div>
                 </div>
             </div>
             <div class="modal-footer bg-light border-top py-2 px-3 d-flex justify-content-end gap-2">
@@ -853,7 +865,7 @@
                                 style="background-color: #1D4ED8; font-size: 10px; padding: 2px 16px; border-radius: 2px; border: none; cursor: pointer;">
                             + Add Sign
                         </button>
-                        <select id="selectPackagingSigner" class="form-select form-select-sm text-center border px-1 py-0" style="width: 120px; height: 22px; font-size: 8px; font-weight: 500; border-color: #D1D5DB; border-radius: 2px; outline: none;">
+                        <select id="selectPackagingSigner" class="form-select form-select-sm border" style="width: 136px; max-width: 100%; height: 22px; padding: 0 22px 0 6px; font-size: 8.5px; font-weight: 500; border-color: #D1D5DB; border-radius: 2px; background-position: right 6px center; background-size: 9px 7px; outline: none;">
                             ${userOptions}
                         </select>
                     </div>
@@ -974,11 +986,35 @@
     // 5. BATALKAN / HAPUS TANDA TANGAN (ADMIN ONLY - TERSIMPAN SAAT SAVE & CLOSE)
     // =========================================================================
     function openDeleteSignModal() {
+        const pwdEl = document.getElementById('deleteSignPasswordInput');
+        const errEl = document.getElementById('deleteSignPasswordError');
+        if (pwdEl) pwdEl.value = '';
+        if (errEl) { errEl.textContent = ''; errEl.classList.add('d-none'); }
         const modal = new bootstrap.Modal(document.getElementById('deleteSignModal'));
         modal.show();
+        setTimeout(() => { if (pwdEl) pwdEl.focus(); }, 200);
     }
 
-    function confirmDeleteSign() {
+    async function confirmDeleteSign() {
+        const pwdEl = document.getElementById('deleteSignPasswordInput');
+        const errEl = document.getElementById('deleteSignPasswordError');
+        const btn = document.getElementById('btnConfirmDeleteSign');
+        const pwd = pwdEl ? pwdEl.value : '';
+        if (!pwd) {
+            if (errEl) { errEl.textContent = 'Masukkan password akun yang sedang login.'; errEl.classList.remove('d-none'); }
+            if (pwdEl) pwdEl.focus();
+            return;
+        }
+        const origHtml = btn ? btn.innerHTML : 'Ya, Batalkan';
+        if (btn) { btn.disabled = true; btn.innerHTML = 'Memverifikasi...'; }
+        if (errEl) errEl.classList.add('d-none');
+        const authRes = await window.imVerifyCurrentUserPassword(pwd);
+        if (btn) { btn.disabled = false; btn.innerHTML = origHtml; }
+        if (!authRes.success) {
+            if (errEl) { errEl.textContent = authRes.message || 'Password salah.'; errEl.classList.remove('d-none'); }
+            if (pwdEl) { pwdEl.select(); pwdEl.focus(); }
+            return;
+        }
         const modal = bootstrap.Modal.getInstance(document.getElementById('deleteSignModal'));
         if (modal) modal.hide();
 

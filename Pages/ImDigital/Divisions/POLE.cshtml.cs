@@ -240,8 +240,8 @@ namespace PPI.IM.WebApi.Pages.Divisions
             bool isLipEye = IsUpLipEyeTemplate(upDiv?.DataJson);
 
             bool hasA1 = HasSectionImage(poleSections, "A.1");
-            bool hasA2 = isLipEye || HasSectionImage(poleSections, "A.2");
-            bool hasA3 = HasSectionImage(poleSections, "A.3");
+            bool hasA2 = HasSectionImage(poleSections, "A.2");
+            bool hasA3 = isLipEye || HasSectionImage(poleSections, "A.3");
             bool hasA6 = HasSectionImage(poleSections, "A.6") ||
                          (poleSections.TryGetValue("A.6", out var a6Sec) && a6Sec != null &&
                           (!string.IsNullOrWhiteSpace(a6Sec.OuterBox) ||
@@ -292,7 +292,7 @@ namespace PPI.IM.WebApi.Pages.Divisions
 
             foreach (var (secKey, secDivName) in subDivisionMap)
             {
-                if (secKey == "A.2" && isLipEye) continue;
+                if (secKey == "A.3" && isLipEye) continue;
 
                 if (poleSections.TryGetValue(secKey, out var secVal) &&
                     secVal != null &&

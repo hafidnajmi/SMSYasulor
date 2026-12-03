@@ -185,13 +185,11 @@
             </div>
         </div>
 
-        <!-- 2. Info Alert Box -->
-        <div class="alert alert-info py-2 px-3 small d-flex align-items-center mb-3 rounded-0 border-start border-4 border-primary" style="font-size: 12px; background-color: #F0F6FA; border-color: #B9D9EC; color: #163A5F;">
-            <i class="bi bi-info-circle-fill me-2 flex-shrink-0 text-primary" style="font-size: 15px;"></i>
-            <div>
-                <strong>Cara Kerja:</strong> Daftarkan Kode FG ke dalam masing-masing Spec Code di bawah. Ketika dokumen IM untuk Kode FG tersebut dibuka di <strong>POLE</strong>, data <strong>A.6</strong> dan <strong>A.7</strong> akan <strong>otomatis terisi (auto-fill)</strong> tanpa perlu input berulang kali. Cukup buat 1x per Spec Code!
-            </div>
-        </div>
+        <!-- 2. Catatan Singkat -->
+        <p class="text-muted small mb-2 d-flex align-items-center gap-2" style="font-size: 12px;">
+            <i class="bi bi-info-circle text-secondary flex-shrink-0"></i>
+            <span>Data A.6 dan A.7 dari setiap Spec Code akan otomatis terisi di POLE saat Kode FG terkait dibuka.</span>
+        </p>
 
         <!-- 3. Card Container (Search Box & Tabel Spec Code) -->
         <div class="bg-white border rounded-0 p-3 shadow-sm mb-3">
@@ -306,7 +304,7 @@
                                                     </button>
                                                 }
                                                 <button type="button" 
-                                                        class="btn btn-sm btn-light border py-0 px-1 ms-2 text-secondary rounded-0"
+                                                        class="btn btn-sm btn-link p-0 ms-2 text-decoration-none text-secondary"
                                                         onclick="openAllFgModal('@s.SpecCode', '@s.SpecName', @s.Id)"
                                                         style="font-size: 11px; line-height: 1.4; vertical-align: middle;"
                                                         title="Buka Popup Rincian Kode FG">
@@ -320,13 +318,13 @@
                                     <td class="text-center">
                                         @if (s.HasA6)
                                         {
-                                            <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1" style="font-size: 11px; font-weight: 600;">
+                                            <span class="text-success fw-medium" style="font-size: 11.5px;">
                                                 <i class="bi bi-check-circle-fill me-1"></i>Terisi
                                             </span>
                                         }
                                         else
                                         {
-                                            <span class="badge bg-light text-secondary border px-2 py-1" style="font-size: 11px; font-weight: 500;">
+                                            <span class="text-secondary" style="font-size: 11.5px;">
                                                 <i class="bi bi-dash-circle me-1"></i>Belum Diisi
                                             </span>
                                         }
@@ -336,13 +334,13 @@
                                     <td class="text-center">
                                         @if (s.A7Count > 0)
                                         {
-                                            <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1" style="font-size: 11px; font-weight: 600;">
+                                            <span class="text-success fw-medium" style="font-size: 11.5px;">
                                                 <i class="bi bi-check-circle-fill me-1"></i>@s.A7Count Parameter
                                             </span>
                                         }
                                         else
                                         {
-                                            <span class="badge bg-light text-secondary border px-2 py-1" style="font-size: 11px; font-weight: 500;">
+                                            <span class="text-secondary" style="font-size: 11.5px;">
                                                 <i class="bi bi-dash-circle me-1"></i>Belum Diisi
                                             </span>
                                         }
@@ -350,16 +348,16 @@
 
                                     <!-- 6. Dokumen PDF -->
                                     <td class="text-center">
-                                        <div class="d-inline-flex gap-1">
+                                        <div class="d-inline-flex align-items-center gap-2" style="font-size: 11.5px;">
                                             @if (s.HasPalletPdf)
                                             {
-                                                <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1" title="Pallet PDF: @s.PalletPdfName" style="font-size: 11px;">
+                                                <span class="text-danger" title="Pallet PDF: @s.PalletPdfName">
                                                     <i class="bi bi-file-earmark-pdf me-1"></i>Pallet
                                                 </span>
                                             }
                                             @if (s.HasFgSpecPdf)
                                             {
-                                                <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1" title="FG Spec PDF: @s.FgSpecPdfName" style="font-size: 11px;">
+                                                <span class="text-danger" title="FG Spec PDF: @s.FgSpecPdfName">
                                                     <i class="bi bi-file-earmark-pdf me-1"></i>FG Spec
                                                 </span>
                                             }
@@ -426,9 +424,7 @@
                             <h5 class="modal-title mb-0 fw-bold text-uppercase" id="modalSpecCodeTitle" style="font-size: 13.5px; letter-spacing: 0.3px;">
                                 FORM MASTER SPEC CODE
                             </h5>
-                            <span class="badge rounded-0" style="background-color: #1E293B; color: #94A3B8; border: 1px solid #334155; font-size: 9px; font-weight: 700; padding: 2px 6px;">
-                                POLE / IM DIGITAL
-                            </span>
+                            <span class="text-white-50 text-uppercase" style="font-size: 10px;">POLE / IM DIGITAL</span>
                         </div>
                         <div style="font-size: 10.5px; color: #94A3B8;">Master template data otomatis A.6 Paletisasi, A.7 Pengujian, dan Lampiran PDF</div>
                     </div>
@@ -443,9 +439,8 @@
                 <form id="formSpecMaster" autocomplete="off" onsubmit="event.preventDefault(); saveSpecMaster();">
                     <input type="hidden" id="editMasterId" value="" />
 
-                    <!-- Submit Error Notification Banner -->
-                    <div id="specFormErrorBanner" class="alert alert-danger py-2 px-3 rounded-0 d-none mb-3 small" role="alert">
-                        <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                    <!-- Submit Error Notification Text -->
+                    <div id="specFormErrorBanner" class="text-danger fw-normal d-none mb-2" style="font-size: 12px;" role="alert">
                         <span id="specFormErrorText"></span>
                     </div>
 
@@ -461,31 +456,26 @@
                                placeholder="Contoh: SPEC-01"
                                style="height: 34px; font-size: 13px; border-color: #CBD5E1; color: #0F172A;"
                                oninput="onSpecCodeInput()" />
-                        <div id="specCodeDuplicateAlert" class="text-danger small mt-1 d-none" style="font-size: 11.5px;">
-                            <i class="bi bi-exclamation-circle-fill me-1"></i>
+                        <div id="specCodeDuplicateAlert" class="text-danger fw-normal mt-1 d-none" style="font-size: 11.5px;">
                             <span id="specCodeDuplicateText">Spec Code ini sudah terdaftar dan tidak dapat digunakan.</span>
                         </div>
                     </div>
 
                     <!-- 2. Daftar Kode FG Input with Batch Paste & Action Buttons -->
                     <div class="mb-3">
-                        <div class="d-flex align-items-center justify-content-between mb-1">
-                            <label class="form-label fw-bold mb-0 d-flex align-items-center gap-1" style="font-size: 11.5px; color: #334155;">
-                                <span>DAFTAR KODE FG</span>
-                                <span class="fw-normal text-muted" style="font-size: 10.5px;">
-                                    (Bisa paste 1 kolom dari Excel / 1 baris per kode / pisahkan koma) :
+                        <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                            <label class="form-label fw-bold mb-0" style="font-size: 11.5px; color: #334155;">
+                                DAFTAR KODE FG
+                                <span class="fw-normal text-muted ms-1" style="font-size: 10.5px;">
+                                    (Paste 1 kolom Excel / 1 baris per kode / pisahkan koma) :
                                 </span>
                             </label>
-                            <div id="fgQuickActionBtns" class="d-none align-items-center gap-1">
-                                <button type="button" class="btn btn-sm py-0 px-2 rounded-0 fw-medium" onclick="formatFgTextarea('lines')" style="font-size: 10px; background-color: #F0F7FF; border: 1px solid #BAE6FD; color: #0078D4;" title="Tampilkan 1 baris per kode (format kolom Excel)">
-                                    📄 Format Baris (Excel)
-                                </button>
-                                <button type="button" class="btn btn-sm py-0 px-2 rounded-0 fw-medium" onclick="formatFgTextarea('comma')" style="font-size: 10px; background-color: #F0F7FF; border: 1px solid #BAE6FD; color: #0078D4;" title="Tampilkan dipisahkan koma">
-                                    🏷️ Format Koma
-                                </button>
-                                <button type="button" class="btn btn-sm py-0 px-2 rounded-0 fw-medium" onclick="clearFgList()" style="font-size: 10px; background-color: #FEF2F2; border: 1px solid #FECACA; color: #DC2626;" title="Kosongkan daftar FG">
-                                    🗑️ Kosongkan
-                                </button>
+                            <div id="fgQuickActionBtns" class="d-none align-items-center gap-2 flex-shrink-0">
+                                <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none text-nowrap text-primary fw-normal" onclick="formatFgTextarea('lines')" style="font-size: 11px;" title="Tampilkan 1 baris per kode (format kolom Excel)">Format Baris</button>
+                                <span class="text-muted opacity-50" style="font-size: 10px;">|</span>
+                                <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none text-nowrap text-primary fw-normal" onclick="formatFgTextarea('comma')" style="font-size: 11px;" title="Tampilkan dipisahkan koma">Format Koma</button>
+                                <span class="text-muted opacity-50" style="font-size: 10px;">|</span>
+                                <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none text-nowrap text-danger fw-normal" onclick="clearFgList()" style="font-size: 11px;" title="Kosongkan daftar FG">Kosongkan</button>
                             </div>
                         </div>
 
@@ -498,17 +488,17 @@
 
                         <div class="d-flex align-items-center justify-content-between mt-1" style="font-size: 11px;">
                             <div class="d-flex align-items-center gap-2">
-                                <span id="fgCountBadge" class="badge rounded-0 d-none" style="background-color: #ECFDF5; color: #065F46; border: 1px solid #A7F3D0; font-size: 10.5px; font-weight: 600;">
-                                    ✓ 0 Kode FG unik terdaftar
+                                <span id="fgCountBadge" class="text-success fw-normal d-none" style="font-size: 11px;">
+                                    <i class="bi bi-check-circle me-1"></i>0 Kode FG unik terdaftar
                                 </span>
                                 <span id="fgEmptyHelp" class="text-muted" style="font-size: 10.5px;">
                                     Semua Kode FG di atas akan otomatis menggunakan data A.6 &amp; A.7 di bawah ini.
                                 </span>
-                                <span id="fgDupsBadge" class="badge rounded-0 d-none" style="background-color: #FEF3C7; color: #92400E; border: 1px solid #FDE68A; font-size: 10px;">
-                                    ℹ️ 0 duplikat otomatis dibersihkan
+                                <span id="fgDupsBadge" class="text-warning-emphasis fw-normal d-none" style="font-size: 11px;">
+                                    <i class="bi bi-info-circle me-1"></i>0 duplikat otomatis dibersihkan
                                 </span>
                             </div>
-                            <span id="fgLinkHelp" class="text-muted d-none" style="font-size: 10px;">
+                            <span id="fgLinkHelp" class="text-muted d-none" style="font-size: 10.5px;">
                                 Otomatis terhubung ke data A.6 &amp; A.7 di bawah
                             </span>
                         </div>
@@ -520,7 +510,7 @@
                             <div class="d-flex align-items-center gap-1.5">
                                 <span class="fw-bold text-white text-uppercase" style="font-size: 10px; letter-spacing: 0.3px;">A.6. Paletisasi (Pallet Load)</span>
                             </div>
-                            <span class="badge rounded-0" style="background-color: rgba(255,255,255,0.15); font-size: 8.5px; font-weight: 600;">POLE TEMPLATE</span>
+                            <span class="text-white-50 text-uppercase" style="font-size: 9px; font-weight: 500; letter-spacing: 0.3px;">POLE TEMPLATE</span>
                         </div>
                         <div class="position-relative d-flex align-items-center justify-content-center p-0" id="a6BoxContainer" style="background-color: #EAEFE3; height: 175px; min-height: 175px;">
                             <!-- Empty State: Show + ADD DATA BY POLE Button -->
@@ -578,7 +568,7 @@
                             <div class="d-flex align-items-center gap-1.5">
                                 <span class="fw-bold text-white text-uppercase" style="font-size: 10px; letter-spacing: 0.3px;">A.7. Vaccum / Jacomex / Torsi</span>
                             </div>
-                            <span class="badge rounded-0" style="background-color: rgba(255,255,255,0.15); font-size: 8.5px; font-weight: 600;">POLE TEMPLATE</span>
+                            <span class="text-white-50 text-uppercase" style="font-size: 9px; font-weight: 500; letter-spacing: 0.3px;">POLE TEMPLATE</span>
                         </div>
                         <div class="position-relative d-flex align-items-center justify-content-center p-0" id="a7BoxContainer" style="background-color: #EAEFE3; height: 75px; min-height: 75px;">
                             <!-- Empty State: Show + ADD DATA BY POLE Button -->
@@ -604,10 +594,7 @@
 
                     <!-- 5. Section Lampiran PDF (Pallet PDF & FG Spec PDF) -->
                     <div class="pt-2">
-                        <div class="d-flex align-items-center justify-content-between mb-2">
-                            <label class="form-label fw-bold text-uppercase mb-0" style="font-size: 11px; color: #0F172A; letter-spacing: 0.3px;">
-                                <i class="bi bi-file-earmark-pdf text-danger me-1"></i>LAMPIRAN DOKUMEN PDF (PALLET PDF &amp; FG SPEC PDF) :
-                            </label>
+                        <div class="d-flex align-items-center justify-content-end mb-2">
                             <span class="text-secondary" style="font-size: 10.5px;">Dokumen teknis pendukung POLE</span>
                         </div>
 
@@ -624,27 +611,25 @@
                                             <i class="bi bi-file-earmark-pdf text-danger" style="font-size: 14px;"></i>
                                             <span class="fw-bold text-dark text-uppercase" style="font-size: 11px; letter-spacing: 0.2px;">Pallet PDF</span>
                                         </div>
-                                        <span id="badgePalletStatus" class="badge rounded-0" style="background-color: #F1F5F9; color: #475569; border: 1px solid #CBD5E1; font-size: 9.5px; font-weight: 600; padding: 2px 7px;">Belum ada file</span>
+                                        <span id="badgePalletStatus" class="text-secondary fw-semibold" style="font-size: 10.5px;"><i class="bi bi-dash-circle me-1"></i>Belum ada file</span>
                                     </div>
 
                                     <div class="p-3 d-flex flex-column justify-content-center flex-grow-1">
                                         <!-- Empty Upload Trigger -->
-                                        <div id="boxPalletEmpty" class="border rounded-0 p-3 text-center cursor-pointer" style="background-color: #F8FAFC; border-color: #CBD5E1; cursor: pointer; transition: background-color 0.15s ease;" onclick="document.getElementById('inpPalletPdfHidden').click()" onmouseover="this.style.backgroundColor='#EFF6FF'" onmouseout="this.style.backgroundColor='#F8FAFC'">
+                                        <div id="boxPalletEmpty" class="rounded-0 p-3 text-center cursor-pointer" style="background-color: #F8FAFC; cursor: pointer; transition: background-color 0.15s ease;" onclick="document.getElementById('inpPalletPdfHidden').click()" onmouseover="this.style.backgroundColor='#EFF6FF'" onmouseout="this.style.backgroundColor='#F8FAFC'">
                                             <div class="d-inline-flex align-items-center justify-content-center mb-1 text-primary">
                                                 <i class="bi bi-cloud-arrow-up fs-3 text-primary"></i>
                                             </div>
-                                            <div class="fw-bold" style="font-size: 11.5px; color: #0F172A;">Pilih Dokumen Pallet PDF</div>
+                                            <div class="fw-semibold" style="font-size: 11.5px; color: #0F172A;">Pilih Dokumen Pallet PDF</div>
                                             <div class="text-secondary mt-0.5" style="font-size: 10px;">Klik untuk upload &bull; Maks. 30MB (.pdf)</div>
                                         </div>
 
-                                        <!-- Uploaded File Card -->
+                                        <!-- Uploaded File Info -->
                                         <div id="boxPalletUploaded" class="d-none">
-                                            <div class="border rounded-0 p-2 d-flex align-items-center gap-2 mb-2" style="background-color: #F8FAFC; border-color: #CBD5E1;">
-                                                <div class="rounded-0 d-flex align-items-center justify-content-center fw-bold text-danger border border-danger-subtle flex-shrink-0" style="width: 32px; height: 32px; font-size: 10px; background-color: #FEF2F2;">
-                                                    PDF
-                                                </div>
+                                            <div class="pb-2 d-flex align-items-center gap-2 mb-2 border-bottom" style="border-color: #E2E8F0 !important;">
+                                                <i class="bi bi-file-earmark-pdf text-danger fs-5 flex-shrink-0"></i>
                                                 <div class="text-truncate flex-grow-1" style="min-width: 0;">
-                                                    <div class="text-truncate fw-bold text-dark" id="lblPalletFilename" style="font-size: 11.5px;" title="">-</div>
+                                                    <div class="text-truncate fw-semibold text-dark" id="lblPalletFilename" style="font-size: 11.5px;" title="">-</div>
                                                     <div class="text-secondary" style="font-size: 10px;">Dokumen Paletisasi Terunggah</div>
                                                 </div>
                                             </div>
@@ -675,27 +660,25 @@
                                             <i class="bi bi-file-earmark-pdf text-danger" style="font-size: 14px;"></i>
                                             <span class="fw-bold text-dark text-uppercase" style="font-size: 11px; letter-spacing: 0.2px;">FG Spec PDF</span>
                                         </div>
-                                        <span id="badgeFgSpecStatus" class="badge rounded-0" style="background-color: #F1F5F9; color: #475569; border: 1px solid #CBD5E1; font-size: 9.5px; font-weight: 600; padding: 2px 7px;">Belum ada file</span>
+                                        <span id="badgeFgSpecStatus" class="text-secondary fw-semibold" style="font-size: 10.5px;"><i class="bi bi-dash-circle me-1"></i>Belum ada file</span>
                                     </div>
 
                                     <div class="p-3 d-flex flex-column justify-content-center flex-grow-1">
                                         <!-- Empty Upload Trigger -->
-                                        <div id="boxFgSpecEmpty" class="border rounded-0 p-3 text-center cursor-pointer" style="background-color: #F8FAFC; border-color: #CBD5E1; cursor: pointer; transition: background-color 0.15s ease;" onclick="document.getElementById('inpFgSpecPdfHidden').click()" onmouseover="this.style.backgroundColor='#EFF6FF'" onmouseout="this.style.backgroundColor='#F8FAFC'">
+                                        <div id="boxFgSpecEmpty" class="rounded-0 p-3 text-center cursor-pointer" style="background-color: #F8FAFC; cursor: pointer; transition: background-color 0.15s ease;" onclick="document.getElementById('inpFgSpecPdfHidden').click()" onmouseover="this.style.backgroundColor='#EFF6FF'" onmouseout="this.style.backgroundColor='#F8FAFC'">
                                             <div class="d-inline-flex align-items-center justify-content-center mb-1 text-primary">
                                                 <i class="bi bi-cloud-arrow-up fs-3 text-primary"></i>
                                             </div>
-                                            <div class="fw-bold" style="font-size: 11.5px; color: #0F172A;">Pilih Dokumen FG Spec PDF</div>
+                                            <div class="fw-semibold" style="font-size: 11.5px; color: #0F172A;">Pilih Dokumen FG Spec PDF</div>
                                             <div class="text-secondary mt-0.5" style="font-size: 10px;">Klik untuk upload &bull; Maks. 30MB (.pdf)</div>
                                         </div>
 
-                                        <!-- Uploaded File Card -->
+                                        <!-- Uploaded File Info -->
                                         <div id="boxFgSpecUploaded" class="d-none">
-                                            <div class="border rounded-0 p-2 d-flex align-items-center gap-2 mb-2" style="background-color: #F8FAFC; border-color: #CBD5E1;">
-                                                <div class="rounded-0 d-flex align-items-center justify-content-center fw-bold text-danger border border-danger-subtle flex-shrink-0" style="width: 32px; height: 32px; font-size: 10px; background-color: #FEF2F2;">
-                                                    PDF
-                                                </div>
+                                            <div class="pb-2 d-flex align-items-center gap-2 mb-2 border-bottom" style="border-color: #E2E8F0 !important;">
+                                                <i class="bi bi-file-earmark-pdf text-danger fs-5 flex-shrink-0"></i>
                                                 <div class="text-truncate flex-grow-1" style="min-width: 0;">
-                                                    <div class="text-truncate fw-bold text-dark" id="lblFgSpecFilename" style="font-size: 11.5px;" title="">-</div>
+                                                    <div class="text-truncate fw-semibold text-dark" id="lblFgSpecFilename" style="font-size: 11.5px;" title="">-</div>
                                                     <div class="text-secondary" style="font-size: 10px;">Dokumen Spesifikasi FG Terunggah</div>
                                                 </div>
                                             </div>
@@ -724,10 +707,7 @@
             </div>
 
             <!-- Modal Footer -->
-            <div class="px-4 py-2.5 d-flex justify-content-between align-items-center border-top" style="background-color: #FFFFFF; border-color: #CBD5E1 !important;">
-                <div class="d-flex align-items-center gap-1 text-secondary" style="font-size: 11px;">
-                    <i class="bi bi-shield-check text-success"></i> Standar Validasi Kualitas PT Yasulor Indonesia
-                </div>
+            <div class="px-4 py-2.5 d-flex justify-content-end align-items-center border-top" style="background-color: #FFFFFF; border-color: #CBD5E1 !important;">
                 <div class="d-flex align-items-center gap-2">
                     <button type="button" class="btn btn-sm bg-white border px-4 py-1.5 fw-semibold text-secondary rounded-0 shadow-sm" data-bs-dismiss="modal" style="font-size: 11.5px; border-color: #CBD5E1 !important;">
                         Batal
@@ -1062,7 +1042,7 @@
             const actionBtns = document.getElementById('fgQuickActionBtns');
 
             if (parsed.count > 0) {
-                badgeCount.textContent = `✓ ${parsed.count} Kode FG unik terdaftar`;
+                badgeCount.innerHTML = `<i class="bi bi-check-circle me-1"></i>${parsed.count} Kode FG unik terdaftar`;
                 badgeCount.classList.remove('d-none');
                 emptyHelp.classList.add('d-none');
                 linkHelp.classList.remove('d-none');
@@ -1077,7 +1057,7 @@
             }
 
             if (parsed.dups > 0) {
-                dupsBadge.textContent = `<i class="bi bi-info-circle me-1"></i>${parsed.dups} duplikat otomatis dibersihkan`;
+                dupsBadge.innerHTML = `<i class="bi bi-info-circle me-1"></i>${parsed.dups} duplikat otomatis dibersihkan`;
                 dupsBadge.classList.remove('d-none');
             } else {
                 dupsBadge.classList.add('d-none');
@@ -1183,8 +1163,10 @@
         }
 
         function clearA6Data() {
-            formA6Data = { outerBox: '', layers: '', fg: '', pcsPerBox: '', note: '', image: null, sceneState: null };
-            renderA6View();
+            window.imVerifyDeleteWithPassword('data A.6 Paletisasi', () => {
+                formA6Data = { outerBox: '', layers: '', fg: '', pcsPerBox: '', note: '', image: null, sceneState: null };
+                renderA6View();
+            });
         }
 
         // Render Section A.7 in Main Modal (Persis POLE / Foto 4)
@@ -1323,8 +1305,12 @@
         }
 
         function deleteA7Item(idx) {
-            formA7List.splice(idx, 1);
-            renderA7View();
+            const item = formA7List[idx];
+            const label = `item pengujian A.7 (${item && item.type ? item.type : 'Test'})`;
+            window.imVerifyDeleteWithPassword(label, () => {
+                formA7List.splice(idx, 1);
+                renderA7View();
+            });
         }
 
         function revokeLocalPdfUrl(pdfObj) {
@@ -1371,13 +1357,17 @@
             if (formPalletPdf && formPalletPdf.name && !formPalletPdf.removed) {
                 palletEmpty.classList.add('d-none');
                 palletUploaded.classList.remove('d-none');
-                palletStatus.innerHTML = '<span class="badge rounded-0" style="background-color: #ECFDF5; color: #065F46; border: 1px solid #A7F3D0; font-size: 10px; font-weight: 600;">Terunggah</span>';
+                palletStatus.className = 'text-success fw-semibold';
+                palletStatus.style.cssText = 'font-size: 10.5px;';
+                palletStatus.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i>Terunggah';
                 document.getElementById('lblPalletFilename').textContent = formPalletPdf.name;
                 document.getElementById('lblPalletFilename').title = formPalletPdf.name;
             } else {
                 palletEmpty.classList.remove('d-none');
                 palletUploaded.classList.add('d-none');
-                palletStatus.innerHTML = '<span class="badge rounded-0" style="background-color: #F1F5F9; color: #475569; border: 1px solid #CBD5E1; font-size: 9.5px; font-weight: 600; padding: 2px 7px;">Belum ada file</span>';
+                palletStatus.className = 'text-secondary fw-semibold';
+                palletStatus.style.cssText = 'font-size: 10.5px;';
+                palletStatus.innerHTML = '<i class="bi bi-dash-circle me-1"></i>Belum ada file';
             }
 
             // FG Spec Card
@@ -1388,25 +1378,32 @@
             if (formFgSpecPdf && formFgSpecPdf.name && !formFgSpecPdf.removed) {
                 fgSpecEmpty.classList.add('d-none');
                 fgSpecUploaded.classList.remove('d-none');
-                fgSpecStatus.innerHTML = '<span class="badge rounded-0" style="background-color: #ECFDF5; color: #065F46; border: 1px solid #A7F3D0; font-size: 10px; font-weight: 600;">Terunggah</span>';
+                fgSpecStatus.className = 'text-success fw-semibold';
+                fgSpecStatus.style.cssText = 'font-size: 10.5px;';
+                fgSpecStatus.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i>Terunggah';
                 document.getElementById('lblFgSpecFilename').textContent = formFgSpecPdf.name;
                 document.getElementById('lblFgSpecFilename').title = formFgSpecPdf.name;
             } else {
                 fgSpecEmpty.classList.remove('d-none');
                 fgSpecUploaded.classList.add('d-none');
-                fgSpecStatus.innerHTML = '<span class="badge rounded-0" style="background-color: #F1F5F9; color: #475569; border: 1px solid #CBD5E1; font-size: 9.5px; font-weight: 600; padding: 2px 7px;">Belum ada file</span>';
+                fgSpecStatus.className = 'text-secondary fw-semibold';
+                fgSpecStatus.style.cssText = 'font-size: 10.5px;';
+                fgSpecStatus.innerHTML = '<i class="bi bi-dash-circle me-1"></i>Belum ada file';
             }
         }
 
         function removeUploadedPdf(type) {
-            if (type === 'pallet') {
-                revokeLocalPdfUrl(formPalletPdf);
-                formPalletPdf = { name: '', file: null, url: '', localBlobUrl: '', removed: true };
-            } else {
-                revokeLocalPdfUrl(formFgSpecPdf);
-                formFgSpecPdf = { name: '', file: null, url: '', localBlobUrl: '', removed: true };
-            }
-            updatePdfCardsView();
+            const label = type === 'pallet' ? 'dokumen Pallet PDF' : 'dokumen FG Spec PDF';
+            window.imVerifyDeleteWithPassword(label, () => {
+                if (type === 'pallet') {
+                    revokeLocalPdfUrl(formPalletPdf);
+                    formPalletPdf = { name: '', file: null, url: '', localBlobUrl: '', removed: true };
+                } else {
+                    revokeLocalPdfUrl(formFgSpecPdf);
+                    formFgSpecPdf = { name: '', file: null, url: '', localBlobUrl: '', removed: true };
+                }
+                updatePdfCardsView();
+            });
         }
 
         function previewUploadedPdf(type) {
@@ -1685,21 +1682,19 @@
             }
         }
 
-        async function deleteSpecMaster(id, specCode) {
-            if (!confirm(`Apakah Anda yakin ingin menghapus Master Spec Code "${specCode}"?\nSemua pemetaan template untuk kode ini akan terhapus!`)) {
-                return;
-            }
-
-            try {
-                const res = await fetch(`/api/speccode/${id}`, { method: 'DELETE' });
-                if (!res.ok) {
-                    const err = await res.json();
-                    throw new Error(err.message || 'Gagal menghapus');
+        function deleteSpecMaster(id, specCode) {
+            window.imVerifyDeleteWithPassword(`Master Spec Code "${specCode}"`, async () => {
+                try {
+                    const res = await fetch(`/api/speccode/${id}`, { method: 'DELETE' });
+                    if (!res.ok) {
+                        const err = await res.json();
+                        throw new Error(err.message || 'Gagal menghapus');
+                    }
+                    window.location.reload();
+                } catch (err) {
+                    alert('Gagal menghapus: ' + err.message);
                 }
-                window.location.reload();
-            } catch (err) {
-                alert('Gagal menghapus: ' + err.message);
-            }
+            });
         }
 
         // Popup all FG Codes

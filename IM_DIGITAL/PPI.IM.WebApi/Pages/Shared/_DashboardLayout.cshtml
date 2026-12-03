@@ -348,6 +348,142 @@
             window.refreshSidebarPendingCounts();
         }, 5000);
     </script>
+
+    <!-- Shared Delete Password Verification Modal -->
+    <div class="modal fade" id="imDeletePasswordModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static" style="z-index: 1090;">
+        <div class="modal-dialog modal-dialog-centered" style="max-width: 400px;">
+            <div class="modal-content rounded-0 border shadow-lg">
+                <div class="modal-header py-2 px-3 border-bottom bg-light">
+                    <h6 class="modal-title fw-bold text-dark mb-0" style="font-size: 13px;">
+                        <i class="bi bi-shield-lock text-danger me-1"></i> Konfirmasi Hapus Data
+                    </h6>
+                    <button type="button" class="btn-close" style="font-size: 10px;" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                </div>
+                <div class="modal-body p-3">
+                    <p class="text-secondary mb-2" style="font-size: 12px; line-height: 1.4;">
+                        Anda akan menghapus <span class="text-dark fw-semibold" id="imDeleteTargetText">data ini</span>.
+                    </p>
+                    <div class="mb-2">
+                        <label for="imDeletePasswordInput" class="form-label text-dark mb-1" style="font-size: 11.5px;">
+                            Password akun (<span class="text-dark">@username</span>) <span class="text-danger">*</span>
+                        </label>
+                        <input type="password"
+                               id="imDeletePasswordInput"
+                               class="form-control form-control-sm rounded-0"
+                               placeholder="Masukkan password Anda..."
+                               autocomplete="current-password"
+                               style="border-color: #CBD5E1; font-size: 12px;"
+                               onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('btnImDeleteConfirm').click();}" />
+                        <div id="imDeletePasswordError" class="text-danger fw-normal mt-1 d-none" style="font-size: 11.5px;"></div>
+                    </div>
+                </div>
+                <div class="modal-footer py-2 px-3 bg-light border-top d-flex justify-content-end gap-2">
+                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-0 px-3" data-bs-dismiss="modal" style="font-size: 11.5px;">Batal</button>
+                    <button type="button" id="btnImDeleteConfirm" class="btn btn-sm btn-danger rounded-0 px-3 fw-semibold" style="font-size: 11.5px;">Hapus</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        window.imVerifyCurrentUserPassword = async function(password) {
+            const pwd = String(password || '');
+            if (!pwd) {
+                return { success: false, message: 'Masukkan password akun yang sedang login.' };
+            }
+            try {
+                const res = await fetch('/api/auth/verify-password', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ password: pwd })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (res.ok && data && data.success) {
+                    return { success: true };
+                }
+                return { success: false, message: (data && data.message) || 'Password salah. Silakan coba lagi.' };
+            } catch {
+                return { success: false, message: 'Gagal memverifikasi password ke server.' };
+            }
+        };
+
+        (function () {
+            let pendingDeleteAction = null;
+            const modalEl = document.getElementById('imDeletePasswordModal');
+            const inputEl = document.getElementById('imDeletePasswordInput');
+            const errEl = document.getElementById('imDeletePasswordError');
+            const targetEl = document.getElementById('imDeleteTargetText');
+            const confirmBtn = document.getElementById('btnImDeleteConfirm');
+
+            if (modalEl) {
+                modalEl.addEventListener('shown.bs.modal', function () {
+                    const backdrops = document.querySelectorAll('.modal-backdrop');
+                    if (backdrops.length > 1) {
+                        backdrops[backdrops.length - 1].style.zIndex = '1085';
+                    }
+                    if (inputEl) inputEl.focus();
+                });
+                modalEl.addEventListener('hidden.bs.modal', function () {
+                    pendingDeleteAction = null;
+                    if (inputEl) inputEl.value = '';
+                    if (errEl) {
+                        errEl.textContent = '';
+                        errEl.classList.add('d-none');
+                    }
+                });
+            }
+
+            if (confirmBtn) {
+                confirmBtn.addEventListener('click', async function () {
+                    const pwd = inputEl ? inputEl.value : '';
+                    if (!pwd) {
+                        errEl.textContent = 'Masukkan password akun yang sedang login.';
+                        errEl.classList.remove('d-none');
+                        if (inputEl) inputEl.focus();
+                        return;
+                    }
+
+                    const origHtml = confirmBtn.innerHTML;
+                    confirmBtn.disabled = true;
+                    confirmBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Memverifikasi...';
+                    errEl.classList.add('d-none');
+
+                    const result = await window.imVerifyCurrentUserPassword(pwd);
+                    confirmBtn.disabled = false;
+                    confirmBtn.innerHTML = origHtml;
+
+                    if (!result.success) {
+                        errEl.textContent = result.message || 'Password salah.';
+                        errEl.classList.remove('d-none');
+                        if (inputEl) {
+                            inputEl.select();
+                            inputEl.focus();
+                        }
+                        return;
+                    }
+
+                    const callback = pendingDeleteAction;
+                    pendingDeleteAction = null;
+                    const inst = bootstrap.Modal.getInstance(modalEl);
+                    if (inst) inst.hide();
+                    if (typeof callback === 'function') {
+                        callback();
+                    }
+                });
+            }
+
+            window.imVerifyDeleteWithPassword = function (itemLabel, onVerified) {
+                pendingDeleteAction = onVerified;
+                if (targetEl) targetEl.textContent = itemLabel || 'data ini';
+                if (inputEl) inputEl.value = '';
+                if (errEl) {
+                    errEl.textContent = '';
+                    errEl.classList.add('d-none');
+                }
+                bootstrap.Modal.getOrCreateInstance(modalEl).show();
+            };
+        })();
+    </script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

@@ -206,18 +206,18 @@
             <span id="saveStatusIndicator" class="ms-2" style="font-size: 11.5px;"></span>
         </div>
         <div class="d-flex align-items-center gap-2 text-truncate" style="max-width: 600px; font-size: 12px; color: #64748B;">
-            <span id="matchedSpecBadge" class="badge rounded-0 fw-semibold px-2 py-1 d-none" style="background-color: #DBEAFE; color: #1E3A8A; border: 1px solid #93C5FD; font-size: 11px;"></span>
+            <span id="matchedSpecBadge" class="text-primary fw-normal d-none" style="font-size: 11.5px;"></span>
             <span id="topDetailProductName" class="fw-semibold text-dark text-truncate" style="font-size: 13px;">-</span>
-            <span id="topDetailFgCode" class="badge rounded-1 fw-medium px-2 py-1 text-secondary" style="background-color: #E2E8F0; font-size: 11px;">-</span>
+            <span id="topDetailFgCode" class="text-secondary fw-normal" style="font-size: 11.5px;">-</span>
         </div>
     </div>
 
     <!-- Scrollable Paper Container (A4 Landscape 1400x1020) -->
     <div id="mscCanvasWrapper" class="flex-grow-1 overflow-auto p-4 custom-scrollbar" style="background-color: #F8FAFC;">
-        <!-- Multi-FLA UP Prerequisite Banner -->
-        <div id="mscMultiFlaWarning" class="d-none print-hidden mx-auto mb-3 p-2 border bg-warning-subtle text-warning-emphasis fw-medium" style="width: 1400px; font-size: 12.5px; border-radius: 0;">
-            <i class="bi bi-exclamation-triangle-fill me-2"></i>
-            <strong>Perhatian:</strong> Dokumen ini memiliki lebih dari 1 No. FLA (<span id="mscMultiFlaCount">0</span> FLA). <strong>Divisi UP harus mengisi data terlebih dahulu</strong> sebelum divisi MSC ADM dapat melakukan pengisian data.
+        <!-- Multi-FLA UP Prerequisite Notice -->
+        <div id="mscMultiFlaWarning" class="d-none print-hidden mx-auto mb-2 text-warning-emphasis fw-normal" style="width: 1400px; font-size: 12px;">
+            <i class="bi bi-exclamation-circle me-1"></i>
+            Dokumen ini memiliki lebih dari 1 No. FLA (<span id="mscMultiFlaCount">0</span> FLA). Divisi UP harus mengisi data terlebih dahulu sebelum pengisian data MSC ADM.
         </div>
 
         <div id="im-print-area" class="bg-white mx-auto shadow-sm" style="width: 1400px; max-width: 1400px; height: 1020px; display: flex; flex-direction: column; flex-shrink: 0; border: 1px solid #000000; padding: 30px; box-shadow: 0 10px 30px rgba(0,0,0,0.15); box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; font-size: 12px; color: #000000;">
@@ -718,7 +718,7 @@
         container.innerHTML = ImSheetShared.renderAppearanceSectionsHtml({
             poleData,
             isLipEye,
-            editableKey: isLipEye ? 'A.2' : 'A.3_MSC',
+            editableKey: 'A.3_MSC',
             isBlockedByUp: !isUpPrerequisiteMet,
             addButtonText: 'ADD DATA BY MSC ADM',
             onOpenFn: 'openMscSectionEditor',
@@ -752,7 +752,7 @@
             showAlert('Peringatan', 'Dokumen ini memiliki lebih dari 1 No. FLA. Divisi UP harus mengisi data terlebih dahulu sebelum MSC ADM dapat melakukan pengisian.');
             return;
         }
-        const allowedKey = sheetState.isLipEye ? 'A.2' : 'A.3_MSC';
+        const allowedKey = 'A.3_MSC';
         if (sectionKey !== allowedKey) return;
 
         const boxH = sheetState.isLipEye ? 154 : (sheetState.isBiphase ? 115 : (sheetState.isDuo ? 162 : 175));
@@ -777,12 +777,14 @@
             showAlert('Peringatan', 'Dokumen ini memiliki lebih dari 1 No. FLA. Divisi UP harus mengisi data terlebih dahulu.');
             return;
         }
-        const allowedKey = sheetState.isLipEye ? 'A.2' : 'A.3_MSC';
+        const allowedKey = 'A.3_MSC';
         if (sectionKey !== allowedKey) return;
 
-        delete sheetState.poleData[sectionKey];
-        markDirty();
-        renderMscSheetSections();
+        window.imVerifyDeleteWithPassword('data Appearance Packing (MSC ADM)', () => {
+            delete sheetState.poleData[sectionKey];
+            markDirty();
+            renderMscSheetSections();
+        });
     }
 
     function openCalculationModal() {
@@ -814,7 +816,7 @@
             btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Menyimpan...';
         }
 
-        const activeKey = sheetState.isLipEye ? 'A.2' : 'A.3_MSC';
+        const activeKey = 'A.3_MSC';
         const scopedPoleData = {};
         if (sheetState.poleData && sheetState.poleData[activeKey]) {
             scopedPoleData[activeKey] = sheetState.poleData[activeKey];
